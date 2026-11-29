@@ -376,6 +376,9 @@ public final class RadioController {
     private void expirePending() {
         if (state.pending && System.currentTimeMillis() > pendingUntil) {
             state.pending = false;
+            if (useHcn() && !hcnConnected && state.frequency <= 0) {
+                state.detail = "Radio HCN sin conexión";
+            }
             notifyChanged();
         }
     }

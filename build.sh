@@ -50,15 +50,20 @@ echo "[6/7] zipalign"
 "$BT/zipalign" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 
 echo "[7/7] firmar"
-KS="$HOME/.android/debug.keystore"
+KS=${KEYSTORE:-"$HOME/.android/debug.keystore"}
+KS_PASS=${KS_PASS:-android}
+KEY_ALIAS=${KEY_ALIAS:-androiddebugkey}
+KEY_PASS=${KEY_PASS:-android}
 if [ ! -f "$KS" ]; then
-    keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
-        -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+    mkdir -p "$(dirname "$KS")"
+    keytool -genkeypair -v -keystore "$KS" -storetype PKCS12 \
+        -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+        -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
         -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 fi
 "$BT/apksigner" sign \
-    --ks "$KS" --ks-pass pass:android \
-    --key-pass pass:android --ks-key-alias androiddebugkey \
+    --ks "$KS" --ks-pass "pass:$KS_PASS" \
+    --key-pass "pass:$KEY_PASS" --ks-key-alias "$KEY_ALIAS" \
     --v1-signing-enabled true --v2-signing-enabled true \
     --out "$APK" "$OUT/aligned.apk"
 "$BT/apksigner" verify --print-certs "$APK" | head -4

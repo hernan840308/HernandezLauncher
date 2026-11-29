@@ -99,6 +99,21 @@ Requisitos: JDK 17, Android SDK build-tools 35, plataforma android-35.
 
 No usa Gradle ni AndroidX. El APK ronda los 200 KB.
 
+### Compilar en GitHub Actions
+
+El workflow [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) compila el APK en cada
+push a `main`, en pull requests y manualmente desde **Actions → Build APK → Run workflow**.
+
+- Ejecuta `./test.sh` y `./build.sh` en Ubuntu con JDK 17, Android SDK 35 y build-tools 35.
+- Publica el APK como artefacto **HernandezLauncher-apk** (30 días).
+- Si se crea un tag `v*` (por ejemplo `git tag v1.0.1 && git push origin v1.0.1`), también adjunta el APK
+  al release.
+- El keystore de desarrollo se cachea entre ejecuciones para mantener la misma firma. Para firma de
+  producción se pueden definir los secrets `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`
+  y `KEY_PASSWORD`; si no existen, usa el keystore de debug.
+
+[![Build APK](https://github.com/hernan840308/HernandezLauncher/actions/workflows/build-apk.yml/badge.svg?branch=main)](https://github.com/hernan840308/HernandezLauncher/actions/workflows/build-apk.yml)
+
 ## Instalar
 
 ```bash

@@ -2293,6 +2293,17 @@ public class MainActivity extends Activity {
                     }
                 })));
 
+        body.addView(settingRow("Radio del sistema",
+                radio == null ? "—" : radio.hcnDiagnostic(),
+                action("ACTUALIZAR", new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (radio != null) radio.refresh();
+                        Toast.makeText(MainActivity.this, "Releyendo la radio…",
+                                Toast.LENGTH_SHORT).show();
+                        fillSettings(settingsBody);
+                    }
+                })));
+
         LinearLayout testRow = new LinearLayout(this);
         testRow.setOrientation(LinearLayout.HORIZONTAL);
         testRow.setGravity(Gravity.CENTER_VERTICAL);

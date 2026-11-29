@@ -182,6 +182,12 @@ public final class RadioController {
         return hcn != null;
     }
 
+    public String hcnDiagnostic() {
+        if (!HcnRadio.isAvailable(context)) return "No instalada";
+        if (hcn == null) return "Detectada · desactivada";
+        return hcn.describe();
+    }
+
     public RadioState getState() {
         return state.copy();
     }

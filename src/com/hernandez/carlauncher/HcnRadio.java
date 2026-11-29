@@ -286,6 +286,14 @@ final class HcnRadio {
         return connected && binder != null;
     }
 
+    String describe() {
+        if (!started) return "Detenida";
+        if (connected && binder != null) {
+            return "Conectada · contrato " + contract;
+        }
+        return bound ? "Conectando…" : "Buscando servicio…";
+    }
+
     State getState() {
         synchronized (stateLock) {
             return state.copy();

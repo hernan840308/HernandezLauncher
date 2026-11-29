@@ -474,6 +474,7 @@ final class HcnRadio {
         pollOnce(true);
         startPolling();
         notifyConnection(true);
+        emitState(true);
     }
 
     private void registerCallback(IBinder b) {
@@ -572,7 +573,12 @@ final class HcnRadio {
             state.updatedAt = now;
         }
 
-        if (contract == 31 && (initial || now - lastFrequencyChangeAt > 650L)) {
+        boolean seeking;
+        synchronized (stateLock) {
+            seeking = state.seeking;
+        }
+        if (contract == 31 && !seeking
+                && (initial || now - lastFrequencyChangeAt > 650L)) {
             String ps = transactString(b, T_RDS_31);
             String clean = cleanStation(ps);
             if (clean.length() > 0) {
@@ -626,10 +632,12 @@ final class HcnRadio {
             String clean = cleanStation(value);
             if (clean.length() > 0) {
                 synchronized (stateLock) {
-                    state.station = clean;
-                    state.updatedAt = now;
+                    if (!state.seeking) {
+                        state.station = clean;
+                        state.updatedAt = now;
+                        changed = true;
+                    }
                 }
-                changed = true;
             }
         }
         if (changed) emitState(false);

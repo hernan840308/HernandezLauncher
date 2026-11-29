@@ -272,10 +272,12 @@ public final class RadioController {
         state.pendingUntil = pendingUntil;
         if (useHcn()) {
             // HCN informa la frecuencia real por callback; no inventamos una
-            // frecuencia que podría ser otra emisora. Se limpia el nombre viejo
-            // de inmediato para no mostrar la emisora anterior.
-            state.station = "";
-            state.detail = "Buscando emisora…";
+            // frecuencia que podría ser otra emisora. Se limpia frecuencia y
+            // nombre viejos al instante para no mostrar la emisora anterior.
+            state.frequency = -1;
+            state.band = "";
+            state.station = "Buscando emisora…";
+            state.detail = "Sintonizando la radio";
             state.updatedAt = now;
             notifyChanged();
             if (direction > 0) hcn.next();
@@ -304,7 +306,7 @@ public final class RadioController {
         hcnActive = true;
         hcnConnected = true;
         boolean changed = false;
-        if (s.frequency > 0) {
+        if (s.frequency > 0 && !s.seeking) {
             if (Math.abs(s.frequency - state.frequency) > 0.001) {
                 state.frequency = s.frequency;
                 changed = true;
@@ -321,6 +323,11 @@ public final class RadioController {
                 state.station = s.station;
                 changed = true;
             }
+        } else if (s.seeking) {
+            if (!"Buscando emisora…".equals(state.station)) {
+                state.station = "Buscando emisora…";
+                changed = true;
+            }
         } else if (!"".equals(state.station)) {
             state.station = "";
             changed = true;
@@ -333,7 +340,7 @@ public final class RadioController {
             state.pending = s.seeking;
             changed = true;
         }
-        String detail = s.seeking ? "Buscando emisora…"
+        String detail = s.seeking ? "Esperando frecuencia y RDS"
                 : (s.station.length() > 0 ? "RDS · Radio HCN" : "Esperando RDS…");
         if (!detail.equals(state.detail)) {
             state.detail = detail;

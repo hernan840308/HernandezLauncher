@@ -90,7 +90,7 @@ android {
         create("github") {
             dimension = "channel"
             buildConfigField("String", "CHANNEL", "\"github\"")
-            buildConfigField("String", "UPDATES_URL", "\"https://api.github.com/repos/IrvingGuerra/litedash/releases?per_page=20\"")
+            buildConfigField("String", "UPDATES_URL", "\"https://api.github.com/repos/hernan840308/HernandezLauncher/releases?per_page=20\"")
         }
     }
 

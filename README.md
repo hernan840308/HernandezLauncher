@@ -5,6 +5,14 @@
   </picture>
 </p>
 
+> **Fork Hernandez Launcher (privado)**: código de LiteDash 1.5.30 bajo **GPL-3.0**, adaptado para la
+> pantalla **Essgoo/Hiword 9" 1280×720, Android 15** del usuario. Se conservan todos los módulos y
+> funciones originales. Cambios propios: la tarjeta de radio HCN muestra “Buscando emisora…” al
+> instante al cambiar de emisora (sin dejar la anterior) y el escáner OBD reconoce explícitamente
+> **VLinker MC+/FD** (SPP/BLE; VLinker ya estaba cubierto por ELM327). El nombre y el logo LiteDash
+> no están cubiertos por la GPL; este fork es para uso privado. El APK se actualiza desde este repo.
+> Ver [`docs/FORK-HERNANDEZ.md`](docs/FORK-HERNANDEZ.md).
+
 <p align="center">
   <b>El launcher para pantallas Android de auto y moto: 2.2 MB con navegación sin conexión, escáner OBD2, presión de llantas, radio FM y música USB.</b><br>
   <i>The car launcher for Android head units: 2.2 MB with offline navigation, an OBD2 scanner, TPMS, FM radio and USB music.</i><br><br>

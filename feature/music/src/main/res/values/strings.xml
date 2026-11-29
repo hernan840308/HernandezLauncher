@@ -23,6 +23,7 @@
     <string name="radio_internet">Por internet</string>
     <string name="radio_fm">FM de la pantalla</string>
     <string name="radio_unlinked">Enlaza la radio de tu pantalla en Ajustes o activa la radio por internet</string>
+    <string name="radio_tuning">Buscando emisora…</string>
     <string name="radio_settings">Ajustes</string>
     <string name="mode_app">App</string>
     <string name="radio_fm_label">Radio FM</string>

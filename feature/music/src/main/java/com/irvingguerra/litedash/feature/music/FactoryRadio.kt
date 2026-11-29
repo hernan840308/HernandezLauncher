@@ -70,6 +70,9 @@ internal abstract class BaseFactoryRadio(private val onState: (BroadcastMeta) ->
         if (text == null && name.isEmpty()) return
         onState(BroadcastMeta(title = name.ifEmpty { text }, artist = text.takeIf { name.isNotEmpty() }, playing = on ?: false, pkg = null, bluetooth = false))
     }
+
+    /** Avisa un estado explícito (p. ej. "Buscando emisora…") sin esperar a que el sintonizador conteste. */
+    protected fun emit(meta: BroadcastMeta) = onState(meta)
 }
 
 /**

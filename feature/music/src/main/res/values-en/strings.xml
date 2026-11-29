@@ -23,6 +23,7 @@
     <string name="radio_internet">Internet</string>
     <string name="radio_fm">Screen FM</string>
     <string name="radio_unlinked">Link your screen\'s radio in Settings or turn on internet radio</string>
+    <string name="radio_tuning">Tuning station…</string>
     <string name="radio_settings">Settings</string>
     <string name="mode_app">App</string>
     <string name="radio_fm_label">FM radio</string>

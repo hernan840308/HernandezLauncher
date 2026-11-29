@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 /** Servicios de los ELM327 por Bluetooth LE que se conocen (se prueban primero, en orden). */
 private val KNOWN_SERVICES = listOf(
     "0000fff0-0000-1000-8000-00805f9b34fb", // la mayoría de los clones (Veepeak, Konnwei…)
-    "0000ffe0-0000-1000-8000-00805f9b34fb", // módulos tipo HM-10
+    "0000ffe0-0000-1000-8000-00805f9b34fb", // módulos tipo HM-10 y VLinker MC+ BLE
     "000018f0-0000-1000-8000-00805f9b34fb", // Vgate y otros
     "e7810a71-73ae-499d-8c15-faa9aef0c3f2", // Vgate iCar Pro BLE
 ).map(UUID::fromString)

@@ -93,8 +93,8 @@ data class EngineReport(
     val voltage: Float?,
 )
 
-/** Nombres comunes de adaptadores ELM327 (para ponerlos primero en la lista). */
-private val OBD_NAMES = Regex("obd|elm|vlink|vgate|icar|obdlink|konnwei|v-link", RegexOption.IGNORE_CASE)
+/** Nombres comunes de adaptadores ELM327 (para ponerlos primero en la lista), VLinker MC+/FD incluidos. */
+private val OBD_NAMES = Regex("obd|elm|vlinker|vlink|vgate|icar|obdlink|konnwei|v-link", RegexOption.IGNORE_CASE)
 
 /**
  * Lo que se sabe de las llantas de fábrica en una conexión (se olvida al reconectar): si el protocolo

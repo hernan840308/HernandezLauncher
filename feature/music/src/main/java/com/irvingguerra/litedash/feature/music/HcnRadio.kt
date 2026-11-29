@@ -43,6 +43,16 @@ internal class HcnRadio(
     private var action = 0
     /** Se pidió play antes de conectar (y cuándo): se da al conectar si no pasó mucho. */
     @Volatile private var playAskedAt = 0L
+    /**
+     * Se acaba de pedir siguiente/anterior. Mientras dure, la tarjeta muestra "Buscando emisora…" y se
+     * ignoran las lecturas viejas; el aviso 100/103 o el plazo de [SEEK_TIMEOUT_MS] lo cierran.
+     */
+    @Volatile private var seeking = false
+    private val seekTimeout = Runnable {
+        if (!open) return@Runnable
+        seeking = false
+        refresh()
+    }
 
     override fun serviceIntent(): Intent =
         Intent(ACTIONS[action]).setComponent(ComponentName(PACKAGE, SERVICE_CLASS)).addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
@@ -93,13 +103,13 @@ internal class HcnRadio(
     }
 
     override fun refresh() {
-        publish()
+        if (!seeking) publish()
         if (service != null) worker?.execute(::readTuner)
     }
 
     /** La estación del servicio (en [worker]); se publica en el hilo principal. */
     private fun readTuner() {
-        if (service == null) return
+        if (service == null || seeking) return
         val raw = runCatching { call(if (contract == 31) CODE_FREQ_31 else CODE_FREQ_25) { it.readInt() } }
             .onFailure { trace("hcn no dio la estación: ${it.javaClass.simpleName}") }
             .getOrNull() ?: return
@@ -116,12 +126,20 @@ internal class HcnRadio(
     private fun onEvent(event: Int, value: String) {
         when (event) {
             EVENT_FREQUENCY -> value.toIntOrNull()?.let(::hcnFrequency)?.let { (isAm, f) ->
+                stopSeeking()
                 if (f != frequency) name = "" // el nombre RDS era de la estación anterior
                 am = isAm; frequency = f
                 publish()
             }
-            EVENT_RDS_NAME -> { name = value; publish() }
-            EVENT_BAND -> refresh()
+            EVENT_RDS_NAME -> {
+                stopSeeking()
+                name = value
+                publish()
+            }
+            EVENT_BAND -> {
+                stopSeeking()
+                refresh()
+            }
         }
     }
 
@@ -130,8 +148,37 @@ internal class HcnRadio(
 
     /** La tecla a su receptor (lo que ya funcionaba); sin aviso del servicio, la estación se relee. */
     private fun key(code: Int) {
+        beginSeek()
+        // Si el servicio no estaba abierto, este botón lo despierta para poder decir la estación nueva.
+        if (service == null) wake()
         sendKey(code)
         rereadSoon()
+    }
+
+    /**
+     * Lo que se pinta al instante al cambiar de emisora: el nombre anterior ya no vale y se muestra
+     * "Buscando emisora…" con el indicador de reproducción. Evita que la tarjeta se quede con la emisora
+     * vieja hasta que el sintonizador termine de buscar.
+     */
+    private fun beginSeek() {
+        seeking = true
+        name = ""
+        on = true
+        emit(BroadcastMeta(
+            title = context.getString(R.string.radio_tuning),
+            artist = null,
+            playing = true,
+            pkg = null,
+            bluetooth = false,
+        ))
+        main.removeCallbacks(seekTimeout)
+        main.postDelayed(seekTimeout, SEEK_TIMEOUT_MS)
+    }
+
+    private fun stopSeeking() {
+        if (!seeking) return
+        seeking = false
+        main.removeCallbacks(seekTimeout)
     }
 
     override fun takeAudio() {
@@ -208,6 +255,8 @@ internal class HcnRadio(
         private const val EVENT_RDS_NAME = 103
         /** Un play pedido antes de conectar se da solo si conecta en este rato (si no, ya se abrió la app). */
         private const val PLAY_PENDING_MS = 1_200L
+        /** Si el sintonizador no avisa la estación nueva tras siguiente/anterior, se relee al cumplirse. */
+        private const val SEEK_TIMEOUT_MS = 3_500L
         private const val DETECT_TRIES = 3
         private const val DETECT_PAUSE_MS = 250L
 

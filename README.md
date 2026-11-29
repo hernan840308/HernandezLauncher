@@ -111,6 +111,8 @@ push a `main`, en pull requests y manualmente desde **Actions → Build APK → 
 - El keystore de desarrollo se cachea entre ejecuciones para mantener la misma firma. Para firma de
   producción se pueden definir los secrets `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`
   y `KEY_PASSWORD`; si no existen, usa el keystore de debug.
+- La firma del CI es distinta de la del `./build.sh` local. Para actualizar una instalación, usa
+  siempre el APK del mismo origen (CI o local); si no, Android rechaza la actualización por firma.
 
 [![Build APK](https://github.com/hernan840308/HernandezLauncher/actions/workflows/build-apk.yml/badge.svg?branch=main)](https://github.com/hernan840308/HernandezLauncher/actions/workflows/build-apk.yml)
 

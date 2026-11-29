@@ -47,6 +47,12 @@ jobs:
           key: gradle-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
           restore-keys: gradle-
 
+      - name: Cachear keystore de desarrollo
+        uses: actions/cache@v6
+        with:
+          path: ~/.android/debug.keystore
+          key: litedash-debug-keystore-v1
+
       - name: Compilar APK
         run: |
           chmod +x gradlew

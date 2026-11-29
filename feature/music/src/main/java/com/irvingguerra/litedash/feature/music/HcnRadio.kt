@@ -148,9 +148,10 @@ internal class HcnRadio(
 
     /** La tecla a su receptor (lo que ya funcionaba); sin aviso del servicio, la estación se relee. */
     private fun key(code: Int) {
+        val needAudio = service == null || on == false
         beginSeek()
-        // Si el servicio no estaba abierto, este botón lo despierta para poder decir la estación nueva.
-        if (service == null) wake()
+        // Si estaba cerrada o en pausa, este botón también la enciende; si no, la tecla cambia la emisora.
+        if (needAudio) takeAudio()
         sendKey(code)
         rereadSoon()
     }

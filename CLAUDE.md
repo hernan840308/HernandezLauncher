@@ -1,0 +1,41 @@
+# CLAUDE.md — LiteDash fork (Hernandez)
+
+Este proyecto es un **fork del código fuente de LiteDash 1.5.30** (GPL-3.0), no una reimplementación.
+La app, los módulos y las funciones son los originales (`app`, `core`, `feature/*`). Mantener esa base
+y hacer cambios pequeños y aislados.
+
+## Reglas
+
+- No reimplementar LiteDash ni sustituir Compose/AndroidX por una versión propia.
+- Mantener la licencia GPL-3.0 y los avisos de copyright. El nombre/logo LiteDash no están cubiertos
+  por la GPL; para distribución pública hay que rebrandear.
+- `upstream` es <https://github.com/IrvingGuerra/litedash>. Los cambios propios van en commits
+  separados para poder actualizar desde upstream.
+- Compilar con JDK 17 + SDK 37:
+  ```bash
+  ./gradlew :app:assembleGithubDebug
+  ./gradlew :app:assembleGithubRelease
+  ```
+- No subir `key.properties`, keystores, APK/AAB, `build/`, `.gradle/` ni `local.properties`.
+
+## Cambios propios que no se deben perder
+
+1. **Radio HCN inmediata** (`feature/music/.../HcnRadio.kt`, `FactoryRadio.kt`,
+   `feature/music/src/main/res/values*/strings.xml`):
+   - al pulsar siguiente/anterior se emite `radio_tuning` (“Buscando emisora…”) de inmediato;
+   - `seeking` ignora lecturas viejas; evento 100/103 o relectura a 3,5 s cierran la búsqueda;
+   - la tarjeta nunca debe quedarse mostrando la emisora anterior mientras busca.
+2. **VLinker** (`feature/obd/.../ObdRepository.kt`, `BleLink.kt`): nombres `vlinker`/`vlink`/`v-link`
+   priorizados; SPP con canales seguro/inseguro/canal 1; BLE FFE0/FFF0/018F0/Vgate. No romper el
+   escáner ELM327 original.
+3. **Actualizador** (`app/build.gradle.kts`, flavor github): apunta a este repositorio, no al original.
+
+## Unidad objetivo
+
+Essgoo/Hiword 9" 1280×720, Android 15, MCU CVD1810, CAN Hiword Renault/Dacia, radio HCN
+`com.hcn.autoradio`. Ver `docs/FORK-HERNANDEZ.md`.
+
+## CI
+
+`.github/workflows/build-apk.yml` compila `:app:assembleGithubRelease`, sube el artefacto
+`HernandezLauncher-apk` y lo adjunta al release en tags `v*`.

@@ -55,6 +55,21 @@ No se incluyen capturas simuladas: las de este repo deben salir de la app real.
 Los datos de la unidad están en [`docs/DEVICE.md`](docs/DEVICE.md). El APK de referencia
 `litedash-1.5.30.apk` se analizó para identificar el contrato HCN y el formato de frecuencia/RDS.
 
+### Comparación con LiteDash 1.5.30
+
+| Aspecto | LiteDash (referencia) | Hernandez Launcher |
+|---|---|---|
+| Radio en esta unidad | Binder a `com.hcn.autoradio/.service.FMPlugService` | Igual: `HcnRadio.java`, contratos 31/25 |
+| Info de radio | Frecuencia/RDS si el fabricante los manda; botones anterior/siguiente/play | Frecuencia + RDS en la tarjeta, EN VIVO inmediato, limpieza de nombre viejo |
+| Radio cerrada | Play por transacción HCN | Igual (29+30 / 25) y respaldo MEDIA_BUTTON |
+| OBD | ELM327 Bluetooth/USB, múltiples sensores | VLinker SPP/BLE, PIDs básicos, DTC y voltaje |
+| Waze | Enlace profundo y widget de mapa propio | Tarjeta con próxima maniobra/distancia/ETA desde la notificación de Waze |
+| Internet | Radio online, mapas, etc. | Sin permiso de Internet; solo radio nativa y notificación de Waze |
+| Tamaño | ~2,3 MB con Compose/AndroidX | ~200 KB, Java puro sin dependencias |
+
+No se copió código de LiteDash; se tomaron como referencia el protocolo HCN y el comportamiento
+esperado de la información de radio.
+
 El launcher declara `QUERY_ALL_PACKAGES` porque es un launcher y necesita listar las apps instaladas. No
 tiene permiso de Internet ni envía datos a ningún servidor.
 

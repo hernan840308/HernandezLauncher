@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hernandez Launcher</string>
+    <string name="notification_service_label">Hernandez Launcher · ruta y radio</string>
+    <string name="obd_channel_name">OBD-II</string>
+    <string name="obd_channel_desc">Estado de la conexión con el adaptador VLinker</string>
+    <string name="obd_notification_title">OBD-II conectado</string>
+</resources>

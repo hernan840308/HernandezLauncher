@@ -1,0 +1,13 @@
+build/
+build-test/
+.gradle/
+local.properties
+*.apk
+*.aab
+*.idsig
+*.jks
+*.keystore
+keystore/
+.env
+.DS_Store
+screenshots/raw/

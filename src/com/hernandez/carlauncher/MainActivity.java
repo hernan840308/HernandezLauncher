@@ -1821,6 +1821,7 @@ public class MainActivity extends Activity {
             return;
         }
         obdSuppressed = false;
+        Prefs.setObdAuto(this, true);
         requestNotificationsIfNeeded();
         startObdService();
     }
@@ -1842,6 +1843,7 @@ public class MainActivity extends Activity {
 
     private void disconnectObd() {
         obdSuppressed = true;
+        Prefs.setObdAuto(this, false);
         startServiceAction(ObdService.ACTION_DISCONNECT);
     }
 

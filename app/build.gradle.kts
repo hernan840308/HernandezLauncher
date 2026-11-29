@@ -53,7 +53,7 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.irvingguerra.litedash"
+        applicationId = "com.sthlauncher.tv"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = versionCodeFrom(appVersionName)

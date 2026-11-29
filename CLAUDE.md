@@ -1,6 +1,6 @@
-# CLAUDE.md — LiteDash fork (Hernandez)
+# CLAUDE.md — SHT Car (fork de LiteDash)
 
-Este proyecto es un **fork del código fuente de LiteDash 1.5.30** (GPL-3.0), no una reimplementación.
+**SHT Car** es un **fork del código fuente de LiteDash 1.5.30** (GPL-3.0), no una reimplementación.
 La app, los módulos y las funciones son los originales (`app`, `core`, `feature/*`). Mantener esa base
 y hacer cambios pequeños y aislados.
 

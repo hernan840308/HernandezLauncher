@@ -1,4 +1,4 @@
-# Fork Hernandez — LiteDash 1.5.30
+# SHT Car — LiteDash 1.5.30
 
 Este proyecto **no reimplementa LiteDash**: parte del código fuente original (tag `v1.5.30`,
 GPL-3.0) y conserva sus módulos, diseño y funciones.
@@ -8,6 +8,14 @@ GPL-3.0) y conserva sus módulos, diseño y funciones.
 - Essgoo/Hiword 9" **1280×720**, Android **15**, 4/64 GB.
 - MCU `CVD1810-WJ_25.03.05_399`, CAN Hiword Renault/Dacia `ALL_W01`.
 - Radio de fábrica **HCN/Hengchen** `com.hcn.autoradio` (`FMPlugService`).
+
+## Identidad
+
+- Nombre visible: **SHT Car** (`app_name`).
+- Paquete instalado / `applicationId`: **`com.sthlauncher.tv`**.
+- Icono: emblema STH (adaptativo y PNG para Android 6–7).
+- El `namespace` del código sigue siendo el de LiteDash para no romper los cientos de imports;
+  el paquete que ve Android y la Play/instalador es `com.sthlauncher.tv`.
 
 ## Cambios propios
 

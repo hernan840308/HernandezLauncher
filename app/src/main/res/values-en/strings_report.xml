@@ -7,7 +7,7 @@
     <string name="report_problem">What happens?</string>
     <string name="report_workshop">Workshop (OBD)</string>
     <string name="report_lights">Day and night / headlights</string>
-    <string name="report_music_usb">Files (LiteDash player)</string>
+    <string name="report_music_usb">Files (SHT Car player)</string>
     <string name="report_music_bt">Bluetooth (head unit\'s)</string>
     <string name="report_music_app">Your music app (Spotify, YouTube Music…)</string>
     <string name="report_radio_fm">Head unit FM</string>

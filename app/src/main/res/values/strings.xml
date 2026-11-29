@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
-    <string name="app_name" translatable="false">LiteDash</string>
+    <string name="app_name" translatable="false">SHT Car</string>
     <string name="your_car">Tu auto</string>
     <string name="my_car">Mi auto</string>
     <string name="name">Nombre</string>
@@ -69,7 +69,7 @@
     <string name="trip_max">máx. %1$s</string>
     <string name="tab_split">Pantalla dividida</string>
     <string name="split_title">Abrir mapa y música en pantalla dividida</string>
-    <string name="split_help">Al abrir Waze, Maps, Spotify u otra app de mapa o de música desde LiteDash, se abre en una mitad y tu auto (3D o en carretera) en la otra, sin los demás widgets. Solo con la pantalla acostada. Tu inicio no cambia: al regresar está como lo dejaste.</string>
+    <string name="split_help">Al abrir Waze, Maps, Spotify u otra app de mapa o de música desde SHT Car, se abre en una mitad y tu auto (3D o en carretera) en la otra, sin los demás widgets. Solo con la pantalla acostada. Tu inicio no cambia: al regresar está como lo dejaste.</string>
     <string name="split_view">Junto a la app</string>
     <string name="split_side">Lado del auto</string>
     <string name="split_left">Izquierda</string>
@@ -207,7 +207,7 @@
     <string name="on_your_home">En tu inicio</string>
     <string name="stats_title">Estadísticas</string>
     <string name="stats_switch">Contar esta pantalla (anónimo)</string>
-    <string name="stats_help">Una vez al día, un número al azar con la versión, Android, idioma y cómo es tu pantalla, para saber cuántos usan LiteDash. Nada de ubicación ni datos tuyos.</string>
+    <string name="stats_help">Una vez al día, un número al azar con la versión, Android, idioma y cómo es tu pantalla, para saber cuántos usan SHT Car. Nada de ubicación ni datos tuyos.</string>
     <string name="back">Atrás</string>
     <string name="next">Siguiente</string>
     <string name="welcome_car">Elige un color o busca tu modelo en el catálogo.</string>
@@ -217,13 +217,13 @@
     <string name="not_now">Ahora no</string>
     <string name="layout">Acomodo</string>
     <string name="welcome_home_title">Hazlo tu pantalla de inicio</string>
-    <string name="make_home">Elegir LiteDash</string>
-    <string name="welcome_already_home">LiteDash ya es tu pantalla de inicio</string>
+    <string name="make_home">Elegir SHT Car</string>
+    <string name="welcome_already_home">SHT Car ya es tu pantalla de inicio</string>
     <string name="checking">Buscando…</string>
     <string name="downloading">Bajando… %d %%</string>
     <string name="channel_play">De Google Play</string>
     <string name="channel_github">De GitHub</string>
-    <string name="not_home_notice">LiteDash todavía no es tu pantalla de inicio.</string>
+    <string name="not_home_notice">SHT Car todavía no es tu pantalla de inicio.</string>
     <string name="dont_ask">No preguntar</string>
     <string name="language">Idioma</string>
     <string name="language_system">Como el sistema</string>
@@ -248,10 +248,10 @@
     <string name="units_imperial">mph y millas</string>
     <string name="units_auto_now">Automático ahora: %1$s y %2$s (según tu idioma y región)</string>
     <string name="map_help">Tu app de mapas externa (Waze, Google Maps…). Mientras navegas con ella, el widget muestra la siguiente vuelta (usa el mismo acceso a avisos que la música).</string>
-    <string name="map_no_apps">Instala Waze o Google Maps para navegar desde LiteDash.</string>
+    <string name="map_no_apps">Instala Waze o Google Maps para navegar desde SHT Car.</string>
     <string name="map_allow_notifications">Permitir avisos</string>
     <string name="map_mode_title">Navegar con</string>
-    <string name="map_mode_own_help">El botón Navegar, el volante y el widget Mapa abren el mapa de LiteDash.</string>
+    <string name="map_mode_own_help">El botón Navegar, el volante y el widget Mapa abren el mapa de SHT Car.</string>
     <string name="map_mode_app_help">El botón Navegar, el volante y el widget Mapa abren tu app de mapas.</string>
     <string name="map_app_title">Tu app de mapas</string>
     <string name="music">Música</string>
@@ -337,7 +337,7 @@
     <string name="projection_app_title">Tu app de Android Auto / CarPlay</string>
     <string name="projection_help">Se abre con su botón de la barra, el widget y el volante.</string>
     <string name="wheel">Mandos al volante</string>
-    <string name="wheel_help">Presiona \"Aprender botón\" y luego el botón del volante: LiteDash lo reconoce y eliges qué hace. Los botones sin cambiar funcionan como siempre (música, volumen). Cualquier botón quita el modo estacionado.</string>
+    <string name="wheel_help">Presiona \"Aprender botón\" y luego el botón del volante: SHT Car lo reconoce y eliges qué hace. Los botones sin cambiar funcionan como siempre (música, volumen). Cualquier botón quita el modo estacionado.</string>
     <string name="wheel_learn">Aprender botón</string>
     <string name="wheel_press">Presiona un botón del volante…</string>
     <string name="wheel_learned">Botón: %1$s</string>
@@ -370,10 +370,10 @@
     <string name="brightness_day">Día</string>
     <string name="brightness_night">Noche</string>
     <string name="brightness_level">%1$d %%</string>
-    <string name="brightness_all_apps_help">Solo en LiteDash no pide nada. En todas las apps cambia el brillo de la pantalla y Android pide permiso para modificar ajustes del sistema; el cambio de día a noche se aplica al volver a LiteDash.</string>
-    <string name="brightness_only_litedash">Solo en LiteDash</string>
+    <string name="brightness_all_apps_help">Solo en SHT Car no pide nada. En todas las apps cambia el brillo de la pantalla y Android pide permiso para modificar ajustes del sistema; el cambio de día a noche se aplica al volver a SHT Car.</string>
+    <string name="brightness_only_litedash">Solo en SHT Car</string>
     <string name="brightness_all_apps">En todas las apps</string>
-    <string name="brightness_permission">Falta el permiso: activa \"Modificar ajustes del sistema\" para LiteDash.</string>
+    <string name="brightness_permission">Falta el permiso: activa \"Modificar ajustes del sistema\" para SHT Car.</string>
     <string name="car_home_help">En el inicio gira el auto con el dedo. Un toque lo muestra en grande (o sus llantas, si así lo elegiste en Llantas).</string>
     <string name="car_update">Actualizar · %1$s</string>
     <string name="car_update_notice">Hay un modelo 3D nuevo de tu %1$s</string>
@@ -439,7 +439,7 @@
     <string name="obd_connect">Conectar</string>
     <string name="obd_bluetooth">Bluetooth</string>
     <string name="obd_wifi">Wi-Fi</string>
-    <string name="obd_local_network">Tu adaptador es por Wi‑Fi: Android pide que permitas a LiteDash usar la red local (Dispositivos cercanos).</string>
+    <string name="obd_local_network">Tu adaptador es por Wi‑Fi: Android pide que permitas a SHT Car usar la red local (Dispositivos cercanos).</string>
     <string name="obd_allow_bluetooth">Permitir Bluetooth</string>
     <string name="obd_no_paired">No hay adaptadores emparejados. Empareja el tuyo en Ajustes de Android → Bluetooth (la clave suele ser 1234 o 0000).</string>
     <string name="obd_reading">Leyendo el auto…</string>
@@ -491,8 +491,8 @@
     <string name="tab_sensors">Sensores</string>
     <string name="obd_no_readiness">Tu auto no reporta los monitores de la verificación.</string>
     <string name="wallpaper_title">Fondo de pantalla</string>
-    <string name="wallpaper_help">Uno de los fondos de LiteDash (se baja al tocarlo) o una foto tuya: la misma en todas las páginas con imagen. Sin fondo, el del tema.</string>
-    <string name="wallpaper_included">Fondos de LiteDash</string>
+    <string name="wallpaper_help">Uno de los fondos de SHT Car (se baja al tocarlo) o una foto tuya: la misma en todas las páginas con imagen. Sin fondo, el del tema.</string>
+    <string name="wallpaper_included">Fondos de SHT Car</string>
     <string name="wallpaper_photos">Fotos</string>
     <string name="wallpaper_colors">Colores</string>
     <string name="wallpaper_downloading">Bajando…</string>
@@ -555,16 +555,16 @@
     <string name="tab_report_problem">Reportar un problema</string>
     <string name="tile_car_help">Tu auto en 3D; gíralo con el dedo y un toque lo agranda</string>
     <string name="tile_road_help">Tu auto en carretera con la velocidad (OBD o GPS), los km del viaje y tus llantas</string>
-    <string name="tile_image_help">Una foto tuya, como el logo de tu marca; sin foto, el logo de LiteDash</string>
+    <string name="tile_image_help">Una foto tuya, como el logo de tu marca; sin foto, el logo de SHT Car</string>
     <string name="image_title">Imagen del widget</string>
-    <string name="image_help">Elígela de tu galería: cada widget de imagen tiene la suya. LiteDash no trae logos de marcas.</string>
-    <string name="image_empty">Sin foto se muestra el logo de LiteDash.</string>
+    <string name="image_help">Elígela de tu galería: cada widget de imagen tiene la suya. SHT Car no trae logos de marcas.</string>
+    <string name="image_empty">Sin foto se muestra el logo de SHT Car.</string>
     <string name="tile_music_help">Lo que suena, con controles; un toque la abre en grande</string>
     <string name="tile_clock_help">Hora, fecha y clima</string>
     <string name="tile_phone_help">Abre el marcador o la app de llamadas que elijas</string>
     <string name="tile_app_help">Cualquier app instalada, de un toque</string>
-    <string name="logo_intro_help">Al abrir LiteDash se arma el logo de LiteDash o aparece tu imagen (como el logo de tu marca) unos segundos. Es aparte de los widgets de imagen.</string>
-    <string name="intro_no_image">Sin imagen, se arma el logo de LiteDash.</string>
+    <string name="logo_intro_help">Al abrir SHT Car se arma el logo de SHT Car o aparece tu imagen (como el logo de tu marca) unos segundos. Es aparte de los widgets de imagen.</string>
+    <string name="intro_no_image">Sin imagen, se arma el logo de SHT Car.</string>
     <string name="unit_rpm" translatable="false">rpm</string>
     <string name="unit_c" translatable="false">°C</string>
     <string name="unit_f" translatable="false">°F</string>
@@ -638,7 +638,7 @@
     <string name="obd_ble_failed">Android no dejó buscar ahorita. Espera unos segundos y vuelve a intentar.</string>
     <!-- Luces del auto como señal de noche (se aprenden de la pantalla). -->
     <string name="night_lights">Luces del auto</string>
-    <string name="lights_help">Cada pantalla avisa de los faros a su manera: LiteDash lo aprende comparando sus ajustes con las luces apagadas y prendidas. Sin señal, usa la hora del sol.</string>
+    <string name="lights_help">Cada pantalla avisa de los faros a su manera: SHT Car lo aprende comparando sus ajustes con las luces apagadas y prendidas. Sin señal, usa la hora del sol.</string>
     <string name="lights_not_learned">Todavía no se aprende la señal de las luces; mientras, se usa la hora del sol.</string>
     <string name="lights_learn">Aprender luces</string>
     <string name="lights_forget">Olvidar</string>
@@ -663,8 +663,8 @@
     <string name="bt_pick_help">¿Qué app de tu pantalla reproduce la música del celular?</string>
     <string name="bt_own_help">El título y el artista los manda tu pantalla; si no aparecen, es que su app de Bluetooth no los envía.</string>
     <string name="bt_permission">Dar permisos de Bluetooth</string>
-    <string name="bt_permission_help">Para buscar y emparejar celulares, LiteDash necesita permiso del Bluetooth (buscar cerca y emparejar).</string>
-    <string name="bt_permission_help_location">Para buscar y emparejar celulares, Android le pide a LiteDash el permiso de ubicación (no se guarda dónde estás).</string>
+    <string name="bt_permission_help">Para buscar y emparejar celulares, SHT Car necesita permiso del Bluetooth (buscar cerca y emparejar).</string>
+    <string name="bt_permission_help_location">Para buscar y emparejar celulares, Android le pide a SHT Car el permiso de ubicación (no se guarda dónde estás).</string>
     <string name="bt_location_off">Para encontrar celulares, esta versión de Android necesita la ubicación prendida.</string>
     <string name="bt_pairing">Emparejando…</string>
     <string name="bt_forget_failed">Android no deja olvidarlo desde aquí: hazlo en Ajustes de Android → Bluetooth.</string>
@@ -704,7 +704,7 @@
     <string name="radio_mode_title">Escuchar radio con</string>
     <string name="radio_mode_help">Elige una: es la que suena en el widget Radio. Al cambiar, la otra se calla.</string>
     <string name="radio_fm_app">Radio de tu pantalla</string>
-    <string name="radio_fm_app_help">La app de radio FM que trae tu pantalla: LiteDash la controla desde el widget Radio (play, siguiente, anterior y abrirla).</string>
+    <string name="radio_fm_app_help">La app de radio FM que trae tu pantalla: SHT Car la controla desde el widget Radio (play, siguiente, anterior y abrirla).</string>
     <string name="radio_internet_help">Estaciones de tu zona por GPS y de todo el mundo, con favoritas. Necesita internet; si no tienes, usa la radio de tu pantalla.</string>
     <string name="tab_health">Salud</string>
     <string name="tab_adapter_trips">Adaptador y viajes</string>
@@ -799,7 +799,7 @@
     <string name="tires_grant">Dar permiso</string>
     <string name="retry">Reintentar</string>
     <string name="clock_wrong">La fecha de tu pantalla está mal. Corrígela en los ajustes de Android para poder descargar.</string>
-    <string name="tires_usb_help">Si la app de llantas de tu pantalla se queda con el receptor, desconéctalo y vuelve a conectarlo, y elige LiteDash con «usar siempre».</string>
+    <string name="tires_usb_help">Si la app de llantas de tu pantalla se queda con el receptor, desconéctalo y vuelve a conectarlo, y elige SHT Car con «usar siempre».</string>
     <string name="tires_source_obd">Auto (OBD)</string>
     <string name="tires_obd_help">Lee los sensores de fábrica de tu auto con el adaptador OBD del Taller: no hace falta otro kit. No todos los autos lo dan; se prueba según la marca.</string>
     <string name="tires_obd_connected">Sensores de fábrica · %1$s</string>
@@ -839,7 +839,7 @@
     <string name="tires_low_percent_help_both">Avisa abajo de %1$s adelante y %2$s atrás</string>
     <string name="tires_high_temp">Temperatura alta</string>
     <string name="tires_offset">Ajuste de cada sensor</string>
-    <string name="tires_offset_help">Mide cada llanta en frío con un manómetro y ajusta hasta que LiteDash marque lo mismo.</string>
+    <string name="tires_offset_help">Mide cada llanta en frío con un manómetro y ajusta hasta que SHT Car marque lo mismo.</string>
     <string name="tires_offset_altitude">Si vives en altura, calibra con tu manómetro: algunos sensores Bluetooth marcan de menos.</string>
     <string name="tires_calibrate">Calibrar</string>
     <string name="tires_reads">Marca %1$s</string>
@@ -860,7 +860,7 @@
     <string name="tires_banner">Aviso arriba del inicio</string>
     <string name="tires_alerts_off_note">Con los avisos apagados no salen el aviso ni el testigo</string>
     <string name="tires_diagnostics">Diagnóstico</string>
-    <string name="tires_diagnostics_help">Lo que llega del receptor o de sensores que LiteDash no reconoce; cópialo y mándanoslo</string>
+    <string name="tires_diagnostics_help">Lo que llega del receptor o de sensores que SHT Car no reconoce; cópialo y mándanoslo</string>
     <string name="tires_diagnostics_empty">Nada por ahora</string>
     <string name="tires_copy">Copiar</string>
     <string name="tires_tile">Widget Llantas</string>
@@ -898,13 +898,13 @@
     <string name="music_mode_title">Escuchar música con</string>
     <string name="music_mode_help">Elige uno: es el que suena en el widget Música. Al cambiar, el anterior se pausa.</string>
     <string name="sound_calibration">Calibrar sonido</string>
-    <string name="sound_calibration_help">Cómo hace LiteDash que suenen el Bluetooth y la radio de tu pantalla. Se prueba solo la primera vez que suenan; si algo deja de sonar, calibra otra vez.</string>
+    <string name="sound_calibration_help">Cómo hace SHT Car que suenen el Bluetooth y la radio de tu pantalla. Se prueba solo la primera vez que suenan; si algo deja de sonar, calibra otra vez.</string>
     <string name="sound_calibrate_again">Calibrar otra vez</string>
     <string name="sound_recipe_line">%1$s: %2$s</string>
     <string name="image_no_permission">Sin el permiso de archivos no se puede buscar en la memoria.</string>
-    <string name="open_on_boot">Abrir LiteDash al encender</string>
-    <string name="open_on_boot_help">Para pantallas que regresan su launcher de fábrica al apagar y encender el auto: LiteDash se pone al frente solo. Si tu pantalla tiene en sus ajustes la opción «Launcher predeterminado», elige LiteDash ahí también.</string>
-    <string name="open_on_boot_permission">Falta el permiso «Mostrar sobre otras apps»: sin él, Android no deja que LiteDash se abra solo.</string>
+    <string name="open_on_boot">Abrir SHT Car al encender</string>
+    <string name="open_on_boot_help">Para pantallas que regresan su launcher de fábrica al apagar y encender el auto: SHT Car se pone al frente solo. Si tu pantalla tiene en sus ajustes la opción «Launcher predeterminado», elige SHT Car ahí también.</string>
+    <string name="open_on_boot_permission">Falta el permiso «Mostrar sobre otras apps»: sin él, Android no deja que SHT Car se abra solo.</string>
     <string name="open_on_boot_grant">Dar permiso</string>
     <string name="bar_right">Derecha</string>
     <string name="bar_size">Tamaño</string>

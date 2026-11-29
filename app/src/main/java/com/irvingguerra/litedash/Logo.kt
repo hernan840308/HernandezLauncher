@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -447,7 +448,7 @@ fun ImageTile(name: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
     ) {
         when {
             image != null -> Image(image, null, Modifier.fillMaxSize(0.8f))
-            loaded.loaded && placeholder -> MorseMark(Modifier.fillMaxWidth(0.5f).aspectRatio(MORSE_ASPECT))
+            loaded.loaded && placeholder -> Image(painterResource(R.drawable.ic_launcher_sth), null, Modifier.fillMaxWidth(0.5f).aspectRatio(1f))
         }
     }
 }
@@ -460,8 +461,8 @@ fun SavedTileImage(name: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Animación de entrada al abrir LiteDash. Sin imagen propia, la marca —·· se arma (el guion
- * entra y los puntos caen saltando); con tu imagen, aparece desde el fondo y crece un poco.
+ * Animación de entrada al abrir SHT Car. Sin imagen propia, se muestra el icono STH; con tu
+ * imagen, aparece desde el fondo y crece un poco.
  * Al final se desvanece hacia el inicio. Un toque la salta.
  */
 @Composable
@@ -503,14 +504,14 @@ fun LogoIntro(onDone: () -> Unit) {
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDone),
         contentAlignment = Alignment.Center,
     ) {
-        // Con tu imagen, la tuya; sin ella, la marca de LiteDash armándose.
+        // Con tu imagen, la tuya; sin ella, el icono STH.
         val image = logo.image
         when {
             image != null -> Box(
                 Modifier.fillMaxSize(0.55f).graphicsLayer { scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value },
                 contentAlignment = Alignment.Center,
             ) { Image(image, null, Modifier.fillMaxSize(0.7f)) }
-            logo.loaded -> MorseMarkIntro({ time.value }, Modifier.fillMaxWidth(0.33f).aspectRatio(MORSE_ASPECT))
+            logo.loaded -> Image(painterResource(R.drawable.ic_launcher_sth), null, Modifier.fillMaxWidth(0.33f).aspectRatio(1f))
         }
     }
 }

@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "litedash"
+rootProject.name = "sth-car"
 
 include(":app")
 include(":core:ui")

@@ -300,7 +300,7 @@ public final class RadioController {
     }
 
     private void applyHcn(HcnRadio.State s) {
-        if (s == null || !s.connected) return;
+        if (!started || s == null || !s.connected) return;
         hcnActive = true;
         hcnConnected = true;
         boolean changed = false;

@@ -416,6 +416,14 @@ final class HcnRadio {
     }
 
     private void handleDisconnected() {
+        if (Looper.myLooper() != main.getLooper()) {
+            main.post(new Runnable() {
+                @Override public void run() {
+                    handleDisconnected();
+                }
+            });
+            return;
+        }
         main.removeCallbacks(bindTimeout);
         stopPolling();
         connected = false;

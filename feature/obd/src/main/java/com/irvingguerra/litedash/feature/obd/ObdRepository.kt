@@ -96,6 +96,9 @@ data class EngineReport(
 /** Nombres comunes de adaptadores ELM327 (para ponerlos primero en la lista), VLinker MC+/FD incluidos. */
 private val OBD_NAMES = Regex("obd|elm|vlinker|vlink|vgate|icar|obdlink|konnwei|v-link", RegexOption.IGNORE_CASE)
 
+/** ¿El nombre del adaptador parece un ELM327/VLinker? Se usa para ordenar la lista. */
+internal fun looksLikeObd(name: String) = OBD_NAMES.containsMatchIn(name)
+
 /**
  * Lo que se sabe de las llantas de fábrica en una conexión (se olvida al reconectar): si el protocolo
  * es CAN de 11 bits (las recetas son de ahí, y regresar al motor con "ATSH7DF" en otro dejaría de
@@ -944,7 +947,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         events.addLast(text)
     }
 
-    private fun looksLikeObd(name: String) = OBD_NAMES.containsMatchIn(name)
+
 
     companion object {
         /** Archivo de ajustes (la app lo escucha para ofrecer LiteDash al conectar el cable). */

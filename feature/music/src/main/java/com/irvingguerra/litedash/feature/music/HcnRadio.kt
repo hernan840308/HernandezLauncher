@@ -205,7 +205,8 @@ internal class HcnRadio(
             if (!open) return@post
             on = true
             audioAt = SystemClock.elapsedRealtime()
-            publish()
+            // Buscando: la tarjeta ya muestra "Buscando emisora…"; no devolver la estación vieja.
+            if (!seeking) publish()
         }
     }
 

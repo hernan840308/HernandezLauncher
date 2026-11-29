@@ -47,11 +47,27 @@ jobs:
           key: gradle-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
           restore-keys: gradle-
 
-      - name: Cachear keystore de desarrollo
+      - name: Cachear keystore de CI
         uses: actions/cache@v6
         with:
-          path: ~/.android/debug.keystore
-          key: litedash-debug-keystore-v1
+          path: ${{ runner.temp }}/hernandez-ci.jks
+          key: hernandez-ci-keystore-v1
+
+      - name: Crear keystore de CI si falta
+        run: |
+          KS="$RUNNER_TEMP/hernandez-ci.jks"
+          if [ ! -f "$KS" ]; then
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 \
+              -storepass android -keypass android -alias hernandez \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Hernandez Launcher,O=Hernandez,C=US"
+          fi
+          cat > key.properties <<EOF
+          storeFile=$KS
+          storePassword=android
+          keyAlias=hernandez
+          keyPassword=android
+          EOF
 
       - name: Compilar APK
         run: |

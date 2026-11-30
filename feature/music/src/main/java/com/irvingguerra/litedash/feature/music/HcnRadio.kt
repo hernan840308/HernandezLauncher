@@ -54,6 +54,18 @@ internal class HcnRadio(
         refresh()
     }
 
+    /**
+     * El CAN/volante puede cambiar la emisora sin que HCN mande el aviso 100/103. Mientras la
+     * tarjeta está visible se relee la frecuencia y el RDS; así el cambio externo aparece en ~1 s.
+     */
+    private val poll = object : Runnable {
+        override fun run() {
+            if (!open) return
+            if (!seeking && service != null) worker?.execute(::readTuner)
+            main.postDelayed(this, POLL_MS)
+        }
+    }
+
     override fun serviceIntent(): Intent =
         Intent(ACTIONS[action]).setComponent(ComponentName(PACKAGE, SERVICE_CLASS)).addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
 
@@ -99,6 +111,8 @@ internal class HcnRadio(
     override fun open(): Boolean {
         if (!connect()) return false
         trace("hcn abierto")
+        main.removeCallbacks(poll)
+        main.postDelayed(poll, POLL_MS)
         return true
     }
 
@@ -116,9 +130,20 @@ internal class HcnRadio(
         val ps = if (contract == 31) runCatching { call(CODE_RDS_PS_31) { it.readString() } }.getOrNull().orEmpty().trim() else null
         main.post {
             if (!open) return@post
-            hcnFrequency(raw)?.let { (isAm, f) -> am = isAm; frequency = f }
-            if (ps != null) name = ps
-            publish()
+            val oldFrequency = frequency
+            val oldAm = am
+            val oldName = name
+            val parsed = hcnFrequency(raw)
+            if (parsed != null) {
+                val (isAm, f) = parsed
+                // Si cambió la frecuencia, el nombre RDS anterior ya no vale; se lee en el siguiente sondeo.
+                if (f != oldFrequency) name = ""
+                am = isAm
+                frequency = f
+            }
+            // El PS de esta misma lectura puede ser del cuadro anterior: no se aplica si la frecuencia acaba de cambiar.
+            if (ps != null && frequency == oldFrequency) name = ps
+            if (frequency != oldFrequency || am != oldAm || name != oldName) publish()
         }
     }
 
@@ -259,6 +284,8 @@ internal class HcnRadio(
         private const val PLAY_PENDING_MS = 1_200L
         /** Si el sintonizador no avisa la estación nueva tras siguiente/anterior, se relee al cumplirse. */
         private const val SEEK_TIMEOUT_MS = 3_500L
+        /** Relectura periódica mientras la tarjeta está visible: cubre cambios por CAN/volante. */
+        private const val POLL_MS = 900L
         private const val DETECT_TRIES = 3
         private const val DETECT_PAUSE_MS = 250L
 

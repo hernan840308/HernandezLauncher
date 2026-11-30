@@ -23,7 +23,9 @@ GPL-3.0) y conserva sus módulos, diseño y funciones.
    - al pulsar siguiente/anterior se borra el nombre anterior y se publica `radio_tuning`
      (“Buscando emisora…”) en el mismo instante, con el indicador de reproducción;
    - mientras busca se ignoran lecturas viejas del sintonizador;
-   - el aviso 100/103 de HCN (o una relectura a los 3,5 s) trae la frecuencia/RDS nuevos.
+   - el aviso 100/103 de HCN (o una relectura a los 3,5 s) trae la frecuencia/RDS nuevos;
+   - además se relee el sintonizador cada 900 ms con la tarjeta visible, para reflejar los
+     cambios hechos desde el CAN/volante, que no siempre disparan el aviso 100/103.
    - Esto corrige que la tarjeta siguiera mostrando la emisora anterior “hasta que le daba la gana”.
 2. **VLinker explícito**:
    - nombres `vlink`/`vlinker`/`v-link`, Vgate/iCar ya se priorizan en la lista OBD;
@@ -38,6 +40,7 @@ GPL-3.0) y conserva sus módulos, diseño y funciones.
 ```bash
 ./gradlew :app:assembleGithubDebug     # prueba
 ./gradlew :app:assembleGithubRelease   # APK minificado, como el original
+# Gradle configuration cache activada en gradle.properties.
 ```
 
 El workflow `.github/workflows/build-apk.yml` compila el release y lo publica como artefacto; en tags

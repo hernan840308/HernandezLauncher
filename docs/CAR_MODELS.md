@@ -8,43 +8,43 @@ Análisis del código original (`feature/car/src/main/java/com/irvingguerra/lite
 
 ## Descargas
 
-- Catálogo JSON: https://github.com/IrvingGuerra/litedash/releases/download/catalogo/catalogo.json
-- Release con todos los archivos: https://github.com/IrvingGuerra/litedash/releases/tag/catalogo
-- Todo por CLI: `gh release download catalogo -R IrvingGuerra/litedash -D litedash-cars`
-- Solo ZIP: `gh release download catalogo -R IrvingGuerra/litedash -p "*.zip" -D litedash-cars`
+- Catálogo JSON: https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/catalogo.json
+- Release con todos los archivos: https://github.com/hernan840308/HernandezLauncher/releases/tag/catalogo
+- Todo por CLI: `gh release download catalogo -R hernan840308/HernandezLauncher -D litedash-cars`
+- Solo ZIP: `gh release download catalogo -R hernan840308/HernandezLauncher -p "*.zip" -D litedash-cars`
 
 ## Paquetes base
 
 | Auto o archivo | ZIP | En catálogo |
 |---|---|---|
-| bmw-s1000-rr | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/bmw-s1000-rr.zip | sí |
-| chevrolet-captiva-2024 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/chevrolet-captiva-2024.zip | no (extra) |
-| chevrolet-corsa-sedan-2005 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/chevrolet-corsa-sedan-2005.zip | sí |
-| chevrolet-spark-gt-2012 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/chevrolet-spark-gt-2012.zip | no (extra) |
-| ford-fiesta-sedan-2014 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/ford-fiesta-sedan-2014.zip | sí |
-| honda-civic-si-2006 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/honda-civic-si-2006.zip | no (extra) |
-| honda-pilot-2005 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/honda-pilot-2005.zip | sí |
-| hyundai-tucson-2016 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/hyundai-tucson-2016.zip | sí |
-| karmann-dexter-550 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/karmann-dexter-550.zip | sí |
-| kia-picanto-2012 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/kia-picanto-2012.zip | sí |
-| mitsubishi-lancer-es-2013 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/mitsubishi-lancer-es-2013.zip | no (extra) |
-| mitsubishi-lancer-evo-2010 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/mitsubishi-lancer-evo-2010.zip | sí |
-| mitsubishi-lancer-evo-ix-2006 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/mitsubishi-lancer-evo-ix-2006.zip | sí |
-| nissan-march-2017 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/nissan-march-2017.zip | no (extra) |
-| nissan-tiida-2010 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/nissan-tiida-2010.zip | sí |
-| nissan-x-trail-2023 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/nissan-x-trail-2023.zip | no (extra) |
-| peugeot-301-2013 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/peugeot-301-2013.zip | sí |
-| renault-sandero-rs-2019 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/renault-sandero-rs-2019.zip | sí |
-| subaru-forester-2019 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/subaru-forester-2019.zip | sí |
-| toyota-corolla-e140-2011 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/toyota-corolla-e140-2011.zip | sí |
-| toyota-corolla-e180-2014 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/toyota-corolla-e180-2014.zip | sí |
-| toyota-rav4-2010 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/toyota-rav4-2010.zip | sí |
-| toyota-rav4-2016 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/toyota-rav4-2016.zip | sí |
-| toyota-tacoma-2012 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/toyota-tacoma-2012.zip | sí |
-| volkswagen-gol-2009 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/volkswagen-gol-2009.zip | sí |
-| volkswagen-golf-gti-2014 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/volkswagen-golf-gti-2014.zip | no (extra) |
-| volkswagen-jetta-2015 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/volkswagen-jetta-2015.zip | sí |
-| volkswagen-jetta-2024 | https://github.com/IrvingGuerra/litedash/releases/download/catalogo/volkswagen-jetta-2024.zip | no (extra) |
+| bmw-s1000-rr | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/bmw-s1000-rr.zip | sí |
+| chevrolet-captiva-2024 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/chevrolet-captiva-2024.zip | no (extra) |
+| chevrolet-corsa-sedan-2005 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/chevrolet-corsa-sedan-2005.zip | sí |
+| chevrolet-spark-gt-2012 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/chevrolet-spark-gt-2012.zip | no (extra) |
+| ford-fiesta-sedan-2014 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/ford-fiesta-sedan-2014.zip | sí |
+| honda-civic-si-2006 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/honda-civic-si-2006.zip | no (extra) |
+| honda-pilot-2005 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/honda-pilot-2005.zip | sí |
+| hyundai-tucson-2016 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/hyundai-tucson-2016.zip | sí |
+| karmann-dexter-550 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/karmann-dexter-550.zip | sí |
+| kia-picanto-2012 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/kia-picanto-2012.zip | sí |
+| mitsubishi-lancer-es-2013 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/mitsubishi-lancer-es-2013.zip | no (extra) |
+| mitsubishi-lancer-evo-2010 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/mitsubishi-lancer-evo-2010.zip | sí |
+| mitsubishi-lancer-evo-ix-2006 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/mitsubishi-lancer-evo-ix-2006.zip | sí |
+| nissan-march-2017 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/nissan-march-2017.zip | no (extra) |
+| nissan-tiida-2010 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/nissan-tiida-2010.zip | sí |
+| nissan-x-trail-2023 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/nissan-x-trail-2023.zip | no (extra) |
+| peugeot-301-2013 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/peugeot-301-2013.zip | sí |
+| renault-sandero-rs-2019 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/renault-sandero-rs-2019.zip | sí |
+| subaru-forester-2019 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/subaru-forester-2019.zip | sí |
+| toyota-corolla-e140-2011 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/toyota-corolla-e140-2011.zip | sí |
+| toyota-corolla-e180-2014 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/toyota-corolla-e180-2014.zip | sí |
+| toyota-rav4-2010 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/toyota-rav4-2010.zip | sí |
+| toyota-rav4-2016 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/toyota-rav4-2016.zip | sí |
+| toyota-tacoma-2012 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/toyota-tacoma-2012.zip | sí |
+| volkswagen-gol-2009 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/volkswagen-gol-2009.zip | sí |
+| volkswagen-golf-gti-2014 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/volkswagen-golf-gti-2014.zip | no (extra) |
+| volkswagen-jetta-2015 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/volkswagen-jetta-2015.zip | sí |
+| volkswagen-jetta-2024 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/volkswagen-jetta-2024.zip | no (extra) |
 
 ## Fuentes 3D de los 20 autos del catálogo
 

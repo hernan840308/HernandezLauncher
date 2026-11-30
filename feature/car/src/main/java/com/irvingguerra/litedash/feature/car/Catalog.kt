@@ -110,11 +110,14 @@ private val YEAR_NUMBER = Regex("\\d{4}")
 /** Un archivo extra (cuadros del giro, vista desde arriba) que se baja encima del auto ya instalado. */
 @Immutable
 data class PackageExtra(val url: String, val bytes: Long, val sha256: String) {
-    internal val isSafe get() = url.startsWith(TRUSTED_FILES) && bytes in 1..MAX_PACKAGE_BYTES && SHA256.matches(sha256)
+    internal val isSafe get() = TRUSTED_FILES.any { url.startsWith(it) } && bytes in 1..MAX_PACKAGE_BYTES && SHA256.matches(sha256)
 }
 
-/** De dónde salen los archivos de los autos (la release `catalogo`): lo de otro lado que mande el celular no se baja. */
-private const val TRUSTED_FILES = "https://github.com/IrvingGuerra/litedash/releases/download/"
+/** De dónde salen los archivos de los autos (release `catalogo` de SHT Car y, por compatibilidad, el original). */
+private val TRUSTED_FILES = listOf(
+    "https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/",
+    "https://github.com/IrvingGuerra/litedash/releases/download/catalogo/",
+)
 
 /** Por qué no se pudo bajar o instalar algo del catálogo. */
 enum class InstallError {

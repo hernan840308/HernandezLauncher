@@ -42,7 +42,7 @@ fun signingValue(key: String, env: String): String? = signing.getProperty(key) ?
 // Publicado en el release "catalogo" (prerelease). Para probar uno local en el
 // emulador: ./gradlew ... -Pcatalog=http://10.0.2.2:8765/catalogo.json
 val CATALOG_URL = (findProperty("catalog") as String?)
-    ?: "https://github.com/IrvingGuerra/litedash/releases/download/catalogo/catalogo.json"
+    ?: "https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/catalogo.json"
 // Idiomas descargables (lista + paquetes, ver tools/lang.py). Para probar uno local en el emulador (solo debug deja http):
 // ./gradlew ... -Planguages=http://10.0.2.2:8765/
 val LANGUAGES_URL = (findProperty("languages") as String?) ?: "https://litedash.dev/lang/"

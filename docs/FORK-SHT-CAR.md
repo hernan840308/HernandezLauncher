@@ -16,6 +16,8 @@ GPL-3.0) y conserva sus módulos, diseño y funciones.
 - Icono: emblema STH (adaptativo y PNG para Android 6–7).
 - El `namespace` del código sigue siendo el de LiteDash para no romper los cientos de imports;
   el paquete que ve Android y la Play/instalador es `com.sthlauncher.tv`.
+- El catálogo de autos se copió al release `catalogo` de este repo y `CATALOG_URL` apunta aquí;
+  se aceptan también las URLs originales por compatibilidad.
 
 ## Cambios propios
 

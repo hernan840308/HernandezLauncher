@@ -79,6 +79,11 @@ internal fun MusicRepository.play(lens: Lens, onIdle: () -> Unit = {}) {
             silent = silent,
         ),
     )
+    if (!radioLens && s?.phone != true && throughFactoryBluetooth(pkg, lens, Command.PLAY)) {
+        quietRadio(pkg)
+        lens.assume(pkg ?: return, true)
+        return calibrateBluetooth()
+    }
     if (silent) {
         // Nada por dónde darle play: la música se pone desde el celular. Solo que la pantalla deje pasar su sonido.
         trace("play $pkg: sin receptor, sesión ni servicio (se controla desde el celular)")
@@ -129,6 +134,10 @@ internal fun MusicRepository.pause(lens: Lens) {
         radioClaimedAt = null
     }
     val pkg = target(lens)
+    if (!radioLens && s?.phone != true && throughFactoryBluetooth(pkg, lens, Command.PAUSE)) {
+        lens.assume(pkg ?: return, false)
+        return
+    }
     val plan = pausePlan(
         Target(
             radio = radioLens,
@@ -151,6 +160,7 @@ internal fun MusicRepository.pause(lens: Lens) {
 internal fun MusicRepository.skip(lens: Lens, forward: Boolean) {
     val action = if (forward) PlaybackState.ACTION_SKIP_TO_NEXT else PlaybackState.ACTION_SKIP_TO_PREVIOUS
     val pkg = target(lens)
+    if (lens !== radio && lens.song?.phone != true && throughFactoryBluetooth(pkg, lens, if (forward) Command.NEXT else Command.PREVIOUS)) return
     val plan = skipPlan(
         Target(
             radio = lens === radio,
@@ -164,6 +174,27 @@ internal fun MusicRepository.skip(lens: Lens, forward: Boolean) {
         ),
     )
     deliver(pkg, lens, if (forward) Command.NEXT else Command.PREVIOUS, plan.route)
+}
+
+/**
+ * La música del celular por la pantalla, sin abrir su app de Bluetooth de fábrica (nunca el Bluetooth de Android). True =
+ * se mandó por ahí.
+ * - NWD: por su servicio de Bluetooth ([NwdBluetoothLink]).
+ * - TopWay con `com.tw.bt` (#68): como tecla al MCU ([TopWayBluetoothKeys]), solo si la pieza ya muestra su canción (su
+ *   sesión no atiende órdenes); sin canción sigue como antes (reporte E48170).
+ */
+private fun MusicRepository.throughFactoryBluetooth(pkg: String?, lens: Lens, command: Command): Boolean {
+    if (pkg == null || pkg == avrcpPackage || sourceOf(pkg) != SourceKind.BLUETOOTH) return false
+    nwdBluetooth?.let { link ->
+        link.music(command)
+        trace("${command.label} $pkg: servicio bluetooth nwd")
+        return true
+    }
+    if (pkg == HeadUnit.TOPWAY_BLUETOOTH && lens.song != null && topWayKeys.usable) {
+        topWayKeys.send(command)
+        return true
+    }
+    return false
 }
 
 /**
@@ -219,7 +250,7 @@ internal fun MusicRepository.armWake(lens: Lens, pkg: String, opens: Boolean) {
     // Uno solo por pieza: el de un despertar anterior no debe quitar el "Abriendo…" de este.
     mainHandler.removeCallbacks(lens.wakeTimeout)
     lens.wakeTimeout = Runnable {
-        if (lens.song == null && lens.starting != null && opens) open(pkg)
+        if (lens.song == null && lens.starting != null && opens) open(pkg, radio = lens === radio)
         lens.starting = null
     }
     mainHandler.postDelayed(lens.wakeTimeout, APP_ANSWER_MS)

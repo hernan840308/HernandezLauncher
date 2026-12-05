@@ -356,6 +356,7 @@ fun TileContent(d: Dependencies, p: Tile, apps: List<App>, car: CarPackage?, rev
             onOpen = remember(p.id) { { actions.onExpand(Expanded.MEDIA, p) } },
         )
         TileTypes.CLOCK -> ClockTile(d.prefs.driverName.takeIf { p.flag(WidgetFlags.GREETING) }, clockWeather(d, p.data), date = p.flag(WidgetFlags.DATE))
+        TileTypes.VOLUME -> VolumeTile(p.data, editing = actions.editing())
         TileTypes.WEATHER -> WeatherTile(d.weather, days = p.flag(WidgetFlags.DAYS), range = p.flag(WidgetFlags.RANGE))
         TileTypes.TRIP -> TripTile(d, time = p.flag(WidgetFlags.TIME), average = p.flag(WidgetFlags.AVERAGE), heading = p.flag(WidgetFlags.HEADING))
         TileTypes.SPEEDOMETER -> SpeedometerTile(d, remember(p.data) { GaugeLook.parse(p.data) })
@@ -602,7 +603,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     }
     // Un Diseño recién aplicado (también desde «Diseños» al acomodar): se sale de acomodar, así al cerrar el panel sale
     // su aviso con «Deshacer» (acomodando no hay avisos).
-    LaunchedEffect(DesignNotice.shown) { if (DesignNotice.design != null) editing = false }
+    LaunchedEffect(DesignNotice.shown) { if (DesignNotice.active) editing = false }
     // A dónde lleva «atrás» (y cerrar) desde [p]: elegir la app o el dato, a quien lo pidió; lo demás, al inicio.
     fun backOf(p: Panel?): Panel? = when (p) {
         is Panel.PickApp -> p.back
@@ -799,22 +800,26 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
         // Los paneles tapan todo el inicio: mientras hay uno abierto no se compone ni se pinta nada debajo (el
         // auto del tablero no se tiñe dos veces al cambiar el color).
         // En el inicio el vidrio lleva tu fondo desenfocado detrás de cada tarjeta y de la barra.
-        val glass = d.prefs.cardStyle == CardStyle.GLASS
+        val glass = d.prefs.cardStyle.see
         // Como cristal sobre tu fondo o el resplandor del tema; sobre el mapa de fondo (se mueve), con su relleno.
         val calm = d.dashboard.background == PageBackground.WALLPAPER
-        val blurred = rememberWallpaperBackdrop(glass && calm) { d.prefs.wallpaperDim }
-        val homeLook = remember(d.prefs.cardStyle, d.prefs.cardOpacity, d.prefs.glassDepth, blurred, calm) {
-            CardLook(d.prefs.cardStyle, d.prefs.cardOpacity, blurred, calm, d.prefs.glassDepth)
+        // El fondo de esta página: su imagen propia o la de todas.
+        val wallpaper = d.dashboard.image
+        ShownWallpaper(wallpaper)
+        UnusedPageImages(d)
+        val blurred = rememberWallpaperBackdrop(glass && calm, wallpaper, d.prefs.cardStyle == CardStyle.FROSTED) { d.prefs.wallpaperDim }
+        val homeLook = remember(d.prefs.cardStyle, d.prefs.cardOpacity, d.prefs.glassDepth, blurred, calm, d.prefs.cardBorder, d.prefs.cardBorderColor) {
+            CardLook(d.prefs.cardStyle, d.prefs.cardOpacity, blurred, calm, d.prefs.glassDepth, d.prefs.cardBorder, d.prefs.cardBorderColor)
         }
         // El fondo de un Diseño que espera internet: se baja cuando haya red (también con Ajustes o un panel abierto).
         PendingDesignWallpaper(d.prefs)
-        ThemedDesignWallpaper()
+        ThemedDesignWallpaper(wallpaper)
         if (panel == null) CompositionLocalProvider(LocalHomeCovered provides homeCovered, LocalCardLook provides homeLook) {
             Box(Modifier.fillMaxSize().hiddenWhen { homeCovered }) {
                 // Detrás de todo, el fondo de esta página: tu imagen (Inicio y apariencia → Inicio → Fondo de pantalla) o
                 // el mapa vivo, contigo en el hueco que dejan los widgets.
                 when (d.dashboard.background) {
-                    PageBackground.WALLPAPER -> HomeWallpaper(d.prefs)
+                    PageBackground.WALLPAPER -> HomeWallpaper(d.prefs, key = wallpaper)
                     // Con algo en grande encima (la música o el mapa) se queda quieto: no se ve.
                     PageBackground.MAP -> MapBackdrop(
                         d, remember(d.dashboard.shown, d.dashboard.grid, board, rootSize) { mapFocus(d.dashboard, board, rootSize) },
@@ -1076,6 +1081,8 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
 
         // La guía trabaja aquí, una vez, aunque ningún mapa la enseñe.
         session?.let { key(it) { GuideEngine(d, it) } }
+        session?.let { key(it) { VoiceGuide(d, it) } }
+        SpeedLimitEngine(d)
 
         val big = bigTile
         if (carLayer.shown && panel == null && big != null) {

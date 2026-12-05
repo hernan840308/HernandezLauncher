@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
 import com.irvingguerra.litedash.core.ui.CardStyle
+import com.irvingguerra.litedash.core.ui.CardBorder
 import com.irvingguerra.litedash.core.ui.GlassDepth
 import com.irvingguerra.litedash.feature.car.CarColors
 import com.irvingguerra.litedash.feature.car.CarPaint
@@ -43,12 +44,17 @@ internal object PrefKeys {
     const val CARD_OPACITY = "card_opacity"
     /** Qué tan grueso se ve el vidrio de las tarjetas: thin, medium (sin guardar) o thick. */
     const val GLASS_DEPTH = "glass_depth"
+    /** El borde de los widgets (#66): none (sin guardar), thin o thick, y su color Int ARGB (sin guardar = la interfaz). */
+    const val CARD_BORDER = "card_border"
+    const val CARD_BORDER_COLOR = "card_border_argb"
     /** Cuánto se oscurece (o aclara) tu fondo de pantalla en el inicio (0–[MAX_WALLPAPER_DIM]). */
     const val WALLPAPER_DIM = "wallpaper_dim"
     const val CAR_MODEL = "car_model"
     const val DESIGN = "design"
     const val DESIGN_UNDO = "design_undo"
     const val DESIGN_WALLPAPER = "design_wallpaper"
+    const val MY_DESIGNS = "my_designs"
+    const val TRIP_HISTORY = "trip_history"
     const val WELCOME_SEEN = "welcome_seen"
     const val WELCOME_STEP = "welcome_step"
     const val DONT_ASK_HOME = "dont_ask_home"
@@ -65,6 +71,14 @@ internal object PrefKeys {
     const val MAP_LOOK = "map_look"
     const val GUIDE_MAP_NORTH = "guide_map_north"
     const val GUIDE_CAR_VIEW = "guide_car_view"
+    const val SPEED_LIMIT = "speed_limit"
+    const val SPEED_ALERT = "speed_alert"
+    const val SPEED_BEEP = "speed_beep"
+    const val ALERT_STOPS = "alert_stops"
+    const val ALERT_BUMPS = "alert_bumps"
+    const val ALERT_CAMERAS = "alert_cameras"
+    const val ALERT_TOLLS = "alert_tolls"
+    const val VOICE_GUIDE = "voice_guide"
     const val MUSIC_APP = "music_app"
     const val DRIVER_NAME = "driver_name"
     const val HOME_ADDRESS = "home_address"
@@ -75,6 +89,7 @@ internal object PrefKeys {
     const val PARKED_VIEW = "parked_view"
     const val WHEEL_KEYS = "wheel_keys"
     const val CAR_ANGLE = "car_angle"
+    const val CAR_SPIN = "car_spin"
     const val BRIGHTNESS_BY_SUN = "brightness_by_sun"
     const val DAY_BRIGHTNESS = "day_brightness"
     const val NIGHT_BRIGHTNESS = "night_brightness"
@@ -102,6 +117,9 @@ internal object PrefKeys {
     const val SPLIT_SCREEN = "split_screen"
     const val SPLIT_CAR_LEFT = "split_car_left"
     const val SPLIT_ROAD = "split_road"
+    const val SPLIT_PENDING = "split_pending"
+    const val SPLIT_FAILS = "split_fails"
+    const val SPLIT_OFF_BY_FAILURE = "split_off_by_failure"
     const val TRIP_LOG = "trip_log"
     const val BEST_ACCEL = "best_0_100"
     const val STATS = "anonymous_stats"
@@ -477,6 +495,23 @@ class Preferences(context: Context) {
     /** Qué tan grueso se ve el vidrio: fino, medio (lo de fábrica) o grueso. */
     var glassDepth by mapped(PrefKeys.GLASS_DEPTH, GlassDepth::fromStored) { it.stored }
 
+    /** El borde de los widgets del inicio (#66): sin borde (lo de fábrica), fino o grueso. */
+    var cardBorder by mapped(PrefKeys.CARD_BORDER, CardBorder::fromStored) { it.stored }
+
+    // El color del borde; null = el de la interfaz.
+    private var _border by mutableStateOf(if (p.contains(PrefKeys.CARD_BORDER_COLOR)) p.getInt(PrefKeys.CARD_BORDER_COLOR, 0) else null)
+    var cardBorderColor: Color?
+        get() = _border?.let { Color(it) }
+        set(v) {
+            _border = v?.toArgb()
+            p.edit { if (v == null) remove(PrefKeys.CARD_BORDER_COLOR) else putInt(PrefKeys.CARD_BORDER_COLOR, v.toArgb()) }
+        }
+
+    /** Mientras se arrastra el selector: los bordes cambian en vivo y se guarda al soltar ([cardBorderColor]). */
+    fun previewCardBorderColor(v: Color) {
+        _border = v.toArgb()
+    }
+
     // Cuánto se ven las de vidrio (0–1); se arrastra en vivo y se guarda al soltar.
     private var _cardOpacity by mutableFloatStateOf(p.getFloat(PrefKeys.CARD_OPACITY, DEFAULT_CARD_OPACITY))
     var cardOpacity: Float
@@ -514,6 +549,15 @@ class Preferences(context: Context) {
 
     /** El fondo de LiteDash de un Diseño que espera internet para bajarse (solo una vez); null = ninguno. */
     var designWallpaper by string(PrefKeys.DESIGN_WALLPAPER)
+
+    /** Los Diseños que guardaste ([MyDesign], en JSON); null = ninguno. */
+    var myDesigns by string(PrefKeys.MY_DESIGNS)
+
+    /** Guardar cada viaje terminado (distancia y tiempo, sin lugares) para verlo en LiteDash Connect. */
+    var tripHistory by bool(PrefKeys.TRIP_HISTORY, true)
+
+    /** «Girar solo»: el auto del inicio da vueltas despacio mientras nadie lo toca (#54). */
+    var carSpin by bool(PrefKeys.CAR_SPIN, false)
 
     var welcomeSeen by bool(PrefKeys.WELCOME_SEEN, false)
 
@@ -575,6 +619,24 @@ class Preferences(context: Context) {
 
     /** Navegando en un mapa grande (widget o en grande): la vista Auto (tu auto de espaldas) en vez de la Flecha. */
     var guideCarView by bool(PrefKeys.GUIDE_CAR_VIEW, false)
+
+    /** El letrero del límite de velocidad de la calle (de tus mapas bajados) en la guía y el mapa. */
+    var speedLimit by bool(PrefKeys.SPEED_LIMIT, true)
+
+    /** Cuándo el letrero se pone rojo: nombre de [com.irvingguerra.litedash.SpeedAlert]; null = de fábrica (+5). */
+    var speedAlert by string(PrefKeys.SPEED_ALERT)
+
+    /** Pita al pasarte del límite (cuando el letrero se pone rojo); de fábrica no. */
+    var speedBeep by bool(PrefKeys.SPEED_BEEP, false)
+
+    /** Avisos del camino en la guía (de tus mapas bajados): altos, topes y casetas de fábrica sí; radares no (su aviso es ilegal en algunos países). */
+    var alertStops by bool(PrefKeys.ALERT_STOPS, true)
+    var alertBumps by bool(PrefKeys.ALERT_BUMPS, true)
+    var alertCameras by bool(PrefKeys.ALERT_CAMERAS, false)
+    var alertTolls by bool(PrefKeys.ALERT_TOLLS, true)
+
+    /** La guía dice las vueltas, la llegada y los avisos con la voz de la pantalla (de fábrica sí). */
+    var voiceGuide by bool(PrefKeys.VOICE_GUIDE, true)
 
     /** En el mapa de fondo del inicio: tu auto visto de atrás en vez de la flecha (de fábrica, la flecha). */
 
@@ -686,6 +748,20 @@ class Preferences(context: Context) {
 
     /** En pantalla dividida, al lado del mapa va la carretera (si no, el auto 3D). */
     var splitRoad by bool(PrefKeys.SPLIT_ROAD, false)
+
+    /**
+     * Hora (ms) del intento de dividir que aún no se arma; 0 = ninguno (#61). Con commit: si al dividir se cierra el sistema
+     * y se lleva el proceso, el intento debe quedar escrito para contarlo como fallido al siguiente.
+     */
+    var splitPending: Long
+        get() = p.getLong(PrefKeys.SPLIT_PENDING, 0L)
+        set(v) { p.edit(commit = true) { putLong(PrefKeys.SPLIT_PENDING, v) } }
+
+    /** Intentos seguidos en que la división no se armó (#61). */
+    var splitFails by int(PrefKeys.SPLIT_FAILS, 0)
+
+    /** La pantalla dividida se apagó sola porque no se armaba (#61): Ajustes lo dice. */
+    var splitOffByFailure by bool(PrefKeys.SPLIT_OFF_BY_FAILURE, false)
 
     /**
      * El interruptor de la radio por internet de antes de la 1.4.112: solo se lee al arrancar para pasar

@@ -38,6 +38,7 @@ import com.irvingguerra.litedash.core.ui.Card
 import com.irvingguerra.litedash.core.ui.CardLook
 import com.irvingguerra.litedash.core.ui.CardStyle
 import com.irvingguerra.litedash.core.ui.DarkColors
+import com.irvingguerra.litedash.core.ui.CardBorder
 import com.irvingguerra.litedash.core.ui.GlassDepth
 import com.irvingguerra.litedash.core.ui.IconButton
 import com.irvingguerra.litedash.core.ui.Icons
@@ -167,9 +168,9 @@ private fun CardSettings(prefs: Preferences) {
     val c = LocalColors.current
     // La muestra es tu inicio de verdad: el pedazo de tu fondo que cae ahí (o el del tema) y una tarjeta con la misma
     // piel, que de vidrio lleva tu fondo desenfocado detrás, igual que los widgets.
-    val backdrop = rememberWallpaperBackdrop(prefs.cardStyle == CardStyle.GLASS) { prefs.wallpaperDim }
-    val look = remember(prefs.cardStyle, prefs.cardOpacity, prefs.glassDepth, backdrop) {
-        CardLook(prefs.cardStyle, prefs.cardOpacity, backdrop, depth = prefs.glassDepth)
+    val backdrop = rememberWallpaperBackdrop(prefs.cardStyle.see, frosted = prefs.cardStyle == CardStyle.FROSTED) { prefs.wallpaperDim }
+    val look = remember(prefs.cardStyle, prefs.cardOpacity, prefs.glassDepth, backdrop, prefs.cardBorder, prefs.cardBorderColor) {
+        CardLook(prefs.cardStyle, prefs.cardOpacity, backdrop, depth = prefs.glassDepth, border = prefs.cardBorder, borderColor = prefs.cardBorderColor)
     }
     Box(Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(Radius.card)).background(c.background)) {
         HomeWallpaper(prefs, asInWindow = true)
@@ -180,19 +181,23 @@ private fun CardSettings(prefs: Preferences) {
         }
     }
     Segmented(
-        listOf(CardStyle.GLASS to stringResource(R.string.cards_glass), CardStyle.SOLID to stringResource(R.string.cards_solid)),
+        listOf(
+            CardStyle.GLASS to stringResource(R.string.cards_glass), CardStyle.FROSTED to stringResource(R.string.cards_frosted),
+            CardStyle.SOLID to stringResource(R.string.cards_solid),
+        ),
         prefs.cardStyle,
         { prefs.cardStyle = it },
     )
-    if (prefs.cardStyle == CardStyle.GLASS) {
+    if (prefs.cardStyle.see) {
         Label(stringResource(R.string.cards_opacity), Typography.label, c.textMuted)
         // El deslizador va de lo más transparente que se permite a sólida.
         val toSlider = { o: Float -> ((o - MIN_OPACITY) / (1f - MIN_OPACITY)).coerceIn(0f, 1f) }
         val fromSlider = { v: Float -> MIN_OPACITY + v * (1f - MIN_OPACITY) }
         LevelSlider(toSlider(prefs.cardOpacity), { prefs.previewCardOpacity(fromSlider(it)) }) { prefs.cardOpacity = fromSlider(it) }
         Label(stringResource(R.string.cards_glass_help), Typography.small, c.textMuted)
-        Label(stringResource(R.string.glass_depth), Typography.label, c.textMuted)
-        Segmented(
+        // El esmerilado no tiene canto: el grosor es solo del vidrio.
+        if (prefs.cardStyle == CardStyle.GLASS) Label(stringResource(R.string.glass_depth), Typography.label, c.textMuted)
+        if (prefs.cardStyle == CardStyle.GLASS) Segmented(
             listOf(
                 GlassDepth.THIN to stringResource(R.string.glass_depth_thin),
                 GlassDepth.MEDIUM to stringResource(R.string.glass_depth_medium),
@@ -201,6 +206,24 @@ private fun CardSettings(prefs: Preferences) {
             prefs.glassDepth,
             { prefs.glassDepth = it },
         )
+    }
+    // El borde de los widgets (#66): grosor y, con borde, su color (el de la interfaz o uno propio).
+    Label(stringResource(R.string.cards_border), Typography.label, c.textMuted)
+    Segmented(
+        listOf(
+            CardBorder.NONE to stringResource(R.string.cards_border_none),
+            CardBorder.THIN to stringResource(R.string.cards_border_thin),
+            CardBorder.THICK to stringResource(R.string.cards_border_thick),
+        ),
+        prefs.cardBorder,
+        { prefs.cardBorder = it },
+    )
+    if (prefs.cardBorder != CardBorder.NONE) {
+        val interfaceLabel = stringResource(R.string.cards_border_interface)
+        val leading = @Composable {
+            Swatch(prefs.cardBorderColor == null, SolidColor(c.accent), Modifier.semantics { contentDescription = interfaceLabel }) { prefs.cardBorderColor = null }
+        }
+        ColorPicker(prefs.cardBorderColor ?: Color.Unspecified, prefs::previewCardBorderColor, CARD_COLORS, leading) { prefs.cardBorderColor = it }
     }
     Label(stringResource(R.string.cards_themes), Typography.label, c.textMuted)
     val themeLabel = stringResource(R.string.factory_look)
@@ -323,7 +346,7 @@ private fun UnitsSettings(prefs: Preferences) {
 }
 
 /**
- * Inicio: el Diseño, acomodo (acomodar, plantillas y agregar widgets), el fondo de la primera página, la animación de
+ * Inicio: el Diseño, acomodo (acomodar, plantillas y agregar widgets), el fondo de la página que se ve, la animación de
  * entrada, tu nombre, el modo estacionado y hacerlo tu pantalla de inicio.
  */
 @Composable
@@ -337,10 +360,11 @@ private fun HomeSettings(d: Dependencies, revision: Int, onEdit: () -> Unit, onT
             Button(stringResource(R.string.add_widget), onAddTile)
         }
     }
-    // El mismo panel Fondo que al acomodar, de la primera página (la de siempre); las demás se eligen al acomodar.
+    // El mismo panel Fondo que al acomodar, de la página que se ve (con fondos por página, enseñar siempre la primera
+    // confundía: estando en la 2, su «Fondo propio» salía apagado).
     val pages = d.dashboard
-    SettingsCard(if (pages.pageCount > 1) stringResource(R.string.page_background_title, 1) else stringResource(R.string.wallpaper_title)) {
-        PageBackgroundSettings(d, page = 0)
+    SettingsCard(if (pages.pageCount > 1) stringResource(R.string.page_background_title, pages.page + 1) else stringResource(R.string.wallpaper_title)) {
+        PageBackgroundSettings(d)
     }
     // Sin título: el interruptor ya dice qué es.
     SettingsCard { IntroSettings(prefs) }

@@ -17,8 +17,20 @@ class Route(
     val atM: DoubleArray = DoubleArray(0),
     val atS: DoubleArray = DoubleArray(0),
     val online: Boolean = false,
+    /** Metros en línea recta de donde termina la ruta al destino (lo que queda a pie: zona peatonal, lejos de la calle). */
+    val walkM: Double = 0.0,
+    /** ¿El último tramo es a pie? El destino queda lejos de la calle ([WALK_REST_M]) o no se entra en auto a la más cercana. */
+    val walkRest: Boolean = false,
+    /** El límite de velocidad a lo largo de la ruta (de las calles bajadas; la ruta en línea no lo trae). */
+    val limits: SpeedLimits = SpeedLimits.NONE,
+    /** Lo que hay en el camino (altos, topes, radares, casetas), en orden; de las calles bajadas con marcas. */
+    val alerts: List<RoadAlert> = emptyList(),
 ) {
     val pointCount get() = points.size / 2
+
+    /** La misma ruta terminando a [m] metros del destino; [moved] = no termina en la calle más cercana a él. */
+    internal fun walking(m: Double, moved: Boolean) =
+        Route(points, distanceM, seconds, mainRoad, maneuvers, atM, atS, online, m, moved || m >= WALK_REST_M, limits, alerts)
 
     /** El rumbo con que sale la ruta (grados desde el norte; null si no se mueve): orienta el mapa antes de la primera lectura del GPS. */
     val startBearing: Float? get() {
@@ -26,6 +38,74 @@ class Route(
         return null
     }
 }
+
+/**
+ * El límite de velocidad (km/h; 0 = la calle no lo dice) a lo largo de una ruta: desde [startsM] metros vale [kmh] hasta
+ * el siguiente cambio. Sin cambios repetidos.
+ */
+/** Qué hay en el camino: alto, tope (o reductor), radar de velocidad o caseta de cobro. */
+enum class AlertKind { STOP, BUMP, CAMERA, TOLL }
+
+/** Algo en el camino a [atM] metros de la salida de la ruta; [value] = la velocidad del radar (km/h, 0 = no dice). */
+data class RoadAlert(val atM: Double, val kind: AlertKind, val value: Int = 0) {
+    companion object {
+        /** El tipo de marca del LDM1 que se avisa (los semáforos, ceda el paso y salidas no). */
+        fun kindOf(type: Int): AlertKind? = when (type) {
+            2 -> AlertKind.STOP
+            4 -> AlertKind.BUMP
+            5 -> AlertKind.CAMERA
+            6, 8 -> AlertKind.TOLL
+            else -> null
+        }
+    }
+}
+
+/** El sentido de una marca de tramo (bits 6–7 del tipo): 1 = en el de su forma, 2 = al revés. */
+private const val SENSE_FORWARD = 1
+private const val SENSE_BACKWARD = 2
+
+/** La posición de una marca en su tramo va de 0 a esto. */
+private const val MARK_POS_MAX = 65535.0
+
+/** Lo que una marca puede pasarse del final de su parte de la ruta (redondeos): se pega al final. */
+private const val MARK_SLACK_M = 2.0
+
+class SpeedLimits private constructor(private val startsM: DoubleArray, private val kmh: IntArray) {
+    /** El límite a [m] metros de la salida (0 = no se sabe). */
+    fun at(m: Double): Int {
+        if (kmh.isEmpty()) return 0
+        var lo = 0
+        var hi = startsM.size - 1
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (startsM[mid] <= m) lo = mid else hi = mid - 1
+        }
+        return kmh[lo]
+    }
+
+    val known: Boolean get() = kmh.any { it > 0 }
+
+    /** Lo mismo con las distancias multiplicadas por [k] (la ruta con las esquinas redondeadas es un poco más corta). */
+    internal fun scaled(k: Double) = if (kmh.isEmpty() || k == 1.0) this else SpeedLimits(DoubleArray(startsM.size) { startsM[it] * k }, kmh)
+
+    companion object {
+        val NONE = SpeedLimits(DoubleArray(0), IntArray(0))
+
+        /** Junta los tramos seguidos con el mismo límite. */
+        fun of(startsM: DoubleArray, kmh: IntArray): SpeedLimits {
+            val s = ArrayList<Double>()
+            val k = ArrayList<Int>()
+            for (i in kmh.indices) if (k.isEmpty() || k.last() != kmh[i]) {
+                s += if (k.isEmpty()) 0.0 else startsM[i]
+                k += kmh[i]
+            }
+            return if (k.none { it > 0 }) NONE else SpeedLimits(s.toDoubleArray(), k.toIntArray())
+        }
+    }
+}
+
+/** Desde cuántos metros entre el final de la ruta y el destino la guía dice que el resto es a pie. */
+private const val WALK_REST_M = 80.0
 
 /** Por qué no salió una ruta. [TOO_BIG] = no cabe en la memoria de esta pantalla (un estado muy grande o un viaje muy largo). */
 enum class RouteError { FROM_OFF_ROAD, TO_OFF_ROAD, NO_PATH, TOO_BIG }
@@ -72,6 +152,7 @@ class Router internal constructor(
     fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, headingDeg: Float? = null): Result<Route> = try {
         var a = graph.snap(fromLat, fromLon) ?: throw RouteException(RouteError.FROM_OFF_ROAD)
         var b = graph.snap(toLat, toLon) ?: throw RouteException(RouteError.TO_OFF_ROAD)
+        val nearestB = b.edge
         // Un punto pegado a una isla (calles sin salida para autos: un fraccionamiento cuyas entradas son privadas) no
         // tiene camino: se pega a la calle más cercana (≤ [ISLAND_SNAP_M]) fuera de ella. Si los dos están en la misma
         // isla se quedan; si cada uno en la suya, solo se mueve el de la más chica.
@@ -82,7 +163,29 @@ class Router internal constructor(
             if (moveA) a = graph.snap(fromLat, fromLon, ISLAND_SNAP_M, islandA) ?: a
             else if (islandB != null) b = graph.snap(toLat, toLon, ISLAND_SNAP_M, islandB) ?: b
         }
-        search(a, b, headingDeg)?.let { Result.success(it) } ?: Result.failure(RouteException(RouteError.NO_PATH))
+        var found = search(a, b, headingDeg)
+        // Sin camino porque el destino (o la salida) cayó en un tramo al que no se entra en auto (un callejón de salida de
+        // un estacionamiento, una calle peatonal de un solo sentido): se pega a la calle más cercana (≤ [ISLAND_SNAP_M])
+        // fuera de ese rincón y el último tramo es a pie ([Route.walkM]). Bellas Artes en la CDMX, un punto de Neza.
+        val skipA = HashSet<Int>()
+        val skipB = HashSet<Int>()
+        var tries = 0
+        while (found == null && tries++ < RESNAP_TRIES) {
+            // Si los dos parecen encerrados (una red chica), se mueve el del rincón más chico.
+            val stuckB = trapped(b, forward = false)
+            val stuckA = trapped(a, forward = true)
+            if (stuckB != null && (stuckA == null || stuckB.size <= stuckA.size)) {
+                skipB += stuckB
+                b = graph.snap(toLat, toLon, ISLAND_SNAP_M, skipB) ?: break
+            } else if (stuckA != null) {
+                skipA += stuckA
+                a = graph.snap(fromLat, fromLon, ISLAND_SNAP_M, skipA) ?: break
+            } else {
+                break
+            }
+            found = search(a, b, headingDeg)
+        }
+        found?.let { Result.success(it.walking(b.offM, b.edge != nearestB)) } ?: Result.failure(RouteException(RouteError.NO_PATH))
     } catch (e: RouteException) {
         Result.failure(e)
     } catch (_: OutOfMemoryError) {
@@ -106,6 +209,39 @@ class Router internal constructor(
             for (h in graph.firstHalf(v) until graph.firstHalf(v + 1)) {
                 edges += graph.halfEdge(h)
                 val t = graph.halfTarget(h)
+                if (seen.add(t)) {
+                    if (seen.size > ISLAND_MAX) return null
+                    queue += t
+                }
+            }
+        }
+        return edges
+    }
+
+    /**
+     * Los tramos del rincón donde cayó [s] respetando sentidos: con [forward], lo que se alcanza al salir de él; si no, de
+     * dónde se puede llegar a él. Si son a lo más [ISLAND_MAX] cruces, el rincón está cerrado (no hay salida o no hay
+     * entrada en auto); null = se conecta con el resto. No mira las vueltas prohibidas.
+     */
+    private fun trapped(s: Snap, forward: Boolean): Set<Int>? {
+        val back = twin(s)
+        // Por dónde se sale del tramo (hacia adelante) o desde dónde se entra a él (hacia atrás): mismo cruce, misma mitad.
+        val seen = HashSet<Int>()
+        if (graph.canLeave(s.half)) seen += if (forward) s.to else s.from
+        if (back >= 0 && graph.canLeave(back)) seen += if (forward) s.from else s.to
+        val queue = ArrayDeque(seen)
+        val edges = hashSetOf(s.edge)
+        while (queue.isNotEmpty()) {
+            val v = queue.removeFirst()
+            for (h in graph.firstHalf(v) until graph.firstHalf(v + 1)) {
+                val t = graph.halfTarget(h)
+                val e = graph.halfEdge(h)
+                // Hacia adelante: salir de v por h. Hacia atrás: venir de t a v por el mismo tramo.
+                val ok = if (forward) graph.canLeave(h) else (graph.firstHalf(t) until graph.firstHalf(t + 1)).any {
+                    graph.halfEdge(it) == e && graph.halfTarget(it) == v && graph.canLeave(it)
+                }
+                if (!ok) continue
+                edges += e
                 if (seen.add(t)) {
                     if (seen.size > ISLAND_MAX) return null
                     queue += t
@@ -164,6 +300,8 @@ class Router internal constructor(
                     pts.toArray(), d, d / aSpeed, name,
                     listOf(Maneuver(ManeuverType.DEPART, 0f, name, 0, 0.0), Maneuver(ManeuverType.ARRIVE, 0f, "", 1, d)),
                     doubleArrayOf(0.0, d), doubleArrayOf(0.0, d / aSpeed),
+                    limits = SpeedLimits.of(doubleArrayOf(0.0), intArrayOf(graph.maxKmh(a.edge))),
+                    alerts = alerts(listOf(onlySeg(a, forward, aLen)), doubleArrayOf(0.0, d), d),
                 )
             }
         }
@@ -309,7 +447,9 @@ class Router internal constructor(
         val pts = PointList()
         // Los tramos de la ruta: dónde empieza cada uno (índice de punto), su tramo y su velocidad.
         val segs = ArrayList<Seg>()
-        segs += Seg(0, a.edge, -1)
+        val aRev = graph.halfReversed(a.half)
+        val aLen = graph.lengthM(a.edge)
+        segs += Seg(0, a.edge, -1, (v == a.to) != aRev, if (aRev) aLen - a.alongM else a.alongM)
         pts.add(e6(a.lat), e6(a.lon))
         // Lo que queda del tramo de salida, con sus curvas, hasta el primer cruce.
         partial(a, a.alongM, if (v == a.to) Double.MAX_VALUE else 0.0, pts)
@@ -325,7 +465,8 @@ class Router internal constructor(
         for (h in halves) {
             val e = graph.halfEdge(h)
             val t = graph.halfTarget(h)
-            segs += Seg(pts.size - 1, e, at)
+            val fwd = !graph.halfReversed(h)
+            segs += Seg(pts.size - 1, e, at, fwd, if (fwd) 0.0 else graph.lengthM(e))
             graph.addShape(e, at, t, graph.halfReversed(h), pts)
             val len = graph.lengthM(e)
             meters += len
@@ -336,7 +477,10 @@ class Router internal constructor(
         meters += last
         count(b.edge, last)
         // Del último cruce al destino, también con las curvas del tramo.
-        if (b.edge != segs.last().edge) segs += Seg(pts.size - 1, b.edge, end)
+        if (b.edge != segs.last().edge) {
+            val fwd = (end == b.from) != graph.halfReversed(b.half)
+            segs += Seg(pts.size - 1, b.edge, end, fwd, if (fwd) 0.0 else graph.lengthM(b.edge))
+        }
         partial(b, if (end == b.from) 0.0 else Double.MAX_VALUE, b.alongM, pts)
         pts.add(e6(b.lat), e6(b.lon))
         val main = byName.maxByOrNull { it.value }?.key.orEmpty()
@@ -354,11 +498,53 @@ class Router internal constructor(
         }
         if (atM[n - 1] > 0) for (i in 0 until n) atM[i] *= meters / atM[n - 1]
         if (atS[n - 1] > 0) for (i in 0 until n) atS[i] *= seconds / atS[n - 1]
-        return Route(points, meters, seconds, main, maneuvers(points, segs, atM), atM, atS)
+        // El límite de cada tramo desde donde empieza (en metros de la ruta, ya ajustados al total).
+        val limits = SpeedLimits.of(DoubleArray(segs.size) { atM[segs[it].start.coerceIn(0, n - 1)] }, IntArray(segs.size) { graph.maxKmh(segs[it].edge) })
+        return Route(points, meters, seconds, main, maneuvers(points, segs, atM), atM, atS, limits = limits, alerts = alerts(segs, atM, meters))
     }
 
-    /** Un tramo de la ruta: empieza en el punto [start], es el tramo [edge] y se entra a él por el cruce [via] (-1 = la salida). */
-    private class Seg(val start: Int, val edge: Int, val via: Int)
+    /** La ruta que no sale del tramo de [a]: se recorre de [a] hacia su cruce de llegada si [toward]. */
+    private fun onlySeg(a: Snap, toward: Boolean, len: Double): Seg {
+        val rev = graph.halfReversed(a.half)
+        return Seg(0, a.edge, -1, toward != rev, if (rev) len - a.alongM else a.alongM)
+    }
+
+    /**
+     * Las marcas de los tramos y cruces de la ruta, en metros de la ruta: las de un tramo si van en el sentido en que se
+     * recorre y caen en la parte que se recorre; las de un cruce (sin sentido) al pasar por él, salvo los altos (en un
+     * cruce no se sabe para qué calle son).
+     */
+    private fun alerts(segs: List<Seg>, atM: DoubleArray, meters: Double): List<RoadAlert> {
+        if (!graph.hasMarks) return emptyList()
+        val n = atM.size
+        val out = ArrayList<RoadAlert>()
+        for ((k, s) in segs.withIndex()) {
+            val startM = atM[s.start.coerceIn(0, n - 1)]
+            val endM = if (k + 1 < segs.size) atM[segs[k + 1].start.coerceIn(0, n - 1)] else meters
+            val len = graph.lengthM(s.edge)
+            graph.marks(s.edge, edge = true) { pos, type, sense, value ->
+                if ((sense == SENSE_FORWARD && !s.forward) || (sense == SENSE_BACKWARD && s.forward)) return@marks
+                val m = pos / MARK_POS_MAX * len
+                val ahead = if (s.forward) m - s.entryM else s.entryM - m
+                if (ahead < 0) return@marks
+                val at = startM + ahead
+                if (at > endM + MARK_SLACK_M) return@marks
+                RoadAlert.kindOf(type)?.let { out += RoadAlert(at.coerceAtMost(endM), it, value) }
+            }
+            if (s.via >= 0) graph.marks(s.via, edge = false) { _, type, _, value ->
+                RoadAlert.kindOf(type)?.takeIf { it != AlertKind.STOP }?.let { out += RoadAlert(startM, it, value) }
+            }
+        }
+        out.sortBy { it.atM }
+        return out
+    }
+
+    /**
+     * Un tramo de la ruta: empieza en el punto [start], es el tramo [edge] y se entra a él por el cruce [via] (-1 = la
+     * salida). [forward] = se recorre en el sentido en que se guardó su forma; [entryM] = dónde se entra, en metros desde
+     * el origen de su forma.
+     */
+    private class Seg(val start: Int, val edge: Int, val via: Int, val forward: Boolean = true, val entryM: Double = 0.0)
 
     /**
      * Las vueltas de la ruta: la salida, cada cruce donde se da vuelta (o se sigue derecho a otra calle habiendo más
@@ -465,6 +651,8 @@ class Router internal constructor(
         private const val ISLAND_MAX = 1_000
         /** Hasta dónde se busca la calle que sí conecta al salir de una isla (metros). */
         private const val ISLAND_SNAP_M = 600.0
+        /** Cuántas veces se vuelve a pegar el destino o la salida fuera de un rincón sin entrada o sin salida ([trapped]). */
+        private const val RESNAP_TRIES = 4
 
         /** Lugares iniciales de la tabla de llegadas a cruces con vueltas guardadas (son pocas). */
         private const val TURN_START = 1 shl 8

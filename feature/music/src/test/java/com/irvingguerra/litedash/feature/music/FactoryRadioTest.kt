@@ -5,6 +5,14 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FactoryRadioTest {
+    // #58 (8227L): `com.ts.MainUI` trae radio y Bluetooth y en el cajón solo pone el Bluetooth; «play» en Radio abría esa.
+    @Test
+    fun issue58_tsMainUiOpensItsRadioScreen() {
+        assertEquals("com.ts.main.radio.RadioMainActivity", radioScreenOf("com.ts.MainUI"))
+        // Solo esa familia: las demás radios se abren como siempre.
+        for (other in listOf("com.ts.radio", "com.android.fmradio", "com.hcn.autoradio", "com.ts.bt")) assertNull(radioScreenOf(other))
+    }
+
     @Test
     fun fmInHundredths() = assertEquals("FM 91.1", stationText(am = false, frequency = 9110))
 
@@ -59,5 +67,23 @@ class FactoryRadioTest {
         val none = IntArray(1)
         assertEquals(0, contract(tries = 3, pauses = none) { _, _ -> 0 })
         assertEquals(2, none[0])
+    }
+
+    /** #17: el reporte dice cómo se podría callar la HCN, sin llamar nada; solo métodos de silencio con parámetros. */
+    @Test
+    fun issue17_hcnReportListsOnlyMuteMethods() {
+        val methods = listOf(
+            "setMute" to listOf("boolean"),
+            "getMute" to emptyList(),
+            "setVolume" to listOf("int"),
+            "setChannelMute" to listOf("int", "boolean"),
+            "setMute" to listOf("boolean"),
+            "setSilence" to listOf("int"),
+        )
+        assertEquals(
+            "setChannelMute(int,boolean) setMute(boolean) setSilence(int)",
+            HcnRadio.muteMethods(methods),
+        )
+        assertEquals("", HcnRadio.muteMethods(listOf("toString" to emptyList())))
     }
 }

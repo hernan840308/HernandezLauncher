@@ -224,7 +224,9 @@ internal fun GuideView(
                     label = stringResource(if (session.overview) R.string.guide_follow else R.string.guide_overview),
                 )
             }
-            if (big && !carView && !session.overview) {
+            // Con tu auto en vez de la flecha el mapa siempre mira hacia donde vas: sin brújula (#78).
+            val youCar = MapLook.parse(d.prefs.mapLook.orEmpty()).car && d.cars.pkg(d.prefs.carModel) != null
+            if (big && !carView && !session.overview && !youCar) {
                 val heading = !d.prefs.guideMapNorth
                 val s = session.state
                 CompassButton(
@@ -239,8 +241,16 @@ internal fun GuideView(
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(gap)
                 .onSizeChanged { bottomH = it.height + with(density) { gap.roundToPx() } },
         )
+        // El límite de la calle y lo que viene en el camino, arriba de la llegada.
+        GuideSigns(
+            d, if (compact) LIMIT_SIGN_SMALL else LIMIT_SIGN,
+            Modifier.align(Alignment.BottomStart).padding(start = gap, bottom = with(density) { bottomH.toDp() } + CREDITS_CLEARANCE),
+        )
     }
 }
+
+/** Lo que mide el crédito del mapa (abajo a la izquierda, arriba de la llegada): los letreros van arriba de él. */
+private val CREDITS_CLEARANCE = 30.dp
 
 /** Termina la guía («Terminar»: no pregunta nada). */
 internal val endGuide: () -> Unit = { Driving.session = null }
@@ -279,6 +289,8 @@ private fun ArrowView(
             return@BoxWithConstraints
         }
         val onRoute = s != null && !s.offRoute
+        // «Tu posición: Tu auto» también guiando (#78): tu auto de espaldas en vez de la flecha (en «Ver ruta», la flecha).
+        val marker = if (look.car) rememberRearMarker(d, d.cars.pkg(d.prefs.carModel)) else null
         MapCanvas(
             store, if (onRoute) s.lat else position.latitude, if (onRoute) s.lon else position.longitude,
             youBearing(d, session, s), kmh, look, Modifier.fillMaxSize(), camera,
@@ -286,7 +298,7 @@ private fun ArrowView(
             active = active, onTap = onTap,
             turnAhead = onRoute && turnAhead(session.route, s),
             route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f,
-            focus = view,
+            focus = view, marker = marker,
         )
     }
 }
@@ -457,43 +469,47 @@ private fun guideStatus(session: DriveSession): Int? {
 private fun nextManeuver(session: DriveSession, s: GuidanceState): Maneuver =
     if (s.arrived) session.route.maneuvers.last() else session.route.maneuvers[s.next]
 
-/** «Llegaste» o «Llegaste a <lugar>». */
+/** «Llegaste» o «Llegaste a <lugar>»; si el último tramo es a pie (zona peatonal), que sigas a pie. */
 @Composable
-private fun arrivedText(to: SearchHit): String =
-    to.name.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.guide_arrived_to, it) } ?: stringResource(R.string.guide_arrived)
+internal fun arrivedText(session: DriveSession): String = when {
+    session.route.walkRest -> stringResource(R.string.guide_walk_rest)
+    else -> session.to.name.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.guide_arrived_to, it) } ?: stringResource(R.string.guide_arrived)
+}
 
 /**
  * La próxima vuelta: flecha, a cuánto y qué hacer; con [then], abajo «Luego» con la siguiente. Al llegar, «Llegaste».
  * [compact] = más chica (poco alto).
  */
 @Composable
-private fun TurnCard(d: Dependencies, session: DriveSession, compact: Boolean, then: Boolean, modifier: Modifier) {
+private fun TurnCard(d: Dependencies, session: DriveSession, compact: Boolean, then: Boolean, modifier: Modifier, backdrop: Boolean = false) {
     val c = LocalColors.current
     val s = session.state
     val status = guideStatus(session)
-    val arrow = if (compact) 52.dp else 64.dp
+    // Sobre el mapa de fondo ([backdrop]) va entre tus widgets: más chica y con la indicación completa (#57).
+    val arrow = if (backdrop) 44.dp else if (compact) 52.dp else 64.dp
+    val title = if (backdrop) Typography.subtitle else Typography.title
     Row(
-        modifier.clip(RoundedCornerShape(Radius.card)).background(c.surface.copy(alpha = CARD_ALPHA)).padding(if (compact) 10.dp else 14.dp),
+        modifier.clip(RoundedCornerShape(Radius.card)).background(c.surface.copy(alpha = CARD_ALPHA)).padding(if (compact || backdrop) 10.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
-            status != null -> Label(stringResource(status), Typography.title, maxLines = 2)
+            status != null -> Label(stringResource(status), title, maxLines = 2)
             s!!.arrived -> {
                 ArrowBox(nextManeuver(session, s), arrow)
-                Label(arrivedText(session.to), Typography.title, maxLines = 2, modifier = Modifier.padding(start = 14.dp))
+                Label(arrivedText(session), title, maxLines = 2, modifier = Modifier.padding(start = 14.dp))
             }
             else -> {
                 val m = nextManeuver(session, s)
                 ArrowBox(m, arrow)
                 Column(Modifier.padding(start = if (compact) 12.dp else 14.dp)) {
-                    Label(distanceLabel(s.toNextM / 1000, d.prefs.units.miles), Typography.clock.copy(fontSize = if (compact) 26.sp else 30.sp), maxLines = 1)
-                    Label(maneuverText(m, session.to), Typography.body, maxLines = if (compact) 1 else 2)
+                    Label(distanceLabel(s.toNextM / 1000, d.prefs.units.miles), Typography.clock.copy(fontSize = if (backdrop) 22.sp else if (compact) 26.sp else 30.sp), maxLines = 1)
+                    Label(maneuverText(m, session), if (backdrop) Typography.small else Typography.body, maxLines = if (compact && !backdrop) 1 else 2)
                     val next = s.then?.let { session.route.maneuvers[it] }
                     if (then && next != null && next.type != ManeuverType.ARRIVE) {
                         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Label(stringResource(R.string.guide_then), Typography.small, c.textMuted, maxLines = 1)
                             ManeuverArrow(next, 16.dp, c.textMuted, Modifier.padding(horizontal = 6.dp))
-                            Label(next.road.ifEmpty { maneuverText(next, session.to) }, Typography.small, c.textMuted, maxLines = 1)
+                            Label(next.road.ifEmpty { maneuverText(next, session) }, Typography.small, c.textMuted, maxLines = 1)
                         }
                     }
                 }
@@ -582,7 +598,7 @@ internal fun GuideCards(d: Dependencies, session: DriveSession, modifier: Modifi
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TurnCard(d, session, compact = true, then = false, modifier = Modifier.weight(1f, fill = false))
+                TurnCard(d, session, compact = true, then = false, modifier = Modifier.weight(1f, fill = false), backdrop = true)
                 IconButton(Icons.close, endGuide, size = ROUND_SMALL, background = c.danger, color = Color.White, label = stringResource(R.string.guide_end))
             }
             return@BoxWithConstraints
@@ -590,12 +606,17 @@ internal fun GuideCards(d: Dependencies, session: DriveSession, modifier: Modifi
         val compact = maxHeight < COMPACT_CARDS_HEIGHT
         val gap = if (compact) 8.dp else 12.dp
         val density = LocalDensity.current
-        TurnCard(d, session, compact, then = !compact, modifier = Modifier.align(Alignment.TopStart).padding(gap).widthIn(max = TURN_MAX_WIDTH))
+        var arrivalH by remember { mutableIntStateOf(0) }
+        TurnCard(d, session, compact, then = !compact, modifier = Modifier.align(Alignment.TopStart).padding(gap).widthIn(max = TURN_MAX_WIDTH), backdrop = true)
         ArrivalCard(
             d, session, compact, progress = !compact, onEnd = endGuide,
             modifier = Modifier.align(Alignment.BottomStart).padding(gap).widthIn(max = TURN_MAX_WIDTH).fillMaxWidth()
-                .onSizeChanged { onBottom(it.height + with(density) { gap.roundToPx() }) },
+                .onSizeChanged {
+                    arrivalH = it.height + with(density) { gap.roundToPx() }
+                    onBottom(arrivalH)
+                },
         )
+        GuideSigns(d, LIMIT_SIGN_SMALL, Modifier.align(Alignment.BottomStart).padding(start = gap, bottom = with(density) { arrivalH.toDp() } + CREDITS_CLEARANCE))
     }
 }
 
@@ -624,10 +645,10 @@ internal fun GuidePill(d: Dependencies, session: DriveSession, onClick: () -> Un
         } else {
             val m = nextManeuver(session, s!!)
             ArrowBox(m, PILL_ARROW, Radius.small)
-            if (s.arrived) Label(arrivedText(session.to), Typography.body, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+            if (s.arrived) Label(arrivedText(session), Typography.body, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
             else {
                 Label(distanceLabel(s.toNextM / 1000, d.prefs.units.miles), Typography.subtitle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
-                Label(m.road.ifEmpty { maneuverText(m, session.to) }, Typography.body, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                Label(m.road.ifEmpty { maneuverText(m, session) }, Typography.body, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
             }
         }
         val left = s?.leftS ?: session.route.seconds
@@ -707,7 +728,8 @@ internal fun ManeuverArrow(m: Maneuver, side: Dp, color: Color, modifier: Modifi
 
 /** Qué hacer en una vuelta, en palabras ("Gira a la izquierda hacia Av. Insurgentes"). */
 @Composable
-internal fun maneuverText(m: Maneuver, to: SearchHit): String {
+internal fun maneuverText(m: Maneuver, session: DriveSession): String {
+    val to = session.to
     val road = m.road
     val plainId: Int
     val ontoId: Int
@@ -727,7 +749,10 @@ internal fun maneuverText(m: Maneuver, to: SearchHit): String {
             plainId = ids.first
             ontoId = ids.second
         }
-        ManeuverType.ARRIVE -> return to.name.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.guide_arrive_at, it) } ?: stringResource(R.string.guide_arrive)
+        ManeuverType.ARRIVE -> return when {
+            session.route.walkRest -> stringResource(R.string.guide_walk_rest)
+            else -> to.name.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.guide_arrive_at, it) } ?: stringResource(R.string.guide_arrive)
+        }
         else -> {
             val ids = TURN_TEXTS.getValue(m.type)
             plainId = ids.first

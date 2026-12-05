@@ -97,6 +97,24 @@ class CardsTest {
         }
     }
 
+    /** #77: sobre el mapa de fondo el esmerilado tapa más el mapa que el vidrio (se ve mate) y el texto se sigue leyendo. */
+    @Test fun issue77_sobre_el_mapa_el_esmerilado_se_ve_mate() {
+        for (theme in themes) {
+            val c = theme
+            fun seen(map: Color, milk: Float, smoke: Float) =
+                c.background.copy(alpha = smoke).compositeOver(Color.White.copy(alpha = milk).compositeOver(map))
+            // Una calle clara sobre el terreno oscuro del mapa (y al revés en el claro).
+            val road = if (c.dark) Color(0xFF6B6BB8) else Color(0xFF9A9A9A)
+            val land = if (c.dark) Color(0xFF262B4D) else Color(0xFFF2EFE9)
+            val glass = contrast(seen(road, frost(c.dark), smokeAlpha(c)), seen(land, frost(c.dark), smokeAlpha(c)))
+            val smoke = maxOf(smokeAlpha(c), FROSTED_MAP_SMOKE)
+            val frosted = contrast(seen(road, frostedMapMilk(c.dark), smoke), seen(land, frostedMapMilk(c.dark), smoke))
+            assertTrue("tema oscuro=${c.dark}: vidrio $glass, esmerilado $frosted", frosted < glass)
+            val worst = if (c.dark) Color.White else Color.Black
+            assertTrue(contrast(c.text, seen(worst, frostedMapMilk(c.dark), smoke)) >= 4.5f)
+        }
+    }
+
     @Test fun lo_de_adentro_del_vidrio_no_lleva_grises_opacos() {
         val inner = contentColors(DarkColors, CardLook(CardStyle.GLASS, 0.6f), plain = false)
         assertTrue(inner.surfaceHigh.alpha < 0.3f)
@@ -213,5 +231,19 @@ class CardsTest {
         assertEquals(1f, GlassDepth.MEDIUM.scale)
         assertTrue(GlassDepth.THIN.scale < 1f)
         assertTrue(GlassDepth.THICK.scale > 1f)
+    }
+
+    @Test fun esmerilado_se_guarda_y_su_texto_se_lee_sobre_el_peor_fondo() {
+        // #65: tercera piel; lo guardado antes sigue igual.
+        assertEquals(CardStyle.FROSTED, CardStyle.fromStored(CardStyle.FROSTED.stored))
+        assertEquals(CardStyle.SOLID, CardStyle.fromStored("solid"))
+        assertTrue(CardStyle.FROSTED.see && CardStyle.GLASS.see && !CardStyle.SOLID.see)
+        for (theme in themes) for (color in listOf<Color?>(null) + hard) {
+            val c = theme.withCards(color)
+            val worst = if (c.dark) Color.White else Color.Black
+            val veil = glassVeil(c, worst, 0f, frosted = true)
+            val seen = Color.White.copy(alpha = frostedMilk(c.dark)).compositeOver(c.background.copy(alpha = veil).compositeOver(worst))
+            assertTrue("tema oscuro=${theme.dark} tarjeta=$color", contrast(c.text, seen) >= 4.5f)
+        }
     }
 }

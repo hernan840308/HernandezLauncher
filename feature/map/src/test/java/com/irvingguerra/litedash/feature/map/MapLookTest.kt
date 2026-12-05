@@ -38,4 +38,32 @@ class MapLookTest {
         assertEquals(MapPalette.DAY, MapLook(palette = MapPalettes.CUSTOM).colors(themeDark = false, interfaceColor = null))
         assertEquals(null, MapLook.parse("palette=custom;color=zz").custom)
     }
+
+    @Test
+    fun the3dViewIsSavedAndReadBack() {
+        val look = MapLook(orientation = MapOrientation.HEADING, tilted = true)
+        assertEquals("orientation=heading;view=tilt", look.encode())
+        assertEquals(look, MapLook.parse(look.encode()))
+        // De fábrica plano: lo guardado antes de la 1.7 no cambia.
+        assertEquals(false, MapLook.parse("orientation=heading").tilted)
+        assertEquals("", MapLook().encode())
+    }
+
+    @Test
+    fun yourCarIsSavedAndReadBack() {
+        val look = MapLook(car = true)
+        assertEquals("you=car", look.encode())
+        assertEquals(look, MapLook.parse(look.encode()))
+        // De fábrica la flecha: lo guardado antes de la 1.7 no cambia.
+        assertEquals(false, MapLook.parse("orientation=heading;view=tilt").car)
+    }
+
+    /** #70: «Zoom al guiar» se guarda y se lee; Cerca (lo de siempre) no se escribe. */
+    @Test
+    fun issue70_guideZoomIsSavedAndReadBack() {
+        assertEquals("", MapLook(guideZoom = GuideZoom.NEAR).encode())
+        assertEquals("guide=far", MapLook(guideZoom = GuideZoom.FAR).encode())
+        assertEquals(GuideZoom.MID, MapLook.parse("you=car;guide=mid").guideZoom)
+        assertEquals(GuideZoom.NEAR, MapLook.parse("guide=raro").guideZoom)
+    }
 }

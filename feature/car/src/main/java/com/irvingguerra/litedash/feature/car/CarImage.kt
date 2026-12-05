@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 
@@ -40,6 +41,15 @@ private const val WIDTHS_PER_TURN = 0.83f
 
 /** Cuadros que se preparan adelante, hacia donde va el dedo. */
 private const val PREFETCH = 3
+
+/** «Girar solo»: lo que tarda una vuelta completa (lenta, para que no distraiga). */
+private const val SPIN_TURN_MS = 10_000L
+
+/** «Girar solo»: lo más que espera entre cuadros (con pocos cuadros la vuelta tarda menos, pero no da saltos). */
+private const val SPIN_STEP_MAX_MS = 250L
+
+/** «Girar solo»: cuánto se queda quieto antes de girar (al aparecer y después de que lo sueltas). */
+private const val SPIN_REST_MS = 3_000L
 
 /** El cuadro de tres cuartos con el frente a la izquierda (3/8 de vuelta): donde empieza el auto. */
 private fun restFrame(count: Int) = count * 3 / 8
@@ -50,6 +60,10 @@ private fun restFrame(count: Int) = count * 3 / 8
  * dejas. [angle] es la vuelta en fracción (0..1; null = tres cuartos con el
  * frente a la izquierda) y [onAngle] la recibe al soltar para guardarla.
  * [onReady] se llama una vez, cuando ya se ve (para animar sin que se vea vacío).
+ * Con [spin] da vueltas despacio mientras nadie lo toca, si la vuelta entera cabe en la caché
+ * ([CarRepository.lapFits]; si no, se queda quieto). No guarda el ángulo (solo el
+ * dedo guarda): al apagarlo o taparlo se queda donde iba, y si la pieza se vuelve a
+ * armar (al regresar de Ajustes) empieza otra vez desde el ángulo guardado.
  */
 @Composable
 fun CarTurntable(
@@ -61,6 +75,7 @@ fun CarTurntable(
     onAngle: ((Float) -> Unit)? = null,
     onReady: (() -> Unit)? = null,
     wheels: (@Composable (spots: () -> WheelSpots) -> Unit)? = null,
+    spin: Boolean = false,
 ) {
     val frames = remember(p) { spinFrames(p) }
     val n = frames.size
@@ -82,6 +97,23 @@ fun CarTurntable(
     LaunchedEffect(p, frame, widthPx) {
         if (widthPx <= 0) return@LaunchedEffect
         for (k in 1..PREFETCH) repo.layers(p, frames[(frame + direction * k + n) % n], currentPaint, widthPx)
+    }
+    // Girar solo: un cuadro a la vez, al ritmo de una vuelta lenta; tocarlo lo detiene y,
+    // ya suelto, sigue tras una pausa. Cada paso es un cuadro del paquete (sin cuadros de en medio).
+    // Solo si la vuelta entera cabe en la caché: si no (auto muy grande para la memoria), se queda quieto.
+    var lapFits by remember(p, widthPx) { mutableStateOf(false) }
+    LaunchedEffect(p, widthPx, spin) {
+        if (spin && widthPx > 0) lapFits = repo.lapFits(p, frames[frame], currentPaint, widthPx, n)
+    }
+    LaunchedEffect(p, spin, dragging, lapFits) {
+        if (!spin || dragging || !lapFits) return@LaunchedEffect
+        delay(SPIN_REST_MS)
+        val pause = minOf(SPIN_TURN_MS / n, SPIN_STEP_MAX_MS)
+        while (true) {
+            direction = 1
+            frame = (frame + 1) % n
+            delay(pause)
+        }
     }
     val turn = Modifier.pointerInput(p) {
         // La misma vuelta por arrastre, tenga los cuadros que tenga (más fluidez = pasos más chicos).

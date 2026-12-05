@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="tile_map">Mapa</string>
     <string name="tile_map_help">OpenStreetMap con tu posición · usa el GPS solo mientras se ve</string>
     <string name="map_waiting">Buscando tu ubicación…</string>
@@ -10,6 +10,10 @@
     <string name="map_heading">Hacia donde vas</string>
     <string name="map_north_up">Siempre al norte</string>
     <string name="map_orientation_help">Automático: detenido, al norte; de viaje, hacia donde vas.</string>
+    <string name="map_view">Vista</string>
+    <string name="map_view_flat">Plano</string>
+    <string name="map_view_3d">3D</string>
+    <string name="map_view_help">En 3D el mapa va inclinado y hacia donde vas, como en la guía; se acerca o se aleja según tu velocidad.</string>
     <string name="map_zoom">Zoom</string>
     <string name="map_zoom_auto">Automático</string>
     <string name="map_zoom_near">Cerca</string>
@@ -183,6 +187,7 @@
     <string name="guide_uturn">Da vuelta en U</string>
     <string name="guide_arrive">Llegas a tu destino</string>
     <string name="guide_arrive_at">Llegas a %1$s</string>
+    <string name="guide_walk_rest">Lo más cerca en auto; sigue a pie</string>
     <string name="search_ft">%1$d ft</string>
     <string name="route_online">En línea</string>
     <string name="route_online_credit">Rutas: OSRM · FOSSGIS</string>
@@ -194,4 +199,39 @@
     <string name="guide_view_car">Vista del auto</string>
     <string name="guide_roundabout">En la glorieta, toma la salida %1$d</string>
     <string name="guide_roundabout_onto">En la glorieta, hacia %2$s: salida %1$d</string>
+    <string name="map_you">Tu posición</string>
+    <string name="map_you_arrow">Flecha</string>
+    <string name="map_you_car">Tu auto</string>
+    <string name="map_you_help">Tu auto visto por detrás, y el mapa gira hacia donde vas. Sin un auto bajado va la flecha.</string>
+    <string name="map_guide_zoom">Zoom al guiar</string>
+    <string name="guide_tab">Guía</string>
+    <string name="speed_limit_title">Límite de velocidad</string>
+    <string name="speed_limit_help">El límite de la calle por la que vas, de tus mapas sin conexión. No todas las calles lo tienen.</string>
+    <string name="speed_limit_show">Mostrar el límite</string>
+    <string name="speed_alert_title">Se pone rojo al pasarte</string>
+    <string name="speed_alert_off">Nunca</string>
+    <string name="speed_alert_at">Al límite</string>
+    <string name="speed_beep">Pitar al pasarte</string>
+    <string name="speed_beep_help">Un pitido cuando el letrero se pone rojo y otro cada 5 segundos si vas %1$s más arriba.</string>
+    <string name="speed_limit_sign">Límite de velocidad: %1$s</string>
+    <string name="road_alerts_title">Avisos en el camino</string>
+    <string name="road_alerts_help">Guiando, avisa lo que viene en tu ruta según tus mapas bajados.</string>
+    <string name="road_alert_stop">Altos</string>
+    <string name="road_alert_bump">Topes</string>
+    <string name="road_alert_camera">Radares de velocidad</string>
+    <string name="road_alert_camera_help">En algunos países avisar de radares no está permitido: revisa antes de prenderlo.</string>
+    <string name="road_alert_toll">Casetas de cobro</string>
+    <string name="road_alert_stop_word">ALTO</string>
+    <string name="road_alert_toll_word">CASETA</string>
+    <string name="voice_guide">Guía por voz</string>
+    <string name="voice_guide_help">Dice las vueltas, la llegada y los avisos del camino con la voz de tu pantalla, bajando la música mientras habla.</string>
+    <string name="voice_guide_on">Hablar al guiar</string>
+    <string name="voice_in_m" tools:ignore="PluralsCandidate">En %1$d metros</string>
+    <string name="voice_in_km" tools:ignore="PluralsCandidate">En %1$s kilómetros</string>
+    <string name="voice_in_ft" tools:ignore="PluralsCandidate">En %1$d pies</string>
+    <string name="voice_in_mi" tools:ignore="PluralsCandidate">En %1$s millas</string>
+    <string name="voice_alert_stop">Alto adelante</string>
+    <string name="voice_alert_bump">Tope adelante</string>
+    <string name="voice_alert_camera">Radar de velocidad adelante</string>
+    <string name="voice_alert_toll">Caseta de cobro adelante</string>
 </resources>

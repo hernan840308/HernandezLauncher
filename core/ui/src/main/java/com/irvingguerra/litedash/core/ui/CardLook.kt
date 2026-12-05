@@ -54,13 +54,23 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 
-/** Cómo se rellenan las tarjetas de toda la app: lisas o de vidrio (lo de fábrica). */
+/**
+ * Cómo se rellenan las tarjetas de toda la app: lisas, de vidrio (lo de fábrica) o esmeriladas (#65: vidrio mate, tu
+ * fondo muy desenfocado y lechoso, sin canto que lo doble).
+ */
 enum class CardStyle(val stored: String) {
-    SOLID("solid"), GLASS("glass");
+    SOLID("solid"), GLASS("glass"), FROSTED("frosted");
+
+    /** ¿Translúcida (vidrio o esmerilado)? Lo que se ve a través: tu fondo detrás, la luz de la orilla, la sombra. */
+    val see: Boolean get() = this != SOLID
 
     companion object {
         /** Sin elegir, de vidrio; también quien tenía las translúcidas (ya no existen). */
-        fun fromStored(value: String?) = if (value == SOLID.stored) SOLID else GLASS
+        fun fromStored(value: String?) = when (value) {
+            SOLID.stored -> SOLID
+            FROSTED.stored -> FROSTED
+            else -> GLASS
+        }
     }
 }
 
@@ -71,6 +81,16 @@ enum class GlassDepth(val stored: String, val scale: Float) {
     companion object {
         /** Sin elegir (o algo desconocido), el de fábrica. */
         fun fromStored(value: String?) = entries.firstOrNull { it.stored == value } ?: MEDIUM
+    }
+}
+
+/** El borde de los widgets del inicio (#66): sin borde (lo de fábrica), fino o grueso ([width] en dp). */
+enum class CardBorder(val stored: String, val width: Float) {
+    NONE("none", 0f), THIN("thin", 1.5f), THICK("thick", 3f);
+
+    companion object {
+        /** Sin elegir (o algo desconocido), sin borde. */
+        fun fromStored(value: String?) = entries.firstOrNull { it.stored == value } ?: NONE
     }
 }
 
@@ -96,7 +116,7 @@ class CardBackdrop(val image: ImageBitmap, internal val sharp: Pixels? = null, v
 
 /**
  * La piel de las tarjetas de toda la app (Inicio y apariencia → Interfaz → Tarjetas): su [style] y, de vidrio, cuánto
- * se ve de ellas ([opacity], 0–1) y qué tan grueso ([depth]). Su color viene del tema ([Colors.withCards]). El [backdrop] solo lo pone el inicio
+ * se ve de ellas ([opacity], 0–1) y qué tan grueso ([depth]); en el inicio, el [border] de los widgets. Su color viene del tema ([Colors.withCards]). El [backdrop] solo lo pone el inicio
  * (cada tarjeta recorta tu fondo desenfocado); lo demás va sobre un lienzo ya desenfocado y no lo necesita.
  */
 @Immutable
@@ -110,6 +130,9 @@ class CardLook(
      */
     val clear: Boolean = true,
     val depth: GlassDepth = GlassDepth.MEDIUM,
+    /** El borde de cada tarjeta (solo lo pone el inicio: los widgets) y su color ([borderColor] null = el de la interfaz). */
+    val border: CardBorder = CardBorder.NONE,
+    val borderColor: Color? = null,
 )
 
 // Dinámico: al arrastrar la opacidad solo se redibujan las tarjetas, no toda la app.
@@ -152,14 +175,24 @@ private var smoke: Pair<Colors, Float>? = null
 /** La escarcha del cristal: un blanco muy leve que lo despega del fondo (se va conforme la tarjeta se llena). */
 internal fun frost(dark: Boolean) = if (dark) 0.04f else 0.07f
 
+/** Lo lechoso del esmerilado: bastante más blanco que la escarcha del cristal (el mate de los íconos de iOS). */
+internal fun frostedMilk(dark: Boolean) = if (dark) 0.11f else 0.32f
+
+/** Sobre el mapa de fondo el esmerilado no tiene desenfoque: lo mate sale de más leche y de este humo mínimo (#77). */
+internal fun frostedMapMilk(dark: Boolean) = if (dark) 0.16f else 0.45f
+internal const val FROSTED_MAP_SMOKE = 0.84f
+
 /**
  * El velo que lleva tu fondo detrás de un cristal para que el texto se lea: el de siempre ([base]) y, si tu imagen es
- * muy clara (tema oscuro) o muy oscura (tema claro) en alguna parte, lo que haga falta. [extreme] = esa parte.
+ * muy clara (tema oscuro) o muy oscura (tema claro) en alguna parte, lo que haga falta. [extreme] = esa parte;
+ * [frosted] = tarjetas esmeriladas.
  */
-fun glassVeil(c: Colors, extreme: Color, base: Float): Float {
+fun glassVeil(c: Colors, extreme: Color, base: Float, frosted: Boolean = false): Float {
+    // Esmeriladas, con su capa lechosa encima.
+    val milk = if (frosted) frostedMilk(c.dark) else frost(c.dark)
     var a = base
     while (a < VEIL_MAX) {
-        val seen = Color.White.copy(alpha = frost(c.dark)).compositeOver(c.background.copy(alpha = a).compositeOver(extreme))
+        val seen = Color.White.copy(alpha = milk).compositeOver(c.background.copy(alpha = a).compositeOver(extreme))
         if (contrast(c.text, seen) >= 4.5f) return a
         a += 0.05f
     }
@@ -203,7 +236,7 @@ fun contentColors(c: Colors, look: CardLook, plain: Boolean): Colors = when {
     // Una tarjeta dentro de otra: lo de adentro ya viene ajustado.
     c.surfaceHigh.alpha < 1f -> c
     plain -> c.copy(surfaceHigh = c.text.copy(alpha = 0.16f), line = c.text.copy(alpha = 0.16f), textMuted = c.text.copy(alpha = 0.72f))
-    look.style == CardStyle.GLASS -> c.copy(surfaceHigh = c.text.copy(alpha = 0.12f), line = c.text.copy(alpha = if (c.dark) 0.14f else 0.2f), textMuted = lerp(c.textMuted, c.text, 0.3f))
+    look.style.see -> c.copy(surfaceHigh = c.text.copy(alpha = 0.12f), line = c.text.copy(alpha = if (c.dark) 0.14f else 0.2f), textMuted = lerp(c.textMuted, c.text, 0.3f))
     else -> c
 }
 
@@ -214,18 +247,29 @@ fun contentColors(c: Colors, look: CardLook, plain: Boolean): Colors = when {
  */
 fun Modifier.skinSurface(look: CardLook, c: Colors, shape: Shape, floor: Float = 0f): Modifier {
     var m = this
-    val glass = look.style == CardStyle.GLASS
-    if (!glass) return m.background(c.surface)
-    if (look.backdrop != null) m = m.blurredBackdrop(look.backdrop, shape, c.dark, look.depth)
+    if (!look.style.see) return m.background(c.surface)
+    val frosted = look.style == CardStyle.FROSTED
+    // Esmerilado: tu fondo (ya muy desenfocado) sin doblar en el canto, más ligero que el vidrio.
+    if (look.backdrop != null) m = m.blurredBackdrop(look.backdrop, if (frosted) null else shape, c.dark, look.depth)
     val fill = glassFill(look, floor)
     // Sobre el mapa de fondo, el mismo cristal pero ahumado con el color del fondo, que se vuelve el de la tarjeta
     // conforme se llena.
-    val tint = if (look.clear) c.surface.copy(alpha = fill) else lerp(c.background.copy(alpha = smokeAlpha(c)), c.surface, fill)
+    // Esmerilado sobre el mapa (se mueve y no se puede desenfocar): más humo y más leche, así el mapa solo se adivina
+    // detrás, como tras un vidrio mate; antes se veía igual que el vidrio (#77).
+    val overMap = frosted && look.backdrop == null && !look.clear
+    val smoke = if (overMap) maxOf(smokeAlpha(c), FROSTED_MAP_SMOKE) else smokeAlpha(c)
+    val tint = if (look.clear) c.surface.copy(alpha = fill) else lerp(c.background.copy(alpha = smoke), c.surface, fill)
     val through = 1f - fill
-    return m.background(Color.White.copy(alpha = frost(c.dark) * through))
+    // Esmerilado: una capa lechosa pareja (el mate) y solo una orilla fina de luz.
+    val milk = when {
+        overMap -> frostedMapMilk(c.dark)
+        frosted -> frostedMilk(c.dark)
+        else -> frost(c.dark)
+    }
+    return m.background(Color.White.copy(alpha = milk * through))
         .background(tint)
         // Sobre tu fondo o sobre el mapa (el inicio), la luz entera: ahí el cristal es lo que se luce.
-        .liquidGlass(c.dark, shape, through, lit = look.backdrop != null || !look.clear, look.depth)
+        .liquidGlass(c.dark, shape, through, lit = look.backdrop != null || !look.clear, if (frosted) GlassDepth.THIN else look.depth)
 }
 
 /**
@@ -235,7 +279,7 @@ fun Modifier.skinSurface(look: CardLook, c: Colors, shape: Shape, floor: Float =
  */
 fun Modifier.floatingGlass(look: CardLook, dark: Boolean, shape: Shape, fill: Color): Modifier {
     val m = clip(shape).background(fill)
-    return if (look.style == CardStyle.GLASS) m.liquidGlass(dark, shape, 1f, lit = true, GlassDepth.THIN) else m
+    return if (look.style.see) m.liquidGlass(dark, shape, 1f, lit = true, GlassDepth.THIN) else m
 }
 
 /**
@@ -355,7 +399,7 @@ private fun rimStrokes(size: Size, radius: Float, width: Float, inset: Float, co
  * cristal. En equipos de poca memoria ([cheap]) es un solo aro.
  */
 fun Modifier.glassShadow(look: CardLook, dark: Boolean, radius: Dp, cheap: Boolean = false): Modifier {
-    if (look.style != CardStyle.GLASS) return this
+    if (!look.style.see) return this
     // Sobre el mapa de fondo, solo el contorno (la sombra se vería a través del ahumado).
     val onMap = !look.clear
     if (look.backdrop == null && !onMap) return this

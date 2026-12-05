@@ -3,6 +3,158 @@
 What people using LiteDash notice, in English. The full history (in Spanish) is in [CHANGELOG.md](CHANGELOG.md).
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVer](https://semver.org/).
 
+## [1.9.1] - 2026-12-04
+
+### Added
+- **Beep when you go over the limit (optional):** one beep when the sign turns red, and another every 5 seconds if you
+  go 5 km/h (3 mph) over that. Off by default; turn it on in Settings → Apps → Navigation → Guidance → Speed limit.
+
+### Fixed
+- **TopWay screens with their own Bluetooth chip (`com.tw.bt`):** play, pause, next and previous in the Music widget now
+  control your phone's music (before, the song showed but the buttons did nothing). #68.
+
+## [1.9.0] - 2026-12-04
+
+### Added
+- **Full guidance with your downloaded maps:** while guiding you see the street's **speed limit** (it turns red if you go
+  faster; you choose the margin) and **road alerts**: stop signs, speed bumps, speed cameras and toll booths, with their
+  distance. Speed cameras are off by default (in some countries warning about them is not allowed).
+- **Voice guidance:** says the turns ("In 300 meters, turn right"), the arrival and the road alerts with your screen's
+  voice, lowering the music while it talks. Turn it off in Settings → Apps → Navigation → Guidance, where the limit and
+  the alerts are too. Requested in #83.
+
+## [1.8.5] - 2026-12-04
+
+### Added
+- **NWD screens (Allwinner T3), more complete:** play, pause, next and previous on the factory Bluetooth without opening
+  its app, and LiteDash asks for the song when it arrives without a title; "Calibrate sound" first tries switching the
+  screen to Bluetooth music; the volume in the bar and the Volume widget shows the screen amplifier's level; and in
+  Settings → Apps → Music, an **Equalizer** for the amplifier (preset, bass, mid, treble, loudness, balance and
+  fader). Codes taken from CleanLauncher (@jhontandazo008), with credit.
+
+## [1.8.4] - 2026-12-04
+
+### Added
+- **NWD screens (Allwinner T3):** "When is it night?" → Car headlights works without learning, using the screen's own
+  headlight signal; "Open LiteDash on startup" also reacts to these screens turning on (and doesn't open when they
+  turn off); the Music widget shows the song, artist and play state from the factory Bluetooth. Signal names taken
+  from CleanLauncher (@jhontandazo008), with credit.
+
+## [1.8.3] - 2026-12-04
+
+### Fixed
+- **Bluetooth OBD on screens with unstable Bluetooth:** if the screen's Bluetooth keeps turning off and on by itself,
+  LiteDash stops reconnecting the adapter every time and waits a few minutes, so it doesn't get in the way of your
+  phone's Bluetooth. "Connect" in the Workshop still tries right away.
+
+## [1.8.2] - 2026-12-04
+
+### New
+- **Volume at a glance:** a Volume widget keeps the music volume bar on the home screen; tap or drag it, and screens with
+  key-only volume get + and −. Choose whether it shows + and −, puts the number at the start or the end, and how thick
+  the bar is; it fits in a single row or column. Based on the proposal by @pabsan-0 (#76).
+
+### Fixed
+- **Routes to pedestrian areas:** routes to places in pedestrian areas (like Bellas Artes) now take you to the closest
+  street and tell you to walk the rest, instead of "No route found".
+- **Music player crashes:** tapping the notification while LiteDash was closed, and picking a folder on Android 8 screens.
+- **Turning Bluetooth on:** if the screen doesn't allow the window to turn it on, its settings open instead of the app
+  closing.
+
+## [1.8.1] - 2026-12-04
+
+### New
+- **Zoom while guiding:** in Settings → Apps → Navigation → Map look pick Near (as before), Medium or Far to see further
+  ahead while guiding; it applies to the Map widget, the full-screen map and the map background (#70).
+
+### Changed
+- **Your car while guiding too:** with "Your car" chosen, your car shows in the Map widget and the full-screen map while
+  guiding (the map background keeps the arrow) (#78).
+- **Frosted over the map background:** it's now matte; before it looked almost the same as Glass (#77).
+
+### Fixed
+- **Far streets on the tilted map:** they no longer look wider or "snap" as you get closer; they keep their width up to
+  the horizon (#75).
+
+## [1.8.0] - 2026-12-03
+
+From your phone to the screen, without casting anything.
+
+### New
+- **Send a place from your phone:** in Google Maps, Waze, WhatsApp or any app tap Share → LiteDash Connect and the screen
+  opens the map with the route ready to Go, even if you're in another app. If the phone isn't connected, it's sent when
+  it connects (needs LiteDash Connect 1.1.0).
+- **Your next Google Maps or Waze turn on the screen:** if you navigate on your phone, the arrow, distance and
+  instruction show up in the Map widget (with Connect's notification access).
+
+## [1.7.1] - 2026-12-03
+
+### Changed
+- **LiteDash Connect and the new cards:** the screen now tells your phone if you use Frosted cards and the widget border,
+  and lets you change them from Connect (with the new Connect version).
+- **More useful reports:** the Music report says which factory Bluetooth it found on your screen, and the Radio report on
+  HCN screens says how the radio could be muted. This helps fix the screens that still fail sooner (#17).
+
+## [1.7.0] - 2026-12-03
+
+A live map and widgets your way.
+
+### New
+- **3D map without a route:** the map tilts, faces where you're going and zooms in or out with your speed, like in
+  guidance. Settings → Apps → Navigation → Map look → View: 3D (Flat by default).
+- **The street you're on, under your arrow:** while driving, the street name sits right below you (also on the map
+  background).
+- **Your car on the map:** instead of the arrow, your car seen from behind (Map look → Your position: Your car).
+- **Widget border:** thin or thick, in the interface color or your own (Settings → Home & look → Interface → Cards)
+  (#66).
+- **Frosted cards:** matte glass, lighter than Glass (#65).
+- **Turn by itself:** the car on the home screen turns slowly while you're not touching it (Settings → Your car; off by
+  default). If the car is too big for the screen's memory, it stays still (#54).
+
+### Changed
+- **Compass:** one tap goes Heading up → 3D → Always north.
+
+## [1.6.2] - 2026-12-02
+
+### Fixed
+- **Split screen that crashes the system:** on screens where Android can't split (on some, its interface closes), after
+  two tries in a row split screen turns itself off and apps open full screen. Settings → Apps → Split screen tells you,
+  and you can turn it back on.
+
+## [1.6.1] - 2026-12-02
+
+### New
+- **Compass on the map without a route too:** on the Map widget (under the search button) and on the full-screen map
+  (above + and −). One tap switches between "Heading up" and "Always north" for every map.
+
+### Fixed
+- **The map didn't face where the car was going** on screens whose GPS always sends 0° or sends no speed: the heading now
+  comes from how you move.
+
+## [1.6.0] - 2026-11-29
+
+Your own Designs, a different wallpaper on each page and more things from your phone.
+
+### New
+- **Your Designs:** save your home as it is (layout, colors and wallpaper) under any name and go back to it in one tap.
+  Find them in Designs → "Yours"; you can rename and delete them.
+- **A wallpaper per page:** each page can have its own photo or wallpaper (Settings → Home & look → Home → Wallpaper →
+  "This page's own wallpaper"). A Design now puts its photo only on the page where you apply it.
+- **With LiteDash Connect 1.0** (the phone app): the history of your trips, tires and reminders, changing the theme,
+  colors, cards, Design and page from your phone, and sending a photo from your phone as wallpaper. Trips are kept on
+  your screen; turn it off in Settings → Phone → "Save my trips".
+
+### Changed
+- Settings → Home & look → Home → Wallpaper shows the one for the page you are looking at.
+- **Guidance over the map background:** the turn card is smaller and shows the whole instruction, so it fits between
+  your widgets (#57).
+
+### Fixed
+- **Radio on 8227L screens with `com.ts.MainUI`:** play and "Open app" opened the Bluetooth screen; now they open the
+  radio (#58).
+- **Phone that would not connect the first time:** if another app on the phone holds the link's port, Connect 1.0 uses
+  a fallback one and the screen looks for it there.
+
 ## [1.5.30] - 2026-11-28
 
 A new Design and wallpapers by category.

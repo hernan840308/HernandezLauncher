@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -35,6 +36,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +49,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -105,6 +108,12 @@ private const val EDGE_UP = 1.15f
 /** Lo que baja tu posición en la vista de plano a inclinado (se ve más camino adelante). */
 private const val ANCHOR_FLAT = 0.6f
 private const val ANCHOR_TILTED = 0.82f
+
+/** De la flecha (o tu auto) a lo que va debajo ([MapCanvas] `underArrow`): algo de aire. */
+private val UNDER_ARROW_GAP = 6.dp
+
+/** Lo que ocupa la flecha arriba y abajo de tu posición (sin su resplandor), en dp. */
+private const val ARROW_REACH_DP = 20f
 
 /** Plano (widget, fondo, en grande), el zoom automático va tantos niveles más lejos que lo más cerca de la fuente. */
 private const val FLAT_ZOOM_DROP = 2
@@ -308,7 +317,8 @@ class MapCamera(
     val scaled: Boolean get() = scale != 1f
 
     /** De viaje (andando o navegando); se guarda aquí para que el widget y el mapa en grande coincidan. */
-    internal var driving by mutableStateOf(false)
+    var driving by mutableStateOf(false)
+        internal set
 
     /**
      * La cámara de navegación (`MapCanvas` con `navigation`): te sigue inclinada con el zoom de la velocidad ([navZoom] y
@@ -323,6 +333,9 @@ class MapCamera(
     internal var followZoom = 0f
     internal var followTilt = 0f
 
+    /** La soltó un dedo ([letGo]): espera a que centres. Suelta por enseñar un lugar ([show]) no cuenta. */
+    internal var letGoByHand = false
+
     /** Un dedo toma la cámara de navegación: deja de seguirte donde iba (el zoom con fracción pasa a [zoom] y [scale]). */
     internal fun letGo(base: Int, max: Int) {
         if (!following || navZoom.isNaN()) return
@@ -332,6 +345,7 @@ class MapCamera(
         followZoom = navZoom
         followTilt = navTilt
         following = false
+        letGoByHand = true
     }
 
     /** Pasos de zoom pedidos con botones ([zoomBy]) que el mapa aún no atiende (+ acerca, − aleja). */
@@ -435,6 +449,7 @@ class MapCamera(
                 zoom = null
                 scale = 1f
                 following = true
+                letGoByHand = false
             } finally {
                 if (zoomAnimation === me) zoomAnimation = null
             }
@@ -559,6 +574,8 @@ fun MapCanvas(
      * null = una línea del mismo grosor en toda la pantalla.
      */
     routeWidth: Dp? = null,
+    /** Lo que va debajo de tu flecha (p. ej. la calle de viaje); si abajo no cabe, va arriba. null = nada. */
+    underArrow: (@Composable () -> Unit)? = null,
 ) {
     // La ruta en coordenadas del mundo (zoom 0), una vez: cada cuadro solo la multiplica por su zoom.
     val routeWorld = remember(route) {
@@ -567,7 +584,11 @@ fun MapCanvas(
     val c = LocalColors.current
     val driveZoom = store.source.maxZoom
     // Navegando (sin «Ver ruta») te sigue la cámara inclinada; a escala real (tu auto) siempre va inclinado y cerca.
-    val navFollow = navigation && fixedZoom == null
+    // En 3D ([MapLook.tilted]) la misma cámara sin guía, salvo con una ruta a la vista o mirando un lugar (plano).
+    val tilted3d = look.tilted && route == null && pin == null && !camera.showingPlace
+    val navFollow = (navigation || tilted3d) && fixedZoom == null
+    // Tu auto solo cuando el mapa te sigue: con una ruta a la vista (zoom fijo), un pin o un lugar, la flecha y su orientación.
+    val youMarker = marker.takeIf { fixedZoom == null && pin == null && !camera.showingPlace }
     val carView = routeWidth != null && fixedZoom == null
     // De viaje: andando o navegando; se acaba tras un rato detenido (un alto no lo quita).
     val moving = fixedZoom == null && ((kmh ?: 0f) >= DRIVE_KMH || navigating)
@@ -591,10 +612,12 @@ fun MapCanvas(
     val scope = rememberCoroutineScope()
     // La cámara de navegación: el zoom según la velocidad y la inclinación (plana con «siempre al norte»), cambiando
     // despacio hacia lo que toca; quieta, no se rehace nada.
-    val northUp = look.orientation == MapOrientation.NORTH_UP && marker == null
+    val northUp = look.orientation == MapOrientation.NORTH_UP && youMarker == null && !tilted3d
     val navGoal by rememberUpdatedState(
         if (!navFollow) null
-        else navZoomFor(kmh, driveZoom, turnAhead, northUp) to if (northUp) 0f else if (turnAhead) NAV_TURN_TILT else 1f,
+        // Guiando, lo lejos que se pidió en «Zoom al guiar» (#70); la vista de tu auto a escala real, siempre igual.
+        else navZoomFor(kmh, driveZoom, turnAhead, northUp) - (if (navigation && !carView) look.guideZoom.drop else 0) to
+            if (northUp) 0f else if (turnAhead) NAV_TURN_TILT else 1f,
     )
     LaunchedEffect(navFollow, active) {
         if (!navFollow || !active) return@LaunchedEffect
@@ -617,6 +640,10 @@ fun MapCanvas(
             }
         }
     }
+    // Al pasar a 3D (desde plano o al cerrar un lugar) la cámara vuelve a seguirte; si la soltó un dedo, espera a que centres.
+    LaunchedEffect(tilted3d, active) {
+        if (tilted3d && active && !camera.following && !camera.letGoByHand) camera.recenter()
+    }
     // Si este mapa se va o lo tapan a media animación de centrar, el otro la retoma.
     val shown = remember { Shown() }
     val activeNow by rememberUpdatedState(active)
@@ -629,7 +656,7 @@ fun MapCanvas(
     val accent = c.accent
     val glide = rememberGlide(lat, lon, bearing, active, creeping = kmh != null && kmh < CREEP_KMH)
     // Con tu auto en vez de la flecha, siempre gira el mapa: el auto va de espaldas hacia arriba y no se gira.
-    val headingUp = look.orientation == MapOrientation.HEADING || marker != null
+    val headingUp = look.orientation == MapOrientation.HEADING || youMarker != null || tilted3d
     // «Automático»: al norte detenido y hacia donde vas de viaje (mirando un lugar o con zoom fijo, al norte); gira despacio.
     val autoTurn by animateFloatAsState(
         if (look.orientation == MapOrientation.NORTH && driving && fixedZoom == null && !camera.showingPlace) 1f else 0f,
@@ -741,6 +768,8 @@ fun MapCanvas(
             flow.floatValue = ((now - start) / 1e6 % FLOW_CYCLE_MS / FLOW_CYCLE_MS).toFloat()
         }
     }
+    // Dónde vas tú en px (lo escribe el dibujo; lo leen la pastilla de abajo y los créditos).
+    val youAt = remember { mutableStateOf<Offset?>(null) }
     // Un toque: lo que diga [onTap] (en el widget, verlo en grande o abrir tu app de mapas).
     val tap = if (onTap != null) Modifier.clickable(onClick = onTap) else Modifier
     val longPress by rememberUpdatedState(onLongPress)
@@ -755,6 +784,8 @@ fun MapCanvas(
         ),
     ) {
         val short = maxWidth < SHORT_ATTRIBUTION
+        // Alto de los créditos de abajo: la pastilla de debajo de ti no se les encima (si no cabe, va arriba de ti).
+        var creditsHeight by remember { mutableIntStateOf(0) }
         Spacer(
             Modifier.fillMaxSize().drawWithCache {
                 // Se rehace en cada paso del deslizamiento o del zoom, al mover el mapa y al llegar una tesela (sin
@@ -781,6 +812,9 @@ fun MapCanvas(
                     val f = focus ?: WHOLE
                     val atX = size.width * f.center.x
                     val atY = size.height * (f.top + f.height * (ANCHOR_FLAT + (ANCHOR_TILTED - ANCHOR_FLAT) * tilt))
+                    // Dónde vas tú (cambia solo con la inclinación o el hueco). Se compara sin suscribirse: si no, este
+                    // cuadro se rehacía otra vez cada vez que cambia.
+                    Offset(atX, atY).let { if (Snapshot.withoutReadObservation { youAt.value } != it) youAt.value = it }
                     // Las teselas del nivel, agrandadas o achicadas con el zoom a medias; tu flecha y los nombres, no.
                     val ts = tilePx(density) * scale
                     val n = (1 shl zoom).toDouble()
@@ -800,38 +834,75 @@ fun MapCanvas(
                     )
                 }
                 // Leer el avance aquí solo vuelve a pintar (no rehace el cuadro).
-                onDrawBehind { frame.draw(this, store, accent, marker, focus, dark, flow.floatValue) }
+                onDrawBehind { frame.draw(this, store, accent, youMarker, focus, dark, flow.floatValue) }
             },
         )
+        if (underArrow != null) Box(
+            Modifier.layout { m, cons ->
+                val p = m.measure(cons.copy(minWidth = 0, minHeight = 0))
+                layout(p.width, p.height) {
+                    val at = youAt.value
+                    if (at != null) {
+                        // Dentro del hueco ([focus]): debajo de ti si cabe, si no arriba. La flecha sin su resplandor;
+                        // tu auto, como lo dibuja MapFrame.
+                        val f = focus ?: WHOLE
+                        val holeTop = (f.top * cons.maxHeight).roundToInt()
+                        val holeBottom = (f.bottom * cons.maxHeight).roundToInt() - creditsHeight
+                        val you = if (youMarker == null) YouExtent(0f, ARROW_REACH_DP * density)
+                        else youExtent(youMarker, cons.maxWidth * f.width, cons.maxHeight * f.height, density)
+                        val gap = UNDER_ARROW_GAP.roundToPx()
+                        val below = (at.y + you.below).roundToInt() + gap
+                        val y = if (below + p.height <= holeBottom) below else (at.y - you.above).roundToInt() - gap - p.height
+                        val x = (at.x.roundToInt() - p.width / 2).coerceIn(0, (cons.maxWidth - p.width).coerceAtLeast(0))
+                        p.place(x, y.coerceAtLeast(holeTop))
+                    }
+                }
+            },
+        ) { underArrow() }
         val credits = if (short) store.source.attributionShort else store.source.attribution
         val boxW = constraints.maxWidth.toFloat()
         val boxH = constraints.maxHeight.toFloat()
-        if (focus == null) Attribution(credits, Modifier.align(Alignment.BottomEnd))
+        if (focus == null) Attribution(credits, Modifier.align(Alignment.BottomEnd).onSizeChanged { creditsHeight = it.height })
         else Box(Modifier.offset(maxWidth * focus.left, maxHeight * focus.top).size(maxWidth * focus.width, maxHeight * focus.height)) {
             // Abajo a la izquierda del hueco (abajo al centro van los puntitos de las páginas); si ahí los pisaría tu auto
             // o la flecha, arriba a la izquierda.
             var creditsSize by remember { mutableStateOf(IntSize.Zero) }
             val holeW = boxW * focus.width
             val holeH = boxH * focus.height
-            val you = youExtent(marker, holeW, holeH, LocalDensity.current.density)
+            val you = youExtent(youMarker, holeW, holeH, LocalDensity.current.density)
+            // Dónde vas tú dentro del hueco (inclinado va más abajo), en pasos de 5 %: no recompone en cada paso de la inclinación.
+            val anchor by remember(focus, boxH) {
+                derivedStateOf {
+                    youAt.value?.let { ((it.y / boxH - focus.top) / focus.height * 20f).roundToInt() / 20f } ?: ANCHOR_FLAT
+                }
+            }
             val top = creditsCollide(
                 holeW, holeH, creditsSize.width.toFloat(), creditsSize.height.toFloat(),
-                you.halfWidth, you.below, ANCHOR_FLAT,
+                you.halfWidth, you.below, anchor,
             )
-            Attribution(credits, Modifier.align(if (top) Alignment.TopStart else Alignment.BottomStart).onSizeChanged { creditsSize = it })
+            Attribution(
+                credits,
+                Modifier.align(if (top) Alignment.TopStart else Alignment.BottomStart).onSizeChanged {
+                    creditsSize = it
+                    creditsHeight = if (top) 0 else it.height
+                },
+            )
         }
     }
 }
 
-/** Lo que ocupa tu auto (o la flecha) alrededor de tu posición, en px: la mitad de lo ancho y lo que baja (con su sombra). */
-internal class YouExtent(val halfWidth: Float, val below: Float)
+/**
+ * Lo que ocupa tu auto (o la flecha) alrededor de tu posición, en px: la mitad de lo ancho, lo que baja (con su sombra)
+ * y lo que sube.
+ */
+internal class YouExtent(val halfWidth: Float, val below: Float, val above: Float = below)
 
 /** Las mismas medidas con que [MapFrame] dibuja tu auto ([marker]) en un hueco de [holeW] × [holeH] px, o la flecha. */
 internal fun youExtent(marker: ImageBitmap?, holeW: Float, holeH: Float, density: Float): YouExtent {
     if (marker == null || marker.width == 0) return YouExtent(ARROW_GLOW * density, ARROW_GLOW * density)
     val w = markerWidthDp(minOf(holeW, holeH) / density) * density
     val h = w * marker.height / marker.width
-    return YouExtent(w * 0.55f, h * MARKER_BELOW)
+    return YouExtent(w * 0.55f, h * MARKER_BELOW, h * MARKER_ABOVE)
 }
 
 /**
@@ -850,6 +921,9 @@ internal fun creditsCollide(
 
 /** Lo que baja tu auto desde tu posición, en fracción de su alto (la sombra llega a 0.22 + 0.36). */
 private const val MARKER_BELOW = 0.58f
+
+/** Lo que sube tu auto sobre tu posición, en fracción de su alto (como lo dibuja [MapFrame]). */
+private const val MARKER_ABOVE = 0.6f
 
 /** Todo el mapa: tú al centro a lo ancho. */
 private val WHOLE = Rect(0f, 0f, 1f, 1f)

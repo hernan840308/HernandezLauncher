@@ -4,6 +4,159 @@ Todos los cambios que nota quien usa LiteDash. Formato
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones
 [SemVer](https://semver.org/lang/es/).
 
+## [1.9.1] - 2026-12-04
+
+### Agregado
+- **Pitido al pasarte del límite (opcional):** uno cuando el letrero se pone rojo y otro cada 5 segundos si vas 5 km/h
+  más arriba. Viene apagado; se prende en Ajustes → Apps → Navegación → Guía → Límite de velocidad.
+
+### Arreglado
+- **Pantallas TopWay con Bluetooth de chip propio (`com.tw.bt`):** play, pausa, siguiente y anterior del widget Música
+  ya controlan la música del celular (antes se veía la canción pero los botones no hacían nada). #68.
+
+## [1.9.0] - 2026-12-04
+
+### Agregado
+- **Guía completa con tus mapas bajados:** al guiar sale el **límite de velocidad** de la calle (se pone rojo si vas más
+  rápido; eliges cuánto margen), y los **avisos del camino**: altos, topes, radares de velocidad y casetas de cobro, con
+  su distancia. Los radares vienen apagados (en algunos países avisar de ellos no está permitido).
+- **Guía por voz:** dice las vueltas («En 300 metros, gira a la derecha»), la llegada y los avisos del camino con la voz
+  de tu pantalla, bajando la música mientras habla. Se apaga en Ajustes → Apps → Navegación → Guía, donde también están
+  el límite y los avisos. Pedido en #83.
+
+## [1.8.5] - 2026-12-04
+
+### Agregado
+- **Pantallas NWD (Allwinner T3), más completas:** play, pausa, siguiente y anterior del Bluetooth de fábrica sin abrir
+  su app, y LiteDash le pide la canción si llega sin título; «Calibrar el sonido» prueba primero pasar la pantalla a
+  música Bluetooth; el volumen de la barra y del widget Volumen muestra el del amplificador de la pantalla; y en
+  Ajustes → Apps → Música, **Ecualizador** del amplificador (ajuste de fábrica, graves, medios, agudos, loudness,
+  balance y fader). Códigos tomados de CleanLauncher (@jhontandazo008), con crédito.
+
+## [1.8.4] - 2026-12-04
+
+### Agregado
+- **Pantallas NWD (Allwinner T3):** «¿Cuándo es de noche?» → Faros del auto funciona sin aprender, con la señal de faros
+  de la pantalla; «Abrir LiteDash al encender» también responde al encendido de estas pantallas (y no se abre al
+  apagar); el widget Música muestra la canción, el artista y si suena del Bluetooth de fábrica. Nombres de las señales
+  tomados de CleanLauncher (@jhontandazo008), con crédito.
+
+## [1.8.3] - 2026-12-04
+
+### Arreglado
+- **OBD por Bluetooth en pantallas con el Bluetooth inestable:** si el Bluetooth de la pantalla se apaga y prende solo
+  varias veces seguidas, LiteDash deja de reconectar el adaptador en cada vuelta y espera unos minutos, para no
+  estorbarle al Bluetooth del celular. «Conectar» en el Taller sigue intentando al momento.
+
+## [1.8.2] - 2026-12-04
+
+### Nuevo
+- **Volumen a la vista:** widget Volumen con la barra de la música siempre en el inicio; se toca o se arrastra, y con el
+  volumen por tecla quedan + y −. Elige si lleva + y −, si el número va al inicio o al final y el grosor de la barra;
+  cabe en una fila o una columna. Basado en la propuesta de @pabsan-0 (#76).
+
+### Arreglado
+- **Rutas a zonas peatonales:** la ruta a un lugar en zona peatonal (como Bellas Artes) ya te lleva a la calle más
+  cercana y te dice que sigas a pie, en vez de «No encontramos un camino».
+- **Cierres del reproductor de música:** al tocar el aviso con LiteDash cerrada y al elegir carpeta en pantallas con
+  Android 8.
+- **Prender el Bluetooth:** si la pantalla no deja abrir la ventana para prenderlo, se abren sus ajustes en vez de
+  cerrarse la app.
+
+## [1.8.1] - 2026-12-04
+
+### Nuevo
+- **Zoom al guiar:** en Ajustes → Apps → Navegación → Aspecto del mapa eliges Cerca (como antes), Medio o Lejos para ver
+  más adelante mientras te guía; vale para el widget Mapa, el mapa en grande y el mapa de fondo (#70).
+
+### Cambiado
+- **Tu auto también al guiar:** con «Tu auto» elegido, tu auto sale en el widget Mapa y en el mapa en grande mientras te
+  guía (en el mapa de fondo sigue la flecha) (#78).
+- **Esmerilado sobre el mapa de fondo:** ahora se ve mate; antes casi no se distinguía del vidrio (#77).
+
+### Arreglado
+- **Calles a lo lejos en el mapa inclinado:** ya no se ven más anchas ni «brincan» al acercarte; conservan su grosor
+  hasta el horizonte (#75).
+
+## [1.8.0] - 2026-12-03
+
+Del celular a la pantalla, sin proyectar nada.
+
+### Nuevo
+- **Manda un lugar desde tu celular:** en Google Maps, Waze, WhatsApp o cualquier app toca Compartir → LiteDash Connect y
+  la pantalla abre el mapa con la ruta lista para «Ir», aunque estés en otra app. Si el celular no está conectado, se
+  manda al conectarse (necesita LiteDash Connect 1.1.0).
+- **La siguiente vuelta de Google Maps o Waze en la pantalla:** si navegas con el celular, la flecha, la distancia y la
+  indicación salen en el widget Mapa (con el acceso a notificaciones de Connect).
+
+## [1.7.1] - 2026-12-03
+
+### Cambiado
+- **LiteDash Connect y las tarjetas nuevas:** la pantalla ya le dice al celular si usas tarjetas Esmerilado y el borde de
+  los widgets, y acepta cambiarlos desde Connect (con la versión nueva de Connect).
+- **Reportes más útiles:** el reporte de Música dice qué Bluetooth de fábrica encontró en tu pantalla y el de Radio, en
+  pantallas HCN, cómo se podría callar la radio. Así se arreglan más rápido las pantallas que todavía fallan (#17).
+
+## [1.7.0] - 2026-12-03
+
+Mapa vivo y widgets a tu gusto.
+
+### Nuevo
+- **Mapa en 3D sin ruta:** el mapa se inclina, mira hacia donde vas y se acerca o se aleja con tu velocidad, como en la
+  guía. Ajustes → Apps → Navegación → Aspecto del mapa → Vista: 3D (de fábrica, Plano).
+- **La calle donde vas, bajo tu flecha:** de viaje, el nombre de la calle va justo debajo de ti (también en el mapa de
+  fondo).
+- **Tu auto en el mapa:** en vez de la flecha, tu auto visto por detrás (Aspecto del mapa → Tu posición: Tu auto).
+- **Borde de los widgets:** fino o grueso, con el color de la interfaz o uno propio (Ajustes → Inicio y apariencia →
+  Interfaz → Tarjetas) (#66).
+- **Tarjetas Esmerilado:** vidrio mate, más ligero que el Vidrio (#65).
+- **Girar solo:** el auto del inicio da vueltas despacio mientras no lo tocas (Ajustes → Tu auto; apagado de fábrica). Si
+  el auto es muy grande para la memoria de la pantalla, se queda quieto (#54).
+
+### Cambiado
+- **Brújula:** un toque pasa por Hacia donde vas → 3D → Siempre al norte.
+
+## [1.6.2] - 2026-12-02
+
+### Arreglado
+- **Pantalla dividida que cierra el sistema:** en pantallas donde Android no logra dividir (en algunas se cierra su
+  interfaz), tras dos intentos seguidos la pantalla dividida se apaga sola y las apps se abren completas. Ajustes →
+  Apps → Pantalla dividida lo avisa y puedes volver a prenderla.
+
+## [1.6.1] - 2026-12-02
+
+### Nuevo
+- **Brújula en el mapa también sin ruta:** en el widget Mapa (debajo de la lupa) y en el mapa en grande (arriba de + y −).
+  Un toque cambia entre «Hacia donde vas» y «Siempre al norte» para todos los mapas.
+
+### Arreglado
+- **El mapa no miraba hacia donde va el auto** en pantallas cuyo GPS manda siempre 0° o no manda la velocidad: ahora el
+  rumbo sale de cómo avanzas.
+
+## [1.6.0] - 2026-11-29
+
+Tus propios Diseños, un fondo distinto en cada página y más cosas desde el celular.
+
+### Nuevo
+- **Tus Diseños:** guarda tu inicio como está (acomodo, colores y fondo) con el nombre que quieras y vuelve a él de un
+  toque. Están en Diseños → «Tuyos»; se pueden renombrar y eliminar.
+- **Un fondo por página:** cada página puede llevar su propia foto o fondo (Ajustes → Inicio y apariencia → Inicio →
+  Fondo → «Fondo propio de esta página»). Un Diseño ahora pone su foto solo en la página donde lo aplicas.
+- **Con LiteDash Connect 1.0** (la app del celular): el historial de tus viajes, llantas y recordatorios, cambiar el
+  tema, los colores, las tarjetas, el Diseño y la página desde el celular, y mandar una foto del celular como fondo.
+  Los viajes se guardan en tu pantalla; se apaga en Ajustes → Celular → «Guardar mis viajes».
+
+### Cambiado
+- Ajustes → Inicio y apariencia → Inicio → Fondo muestra el de la página que tienes a la vista.
+- **Guía sobre el mapa de fondo:** la tarjeta de la vuelta va más chica y con la indicación completa, para que quepa
+  entre tus widgets (#57).
+
+### Arreglado
+- **Radio en pantallas 8227L con `com.ts.MainUI`:** play y «Abrir app» abrían la pantalla de Bluetooth; ahora abren la
+  radio (#58).
+- **Celular que no conectaba la primera vez:** si otra app del celular ocupa el puerto del enlace, Connect 1.0 usa uno
+  de respaldo y la pantalla lo busca ahí.
+
 ## [1.5.30] - 2026-11-28
 
 Un Diseño nuevo y los fondos por categoría.

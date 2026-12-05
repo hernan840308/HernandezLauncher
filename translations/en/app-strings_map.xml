@@ -12,6 +12,10 @@
     <string name="map_heading">Heading up</string>
     <string name="map_north_up">Always north</string>
     <string name="map_orientation_help">Automatic: north up when stopped; facing where you go while driving.</string>
+    <string name="map_view">View</string>
+    <string name="map_view_flat">Flat</string>
+    <string name="map_view_3d">3D</string>
+    <string name="map_view_help">In 3D the map is tilted and faces where you go, like in guidance; it zooms in or out with your speed.</string>
     <string name="map_zoom">Zoom</string>
     <string name="map_zoom_auto">Automatic</string>
     <string name="map_zoom_near">Near</string>
@@ -184,6 +188,7 @@
     <string name="guide_uturn">Make a U-turn</string>
     <string name="guide_arrive">You arrive at your destination</string>
     <string name="guide_arrive_at">You arrive at %1$s</string>
+    <string name="guide_walk_rest">Closest by car; walk the rest</string>
     <string name="search_ft">%1$d ft</string>
     <string name="route_online">Online</string>
     <string name="route_online_credit">Routes: OSRM · FOSSGIS</string>
@@ -195,4 +200,39 @@
     <string name="guide_view_car">Car view</string>
     <string name="guide_roundabout">At the roundabout, take exit %1$d</string>
     <string name="guide_roundabout_onto">At the roundabout, toward %2$s: exit %1$d</string>
+    <string name="map_you">Your position</string>
+    <string name="map_you_arrow">Arrow</string>
+    <string name="map_you_car">Your car</string>
+    <string name="map_you_help">Your car seen from behind, and the map turns to where you are going. Without a downloaded car, the arrow is used.</string>
+    <string name="map_guide_zoom">Zoom while guiding</string>
+    <string name="guide_tab">Guidance</string>
+    <string name="speed_limit_title">Speed limit</string>
+    <string name="speed_limit_help">The limit of the street you are on, from your offline maps. Not every street has one.</string>
+    <string name="speed_limit_show">Show the limit</string>
+    <string name="speed_alert_title">Turns red when you go over</string>
+    <string name="speed_alert_off">Never</string>
+    <string name="speed_alert_at">At the limit</string>
+    <string name="speed_beep">Beep when you go over</string>
+    <string name="speed_beep_help">One beep when the sign turns red, and another every 5 seconds if you go %1$s over that.</string>
+    <string name="speed_limit_sign">Speed limit: %1$s</string>
+    <string name="road_alerts_title">Road alerts</string>
+    <string name="road_alerts_help">While guiding, warns about what is ahead on your route from your downloaded maps.</string>
+    <string name="road_alert_stop">Stop signs</string>
+    <string name="road_alert_bump">Speed bumps</string>
+    <string name="road_alert_camera">Speed cameras</string>
+    <string name="road_alert_camera_help">Speed camera alerts are not allowed in some countries: check before turning this on.</string>
+    <string name="road_alert_toll">Toll booths</string>
+    <string name="road_alert_stop_word">STOP</string>
+    <string name="road_alert_toll_word">TOLL</string>
+    <string name="voice_guide">Voice guidance</string>
+    <string name="voice_guide_help">Says the turns, the arrival and the road alerts with your screen\'s voice, lowering the music while it talks.</string>
+    <string name="voice_guide_on">Speak while guiding</string>
+    <string name="voice_in_m" tools:ignore="PluralsCandidate">In %1$d meters</string>
+    <string name="voice_in_km" tools:ignore="PluralsCandidate">In %1$s kilometers</string>
+    <string name="voice_in_ft" tools:ignore="PluralsCandidate">In %1$d feet</string>
+    <string name="voice_in_mi" tools:ignore="PluralsCandidate">In %1$s miles</string>
+    <string name="voice_alert_stop">Stop sign ahead</string>
+    <string name="voice_alert_bump">Speed bump ahead</string>
+    <string name="voice_alert_camera">Speed camera ahead</string>
+    <string name="voice_alert_toll">Toll booth ahead</string>
 </resources>

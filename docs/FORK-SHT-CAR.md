@@ -1,6 +1,6 @@
-# SHT Car — LiteDash 1.5.30
+# SHT Car — LiteDash 1.9.1
 
-Este proyecto **no reimplementa LiteDash**: parte del código fuente original (tag `v1.5.30`,
+Este proyecto **no reimplementa LiteDash**: parte del código fuente original (tag `v1.9.1`,
 GPL-3.0) y conserva sus módulos, diseño y funciones.
 
 ## Unidad objetivo
@@ -51,9 +51,9 @@ El workflow `.github/workflows/build-apk.yml` compila el release y lo publica co
 ## Licencia y marca
 
 El código sigue bajo **GPL-3.0** (ver `LICENSE`) y conserva los avisos de copyright. El nombre y el
-logo de LiteDash **no** están incluidos en esa licencia; si este fork se distribuye públicamente, hay
-que renombrarlo y cambiar la marca, además de publicar el código (GPL). Para uso privado en la unidad
-del usuario se mantiene la identidad original para no alterar la experiencia.
+logo de LiteDash **no** están incluidos en esa licencia; este fork usa la identidad **SHT Car**
+(`com.sthlauncher.tv`). Si se distribuye, debe publicar el código (GPL) y mantener el aviso de que es
+un fork de LiteDash.
 
 ## Mantenimiento
 

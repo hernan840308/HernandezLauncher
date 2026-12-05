@@ -3,8 +3,8 @@
 Análisis del código original (`feature/car/src/main/java/com/irvingguerra/litedash/feature/car/Catalog.kt`):
 
 - La app **no guarda mallas 3D**. `CatalogEntry` apunta a un ZIP por auto; dentro van `auto.json`, `escena.webp` y `giro/00..23.webp` (más `-pintura`, `-sombra`, `-reflejo`, etc.). Son renders 360 en WebP, no OBJ/FBX/BLEND.
-- El catálogo se lee de `BuildConfig.CATALOG_URL`; los archivos se aceptan solo si empiezan por `TRUSTED_FILES` (release `catalogo` del repo original).
-- `catalogo.json` lista **20 autos**; la release `catalogo` contiene **148 archivos** y **28 paquetes base**, incluidos 8 que no están en el JSON actual.
+- El catálogo se lee de `BuildConfig.CATALOG_URL`; los archivos se aceptan solo si empiezan por `TRUSTED_FILES` (release `catalogo` de este repo; también las URLs originales por compatibilidad).
+- `catalogo.json` lista **21 autos**; la release `catalogo` contiene **153 archivos** y **29 paquetes base**, incluidos 8 que no están en el JSON actual.
 
 ## Descargas
 
@@ -25,6 +25,7 @@ Análisis del código original (`feature/car/src/main/java/com/irvingguerra/lite
 | honda-civic-si-2006 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/honda-civic-si-2006.zip | no (extra) |
 | honda-pilot-2005 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/honda-pilot-2005.zip | sí |
 | hyundai-tucson-2016 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/hyundai-tucson-2016.zip | sí |
+| jeep-patriot-2017 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/jeep-patriot-2017.zip | sí |
 | karmann-dexter-550 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/karmann-dexter-550.zip | sí |
 | kia-picanto-2012 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/kia-picanto-2012.zip | sí |
 | mitsubishi-lancer-es-2013 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/mitsubishi-lancer-es-2013.zip | no (extra) |
@@ -69,7 +70,8 @@ Análisis del código original (`feature/car/src/main/java/com/irvingguerra/lite
 | Toyota Tacoma (2012) | https://www.meshy.ai | Irving Guerra (generado con Meshy AI) · Modelo propio de LiteDash |
 | Ford Fiesta Sedán (2014) | https://www.meshy.ai | Irving Guerra (generado con Meshy AI) · Modelo propio de LiteDash |
 | Volkswagen Gol (2009) | https://sketchfab.com/3d-models/vwgolg5-aeb6f3a944184ec78cc0dc1e1bb69107 | vinishows · CC-BY-4.0 |
-| Karmann Dexter 550 (2022) | https://www.meshy.ai | Irving Guerra (generado con Meshy AI) · Modelo propio de LiteDash |
+| Fiat Ducato Camper / Karmann Dexter 550 (2022) | https://www.meshy.ai | Irving Guerra (generado con Meshy AI) · Modelo propio de LiteDash |
+| Jeep Patriot (2017) | https://www.meshy.ai | Irving Guerra (generado con Meshy AI) · Modelo propio de LiteDash |
 
 ## Extras por auto
 

@@ -4,6 +4,21 @@ Todos los cambios que nota quien usa LiteDash. Formato
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones
 [SemVer](https://semver.org/lang/es/).
 
+## [1.9.2] - 2026-12-04
+
+### Cambiado
+- **Base actualizada a LiteDash 1.9.1** (desde 1.5.30), conservando todas las modificaciones de SHT Car:
+  paquete `com.sthlauncher.tv`, nombre e icono SHT, actualizador y catálogo propios, configuration cache,
+  la radio HCN con «Buscando emisora…» inmediato y relectura por CAN/volante, y el soporte VLinker.
+- Catálogo propio actualizado: **Jeep Patriot (2017)** nuevo y paquete corregido del
+  **Fiat Ducato Camper / Karmann Dexter 550**.
+
+### Agregado (heredado de LiteDash 1.9.x)
+- Guía con límite de velocidad, avisos del camino (altos, topes, radares y casetas) y guía por voz.
+- Pitido opcional al pasarse del límite de velocidad.
+- Pantallas NWD: control del Bluetooth de fábrica, ecualizador y volumen del amplificador.
+- Pantallas TopWay con Bluetooth `com.tw.bt`: play, pausa, siguiente y anterior del widget Música.
+
 ## [1.9.1] - 2026-12-04
 
 ### Agregado

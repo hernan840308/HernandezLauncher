@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-> **SHT Car (fork privado)**: código de LiteDash 1.5.30 bajo **GPL-3.0**, adaptado para la
+> **SHT Car (fork personal)**: código de LiteDash 1.9.1 bajo **GPL-3.0**, adaptado para la
 > pantalla **Essgoo/Hiword 9" 1280×720, Android 15** del usuario. Se conservan todos los módulos y
 > funciones originales. Cambios propios: la tarjeta de radio HCN muestra “Buscando emisora…” al
 > instante al cambiar de emisora (sin dejar la anterior) y el escáner OBD reconoce explícitamente

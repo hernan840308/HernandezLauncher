@@ -3,6 +3,20 @@
 What people using LiteDash notice, in English. The full history (in Spanish) is in [CHANGELOG.md](CHANGELOG.md).
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVer](https://semver.org/).
 
+## [1.9.2] - 2026-12-04
+
+### Changed
+- **Base updated to LiteDash 1.9.1** (from 1.5.30), keeping every SHT Car change: `com.sthlauncher.tv` package,
+  SHT name and icon, its own updater and car catalog, configuration cache, the HCN radio with an immediate
+  “Tuning station…” state and CAN/steering-wheel polling, and VLinker support.
+- Own catalog updated: new **Jeep Patriot (2017)** and a corrected **Fiat Ducato Camper / Karmann Dexter 550** package.
+
+### Added (inherited from LiteDash 1.9.x)
+- Guidance with speed limits, road alerts (stop signs, speed bumps, speed cameras and toll booths) and voice guidance.
+- Optional beep when you go over the speed limit.
+- NWD screens: factory Bluetooth control, equalizer and amplifier volume.
+- TopWay screens with `com.tw.bt` Bluetooth: play, pause, next and previous in the Music widget.
+
 ## [1.9.1] - 2026-12-04
 
 ### Added

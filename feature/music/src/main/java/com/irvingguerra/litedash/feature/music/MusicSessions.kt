@@ -58,11 +58,11 @@ internal fun MusicRepository.avrcpRechoose() {
     if (listOf(music, radio).none { it.controller?.sessionToken == token }) choose(sessions())
 }
 
-/** ¿El aviso [meta] es del método de música escogido? Bluetooth: los del celular; App: la elegida o cualquiera. */
+/** ¿El aviso [meta] es del método de música escogido? Bluetooth: los del celular; App: cualquiera (también YouTube, Snaptube…). */
 internal fun MusicRepository.musicHears(meta: BroadcastMeta): Boolean = when (mode) {
     MusicMode.FILES -> false
     MusicMode.BLUETOOTH -> meta.bluetooth || meta.pkg == bluetoothApp()
-    MusicMode.APP -> modeApp == null || meta.pkg == modeApp
+    MusicMode.APP -> true
 }
 
 /** La primera pieza (de música o de radio) entró: lo que las dos usan (sesiones, avisos, AVRCP, aparatos). */
@@ -124,7 +124,9 @@ internal fun MusicRepository.stop() {
  */
 internal fun MusicRepository.sessions(): List<MediaController> {
     val active = runCatching { sessionManager.getActiveSessions(component) }.getOrDefault(emptyList())
-    val extra = sourceNotes.values.filter { n -> active.none { it.packageName == n.packageName } }.mapNotNull { n ->
+    // Avisos de las apps enlazadas y de cualquier otra app con música (sin repetir la que ya tiene uno enlazado).
+    val notes = sourceNotes.values + liveNotes.values.filter { n -> !sourceNotes.containsKey(n.packageName) }
+    val extra = notes.filter { n -> active.none { it.packageName == n.packageName } }.mapNotNull { n ->
         n.sessionToken()?.let { runCatching { MediaController(context, it) }.getOrNull() }
     }
     val own = ownSession?.invoke()?.takeIf { t -> (active + extra).none { it.sessionToken == t } }
@@ -142,14 +144,26 @@ internal fun MusicRepository.sessionOf(pkg: String, lens: Lens): MediaController
 /** Vuelve a leer los avisos de las apps enlazadas (al empezar, al conectarse el servicio o al enlazar otra). */
 internal fun MusicRepository.loadSourceNotes() {
     sourceNotes.clear()
+    liveNotes.clear()
+    liveAt.clear()
     val apps = sourceApps.values.toSet()
-    if (apps.isEmpty()) return
-    NotificationService.active().filter { it.packageName in apps && it.isMedia() }.forEach { sourceNotes[it.packageName] = it }
+    val now = android.os.SystemClock.elapsedRealtime()
+    for (n in NotificationService.active()) {
+        if (!n.isMedia()) continue
+        when {
+            n.packageName in apps -> sourceNotes[n.packageName] = n
+            // Cualquier otra app de música: su aviso sirve para mostrar lo que suena (y su sesión, si la trae).
+            n.packageName != context.packageName && n.packageName != sourceApps[SourceKind.RADIO] -> {
+                liveNotes[n.packageName] = n
+                liveAt[n.packageName] = now
+            }
+        }
+    }
 }
 
 /** Título y texto del aviso de música de [pkg]; null si no tiene. */
 internal fun MusicRepository.notified(pkg: String): Pair<String, String>? {
-    val extras = sourceNotes[pkg]?.notification?.extras ?: return null
+    val extras = (sourceNotes[pkg] ?: liveNotes[pkg])?.notification?.extras ?: return null
     val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
     return if (title.isEmpty()) null else title to extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
 }

@@ -41,6 +41,15 @@ GPL-3.0) y conserva sus módulos, diseño y funciones.
    `https://obd.yoyque.uk` cuando hay conexión, con cola local y reintentos. La pestaña
    **Taller → AI Taller** configura servidor, token y estado. Ver `docs/AI-TALLER.md`.
 
+4. **Música de cualquier app y su lista**:
+   - la pieza Música sigue en vivo cualquier sesión de medios o aviso de música (Spotify, YouTube,
+     Snaptube, Bluetooth…), sin quedarse con la app elegida en Ajustes;
+   - al abrirla en grande se ve, junto a lo que suena, la cola que publica la app y su biblioteca
+     (`MediaBrowserService`: canciones, álbumes y listas) cuando la comparte;
+   - si la app no comparte nada, se ofrece abrirla para elegir ahí.
+5. **Radio HCN**: tocar play abre `com.hcn.autoradio` y pide el audio a su servicio para que empiece
+   a sonar la emisora. Desde segundo plano Android puede impedir abrir la app; el audio se pide igual.
+
 ## Compilar
 
 ```bash

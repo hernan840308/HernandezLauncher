@@ -38,6 +38,17 @@ y hacer cambios pequeños y aislados.
      gráficas y el analizador del servidor; no renombrarlas sin actualizar ambos.
    - Ver `docs/AI-TALLER.md`.
 
+5. **Música de cualquier app** (`feature/music/.../MusicRepository.kt`, `MusicSessions.kt`,
+   `AppLibrary.kt`, `MusicExpanded.kt`):
+   - la tarjeta muestra en vivo lo que suenan Spotify, YouTube, Snaptube, Bluetooth y cualquier app
+     con sesión de medios o aviso de música; con el método App no se fija a la app elegida;
+   - al abrir la música en grande, si la app comparte cola o biblioteca (`MediaBrowserService`), se
+     ven canciones/álbumes al lado de lo que suena; si no, se ofrece abrirla;
+   - no filtrar YouTube en `NOT_MUSIC_APPS` ni ignorar avisos de apps no enlazadas (`liveNotes`).
+6. **Radio HCN al tocar play** (`HcnRadio.kt`, `MusicCommands.kt`): además de pedir el audio a su
+   servicio, se abre `com.hcn.autoradio` para que se vea la radio y suene la emisora. Desde segundo
+   plano Android puede impedir abrirla; el play por el servicio debe seguir funcionando.
+
 ## Unidad objetivo
 
 Essgoo/Hiword 9" 1280×720, Android 15, MCU CVD1810, CAN Hiword Renault/Dacia, radio HCN

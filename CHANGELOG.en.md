@@ -22,6 +22,19 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 - Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
   the adapter is connected.
 
+## [1.10.1] - 2026-12-07
+
+### Added
+- **The Music card now shows, live, what any app is playing:** Spotify, YouTube, Snaptube, Bluetooth music and any
+  other app playing audio locally or streaming. It updates on its own when the song changes, with artwork, title,
+  artist, a progress bar and previous/next buttons.
+- **A list when you open Music full screen:** the queue the app shares (Spotify, YouTube…) and, when it shares its
+  library, its songs, albums and playlists, so you can choose what plays without leaving SHT Car. If the app shares
+  nothing, it offers to open it.
+
+### Changed
+- **Radio:** pressing play opens the head unit's radio app and starts the station.
+
 ## [1.9.2] - 2026-12-04
 
 ### Changed

@@ -7,10 +7,13 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
@@ -63,21 +66,29 @@ fun MusicExpanded(
     val files = repo.mode == MusicMode.FILES
     // La biblioteca de Archivos abierta; si no, lo que suena.
     var browsing by remember { mutableStateOf(startBrowsing && files) }
+    // La lista de la app que suena (cola o biblioteca), a pantalla completa.
+    var appBrowsing by remember { mutableStateOf(false) }
     // Con Archivos, play sin nada que tocar abre la biblioteca.
     OnFilesEmpty(repo, files, remember { { browsing = true } })
     PhoneOnlySound(repo)
     ExpandedCard(repo, SoundPiece.MUSIC, modifier, tint = song) {
+        val app = song?.pkg?.ifEmpty { null } ?: repo.modeApp
+        val external = app?.takeUnless(repo::isOwn)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Lo que sobra es del selector; los botones, siempre a la derecha.
             Box(Modifier.weight(1f)) { ModePicker(repo) }
             if (files) HeaderButton(if (browsing) Icons.music else Icons.list) { browsing = !browsing }
-            val app = song?.pkg?.ifEmpty { null } ?: repo.modeApp
-            if (app != null && !repo.isOwn(app)) HeaderButton(Icons.openExternal) { repo.openApp() }
+            if (!files && external != null) HeaderButton(if (appBrowsing) Icons.music else Icons.list) { appBrowsing = !appBrowsing }
+            if (external != null) HeaderButton(Icons.openExternal) { repo.openApp() }
         }
         Spacer(Modifier.height(16.dp))
         repo.soundCheckFor(SoundPiece.MUSIC)?.let { SoundCheckPrompt(repo, it, Modifier.fillMaxWidth().padding(bottom = 16.dp)) }
         if (browsing) {
             browser { browsing = false }
+            return@ExpandedCard
+        }
+        if (appBrowsing && external != null) {
+            AppLibraryBrowser(repo, external, Modifier.weight(1f).fillMaxWidth()) { appBrowsing = false }
             return@ExpandedCard
         }
         // Sin nada sonando se ve igual, con los controles: play reanuda lo último.
@@ -86,18 +97,35 @@ fun MusicExpanded(
             repo.phoneOnly -> stringResource(R.string.music_from_phone)
             else -> repo.usbDrive?.let { stringResource(R.string.usb_drive_in, it) } ?: stringResource(R.string.resume_explain)
         }
-        NowPlaying(
-            song, Icons.music,
-            detailsHeight = if (song?.actions.isNullOrEmpty()) 262.dp else 326.dp,
-            title = { m, compact ->
-                // Sin ▶: tocar el aviso vuelve a pedir la entrada de audio de la pantalla.
-                val tap = if (song == null && repo.phoneOnly) m.clickable { repo.askBluetoothSound() } else m
-                ExpandedTitle(repo, song, repo.starting, stringResource(R.string.nothing_playing), idle, tap, compact)
-            },
-            // Deslizar solo sobre la carátula: la barra de avance ya se arrastra.
-            onNext = { repo.next() }.takeIf { repo.soundCheckFor(SoundPiece.MUSIC) == null },
-            onPrevious = { repo.previous() },
-        ) { PlayerControls(repo, song, it) }
+        val nowPlaying: @Composable ColumnScope.() -> Unit = {
+            NowPlaying(
+                song, Icons.music,
+                detailsHeight = if (song?.actions.isNullOrEmpty()) 262.dp else 326.dp,
+                title = { m, compact ->
+                    // Sin ▶: tocar el aviso vuelve a pedir la entrada de audio de la pantalla.
+                    val tap = if (song == null && repo.phoneOnly) m.clickable { repo.askBluetoothSound() } else m
+                    ExpandedTitle(repo, song, repo.starting, stringResource(R.string.nothing_playing), idle, tap, compact)
+                },
+                // Deslizar solo sobre la carátula: la barra de avance ya se arrastra.
+                onNext = { repo.next() }.takeIf { repo.soundCheckFor(SoundPiece.MUSIC) == null },
+                onPrevious = { repo.previous() },
+            ) { PlayerControls(repo, song, it) }
+        }
+        // Al abrir, si la app comparte su lista, se ve junto a lo que suena: canciones, álbumes o la cola.
+        val hasList = remember(external, song?.pkg, song?.title) {
+            external != null && (repo.libraryService(external) != null || repo.queue().isNotEmpty())
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            if (external != null && hasList && maxWidth >= 720.dp) {
+                Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1.15f).fillMaxHeight()) { nowPlaying() }
+                    Spacer(Modifier.width(18.dp))
+                    Box(Modifier.weight(1f).fillMaxHeight()) { AppLibraryBrowser(repo, external) }
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) { nowPlaying() }
+            }
+        }
     }
 }
 

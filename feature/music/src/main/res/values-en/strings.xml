@@ -42,4 +42,13 @@
     <string name="recipe_open_bluetooth">Opens the Bluetooth app and comes back</string>
     <string name="recipe_open_radio">Opens the radio app and comes back</string>
     <string name="recipe_failed">No way found</string>
+    <string name="app_library">Songs &amp; albums</string>
+    <string name="app_queue">Up next</string>
+    <string name="app_queue_empty">The app doesn\'t share its queue.</string>
+    <string name="app_list_loading">Reading the list…</string>
+    <string name="app_list_empty">The app has nothing in this list.</string>
+    <string name="app_list_failed">The app wouldn\'t share its list.</string>
+    <string name="app_list_none">This app doesn\'t share its song list.</string>
+    <string name="app_list_open_help">Open it to choose what plays.</string>
+    <string name="app_list_open">Open %1$s</string>
 </resources>

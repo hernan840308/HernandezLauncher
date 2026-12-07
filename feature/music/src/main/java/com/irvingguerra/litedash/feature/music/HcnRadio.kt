@@ -264,6 +264,16 @@ internal class HcnRadio(
 
     companion object {
         const val PACKAGE = "com.hcn.autoradio"
+
+        /**
+         * Abre la app de la radio (al tocar play en su pieza): primero se ve su pantalla y, con el play que se le
+         * manda al servicio, empieza a sonar la emisora. Desde segundo plano Android puede impedir abrirla; ahí el
+         * play por el servicio sigue funcionando.
+         */
+        fun launch(context: Context) {
+            val intent = runCatching { context.packageManager.getLaunchIntentForPackage(PACKAGE) }.getOrNull() ?: return
+            runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
         private const val SERVICE_CLASS = "com.hcn.autoradio.service.FMPlugService"
         /** La acción de siempre y la de la variante "8581a". */
         private val ACTIONS = listOf("com.hcn.autoradio.FM_PLUG_SERVICE", "com.hcn.radio.FM_PLUG_SERVICE")

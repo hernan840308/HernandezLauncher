@@ -90,6 +90,8 @@ internal fun MusicRepository.play(lens: Lens, onIdle: () -> Unit = {}) {
         return calibrateBluetooth()
     }
     if (plan.route.isEmpty()) return onIdle()
+    // Play de la radio HCN: que se vea su app y, con la orden al servicio, que empiece a sonar la emisora.
+    if (radioLens && pkg == HcnRadio.PACKAGE) HcnRadio.launch(context)
     if (plan.route.first() == Channel.OWN) {
         // Al tocar, el reproductor propio avisa que empieza ([ownMusicStarted]): ahí se calla la radio.
         val kind = if (radioLens) SourceKind.RADIO else SourceKind.USB

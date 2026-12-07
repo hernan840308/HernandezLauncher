@@ -64,9 +64,10 @@ private const val BROADCAST_FRESH_MS = 10 * 60_000L
 /** Una carátula del Bluetooth que no se encontró se vuelve a pedir tras este rato (no en cada lectura de AVRCP). */
 private const val COVER_RETRY_MS = 60_000L
 
-// Ofrecen su audio a Android pero no son apps de música (el asistente, video).
+// Ofrecen su audio a Android pero no son apps de música (el asistente, los servicios de Google).
+// YouTube sí cuenta: reproduce música y videos, y el usuario pidió verlo como cualquier otra app.
 private val NOT_MUSIC_APPS = setOf(
-    "com.google.android.googlequicksearchbox", "com.google.android.youtube", "com.google.android.gms",
+    "com.google.android.googlequicksearchbox", "com.google.android.gms",
 )
 
 /**
@@ -535,6 +536,15 @@ class MusicRepository(internal val context: Context) {
     internal val sourceNotes = ConcurrentHashMap<String, StatusBarNotification>()
 
     /**
+     * El aviso de música de cualquier otra app (Spotify, YouTube, Snaptube…), aunque no esté enlazada ni tenga una
+     * sesión que Android cuente como activa. Así la pieza muestra lo que suena sin importar qué app lo puso.
+     */
+    internal val liveNotes = ConcurrentHashMap<String, StatusBarNotification>()
+
+    /** Cuándo se vio por última vez el aviso de música de cada app (reloj de arranque), para no mostrar uno viejo. */
+    internal val liveAt = ConcurrentHashMap<String, Long>()
+
+    /**
      * Si una app enlazada cambia su aviso de música (otra sesión u otra canción), se vuelve a mirar.
      * Los avisos que no cambian eso (algunas apps lo actualizan cada segundo con el avance) no hacen nada.
      */
@@ -551,11 +561,34 @@ class MusicRepository(internal val context: Context) {
         }
 
         private fun changed(n: StatusBarNotification, removed: Boolean) {
+            val pkg = n.packageName
+            val linked = pkg in sourceApps.values
+            // Cualquier app que publique un aviso de música (Spotify, YouTube, Snaptube…) sirve de respaldo,
+            // aunque no tenga una sesión que Android cuente entre las activas. La radio va por su pieza.
+            val live = !linked && pkg != context.packageName && pkg != sourceApps[SourceKind.RADIO] && n.isMedia()
             // Los avisos de cualquier otra app (descargas, mensajes) ni llegan al hilo principal.
-            if (n.packageName !in sourceApps.values) return
+            if (!linked && !live) return
             mainHandler.post {
-                val pkg = n.packageName
-                if (users == 0 || pkg !in sourceApps.values) return@post
+                if (users == 0) return@post
+                if (live) {
+                    val before = liveNotes[pkg]?.let { it.sessionToken() to notifiedTitle(it) }
+                    when {
+                        !removed && n.isMedia() -> {
+                            liveNotes[pkg] = n
+                            liveAt[pkg] = SystemClock.elapsedRealtime()
+                        }
+                        liveNotes[pkg]?.key == n.key -> {
+                            liveNotes.remove(pkg)
+                            liveAt.remove(pkg)
+                        }
+                    }
+                    val after = liveNotes[pkg]?.let { it.sessionToken() to notifiedTitle(it) }
+                    if (before == after) return@post
+                    trace("aviso de música ${if (after == null) "quitado" else "nuevo"} $pkg")
+                    choose(sessions())
+                    return@post
+                }
+                if (pkg !in sourceApps.values) return@post
                 val before = sourceNotes[pkg]?.let { it.sessionToken() to notifiedTitle(it) }
                 when {
                     !removed && n.isMedia() -> sourceNotes[pkg] = n
@@ -577,7 +610,9 @@ class MusicRepository(internal val context: Context) {
 
     /** La pieza Música: todo menos la radio; sigue la app del método elegido ([modeApp]) o, sin ella, lo que suene. */
     val music = Lens(
-        accepts = { !isRadio(it) }, fixed = { modeApp }, remembersLast = true, anyApp = { mode == MusicMode.APP },
+        // Con App se muestra lo que suene, sea de la app elegida o de otra (Spotify, YouTube, Snaptube…): la elegida
+        // solo decide a quién despertar cuando no hay nada sonando. Archivos y Bluetooth sí siguen su app.
+        accepts = { !isRadio(it) }, fixed = { if (mode == MusicMode.APP) null else modeApp }, remembersLast = true, anyApp = { mode == MusicMode.APP },
         // La app de Bluetooth de marca suele ser solo una pantalla: la música del celular la toca el Bluetooth de Android.
         standIns = { if (mode == MusicMode.BLUETOOTH) BluetoothAvrcp.ANDROID_PACKAGES else emptyList() },
         // Sin app de Bluetooth reconocida (#49, SPD con `com.spd.bt`): la sesión de un Bluetooth del sistema.
@@ -795,7 +830,7 @@ class MusicRepository(internal val context: Context) {
             val c = controller
             val m = c?.metadata
             if (c == null) {
-                song = fromBroadcast() ?: fromAssumed()
+                song = fromBroadcast() ?: fromLive() ?: fromAssumed()
                 return
             }
             // La sesión de LiteDash cambia de USB a radio (o al revés): que la tome la otra pieza.
@@ -875,6 +910,42 @@ class MusicRepository(internal val context: Context) {
             if (h.title == null && !playing) return null
             val title = h.title ?: app.ifBlank { if (h.bluetooth) context.getString(R.string.source_bluetooth) else return null }
             return withCover(blindSong(title, h.artist.orEmpty(), app, playing, pkg.orEmpty(), pkg?.let(::sourceOf) ?: SourceKind.BLUETOOTH.takeIf { h.bluetooth }))
+        }
+
+        /**
+         * Lo que suena según el aviso de música de una app que no tiene sesión activa (Snaptube y otras que solo
+         * publican el aviso). Se toma el más reciente; si Android tiene audio, se muestra como sonando.
+         */
+        private fun fromLive(): Song? {
+            val now = SystemClock.elapsedRealtime()
+            val (pkg, n) = liveNotes.entries
+                .filter { (p, note) -> accepts(p) && note.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.isNotBlank() == true && now - (liveAt[p] ?: 0) < BROADCAST_FRESH_MS }
+                .maxByOrNull { liveAt[it.key] ?: 0 } ?: return null
+            val extras = n.notification.extras
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+            if (title.isEmpty()) return null
+            val artist = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+            @Suppress("DEPRECATION") // los avisos traen la carátula como Bitmap
+            val art: Bitmap? = extras.getParcelable(Notification.EXTRA_LARGE_ICON)
+            val app = appLabel(pkg)
+            return Song(
+                title = title,
+                artist = artist,
+                app = app,
+                artwork = art,
+                playing = musicActive(),
+                durationMs = 0,
+                positionMs = 0,
+                readAt = now,
+                speed = 1f,
+                pkg = pkg,
+                seekable = false,
+                actions = emptyList(),
+                source = sourceOf(pkg),
+                buffering = false,
+                error = null,
+                blind = true,
+            )
         }
 
         /**
@@ -1060,6 +1131,32 @@ class MusicRepository(internal val context: Context) {
     fun previous() = music.previous()
     fun seekTo(ms: Long) = music.seekTo(ms)
     fun action(a: MediaAction) = music.action(a)
+
+    /** La app de la que es lo que suena (o la elegida si aún no suena nada); null = ninguna. */
+    fun nowPlayingApp(): String? = music.controller?.packageName ?: music.song?.pkg?.ifEmpty { null } ?: modeApp
+
+    /** El servicio de biblioteca (MediaBrowserService) de [pkg]; null si la app no comparte canciones ni álbumes. */
+    fun libraryService(pkg: String): ComponentName? =
+        browserServices(context, pkg).firstOrNull()?.let { ComponentName(it.packageName, it.name) }
+
+    /** La cola que la app publica en su sesión (Spotify y YouTube suelen hacerlo); vacía si no la comparte. */
+    fun queue(): List<QueueSong> = music.controller?.queue.orEmpty().mapNotNull { item ->
+        val d = item.description ?: return@mapNotNull null
+        val title = d.title?.toString()?.trim().orEmpty()
+        if (title.isEmpty()) return@mapNotNull null
+        QueueSong(
+            id = item.queueId,
+            title = title,
+            artist = d.subtitle?.toString()?.trim().orEmpty(),
+            artwork = d.iconBitmap,
+            durationMs = d.extras?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0,
+        )
+    }
+
+    /** Pone la canción [id] de la cola de la app que suena. */
+    fun playQueueItem(id: Long) {
+        music.controller?.transportControls?.skipToQueueItem(id)
+    }
 
     /** Nombre de la app elegida en Ajustes ("" si no hay). */
     fun preferredName(): String = preferred?.let(::appLabel).orEmpty()

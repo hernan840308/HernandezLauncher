@@ -42,4 +42,13 @@
     <string name="recipe_open_bluetooth">Abre la app de Bluetooth y regresa</string>
     <string name="recipe_open_radio">Abre la app de radio y regresa</string>
     <string name="recipe_failed">No se encontró cómo</string>
+    <string name="app_library">Canciones y álbumes</string>
+    <string name="app_queue">En cola</string>
+    <string name="app_queue_empty">La app no comparte su cola.</string>
+    <string name="app_list_loading">Leyendo la lista…</string>
+    <string name="app_list_empty">La app no tiene nada en esta lista.</string>
+    <string name="app_list_failed">La app no dejó leer su lista.</string>
+    <string name="app_list_none">Esta app no comparte su lista de canciones.</string>
+    <string name="app_list_open_help">Ábrela para elegir qué suena.</string>
+    <string name="app_list_open">Abrir %1$s</string>
 </resources>

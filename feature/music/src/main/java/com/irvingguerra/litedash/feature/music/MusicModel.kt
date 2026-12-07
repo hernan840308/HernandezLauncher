@@ -22,6 +22,16 @@ enum class MusicMode { FILES, BLUETOOTH, APP }
 @Immutable
 data class MediaAction(val id: String, val name: String, val icon: Bitmap?)
 
+/** Una canción de la cola que la app publica en su sesión (Spotify, YouTube…): se puede tocar para ponerla. */
+@Immutable
+data class QueueSong(
+    val id: Long,
+    val title: String,
+    val artist: String,
+    val artwork: Bitmap?,
+    val durationMs: Long,
+)
+
 @Immutable
 data class Song(
     val title: String,

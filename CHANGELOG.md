@@ -22,6 +22,19 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
   está prendido y el adaptador conectado.
 
+## [1.10.1] - 2026-12-07
+
+### Agregado
+- **La tarjeta Música muestra en vivo lo que suena en cualquier app:** Spotify, YouTube, Snaptube, la música por
+  Bluetooth y cualquier otra que reproduzca audio local o en streaming. Se actualiza sola al cambiar de canción,
+  con carátula, título, artista y barra de avance, y sus botones de anterior y siguiente.
+- **Lista al abrir la música en grande:** la cola que comparte la app (Spotify, YouTube…) y, si comparte su
+  biblioteca, sus canciones, álbumes y listas, para elegir qué suena sin salir de SHT Car. Si la app no comparte
+  nada, se ofrece abrirla.
+
+### Cambiado
+- **Radio:** al tocar play se abre la app de radio de la pantalla y empieza a sonar la emisora.
+
 ## [1.9.2] - 2026-12-04
 
 ### Cambiado

@@ -119,6 +119,7 @@ import com.irvingguerra.litedash.feature.music.RadioTile
 import com.irvingguerra.litedash.feature.music.SoundPiece
 import com.irvingguerra.litedash.feature.navigation.NavigationRepository
 import com.irvingguerra.litedash.feature.obd.ObdRepository
+import com.irvingguerra.litedash.feature.obd.TallerSync
 import com.irvingguerra.litedash.feature.tpms.TpmsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -210,6 +211,8 @@ class Dependencies(
     val pro: ProAccess,
     /** Señales del auto (OBD, GPS…): el tablero solo lee de aquí. */
     val bus: VehicleBus,
+    /** AI Taller: cola local + envío al servidor cuando hay red. */
+    val taller: TallerSync,
     private val obdLazy: Lazy<ObdRepository>,
     private val obdSaved: () -> Boolean,
     private val tpmsLazy: Lazy<TpmsRepository>,

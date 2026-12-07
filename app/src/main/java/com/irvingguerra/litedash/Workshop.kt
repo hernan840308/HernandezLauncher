@@ -93,6 +93,7 @@ internal var obdStoppedByUser = false
 private const val WORKSHOP_TABS = "workshop"
 private const val CODES_TAB = 1
 private const val ADAPTER_TAB = 4
+private const val AI_TALLER_TAB = 5
 
 /**
  * El Taller (sección de Ajustes, "Salud del auto"), siempre con pestañas: el estado del auto por sistema,
@@ -149,7 +150,14 @@ internal fun Workshop(d: Dependencies, onTires: () -> Unit) {
 
     // Sin adaptador (ni conectando a uno) abre donde se conecta; lo demás se ve en gris.
     val tab = tabs(
-        listOf(R.string.tab_health, R.string.obd_codes, R.string.tab_sensors, R.string.tab_charts, R.string.tab_adapter_trips),
+        listOf(
+            R.string.tab_health,
+            R.string.obd_codes,
+            R.string.tab_sensors,
+            R.string.tab_charts,
+            R.string.tab_adapter_trips,
+            R.string.tab_ai_taller,
+        ),
         WORKSHOP_TABS,
         start = ADAPTER_TAB.takeIf { obd.state != ObdState.ON && obd.state != ObdState.CONNECTING },
     )
@@ -161,6 +169,8 @@ internal fun Workshop(d: Dependencies, onTires: () -> Unit) {
             AccelTimerCard(d)
             TripsCard(d)
         }
+        // AI Taller se puede configurar aunque el adaptador no esté conectado.
+        tab == AI_TALLER_TAB -> TallerCloudSettings(d)
         // Salud sin adaptador: la misma pantalla en gris (sin lo leído antes).
         tab == 0 -> if (connected) {
             HealthView(d, report, connected = true, reading, ::read, onCodes = { selectTab(WORKSHOP_TABS, CODES_TAB) }, onTires = onTires)

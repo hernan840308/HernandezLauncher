@@ -3,6 +3,25 @@
 What people using LiteDash notice, in English. The full history (in Spanish) is in [CHANGELOG.md](CHANGELOG.md).
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVer](https://semver.org/).
 
+## [1.10.0] - 2026-12-06
+
+### Added
+- **AI Workshop (SHT Car → Workshop → AI Workshop):** every full scanner reading (codes,
+  readiness, VIN, voltage and live PIDs) is saved on the head unit and uploaded by itself to
+  `https://obd.yoyque.uk` whenever there is a connection. Without a network it stays in a
+  local queue and retries later; nothing is lost when the screen turns off.
+- Settings tab with an on/off switch, server, head-unit token, queued readings, last upload
+  and **Upload now** / **Open dashboard** buttons.
+- A 5,000-reading queue and a 4 MB rotating local history on the head unit.
+- The PHP server analyzes codes and anomalies and publishes charts and
+  **Claude + DeepSeek** reports (`omada launch claude --deepseek`).
+
+### Note
+- The server token is entered on the head unit; it is not compiled into the APK or committed
+  to the repository.
+- Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
+  the adapter is connected.
+
 ## [1.9.2] - 2026-12-04
 
 ### Changed

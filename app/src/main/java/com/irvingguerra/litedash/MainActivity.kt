@@ -53,6 +53,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             LiteDashContent(dependencies, revision.intValue) { Home(dependencies, revision.intValue, homePressed.intValue) }
         }
+        // AI Taller: arranca la captura y la cola local (idempotente; respeta el interruptor
+        // y solo conecta si hay adaptador y el módulo OBD está prendido).
+        dependencies.taller.start()
         // Al encender el auto LiteDash arranca antes que la barra del sistema de algunas pantallas (TS10): se quedaba
         // con el hueco de una barra que ya no está. Se vuelve a medir unas veces mientras la pantalla termina de arrancar.
         for (ms in REFIT_MS) window.decorView.postDelayed(refitLater, ms)

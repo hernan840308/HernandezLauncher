@@ -13,6 +13,7 @@ import kotlin.concurrent.thread
 import com.irvingguerra.litedash.core.vehicle.Signal
 import com.irvingguerra.litedash.core.vehicle.VehicleBus
 import com.irvingguerra.litedash.feature.obd.ObdRepository
+import com.irvingguerra.litedash.feature.obd.TallerSync
 import com.irvingguerra.litedash.feature.tpms.CarTires
 import com.irvingguerra.litedash.feature.tpms.TpmsRepository
 import com.irvingguerra.litedash.feature.tpms.UsbAttachActivity
@@ -92,6 +93,9 @@ class LiteDashApp : Application() {
         // Instalación nueva: la primera página con el acomodo del Diseño de fábrica (quien actualiza sigue igual).
         if (prefs.freshInstall && layouts.template(0) == null) layouts.setTemplate(0, FACTORY_DESIGN.template)
         prefs.adoptWidgetApps(layouts)
+        // AI Taller: guarda cada lectura en la radio y la sube cuando hay red. El proveedor
+        // del escáner se resuelve al arrancar el ciclo (no aquí) para no crear dependencias antes.
+        val taller = TallerSync(this, obdProvider = { dependencies.obd }, moduleOn = { dependencies.obdModule })
         Dependencies(
             apps = AppRepository(this).apply { opener = SplitScreen::open },
             music = music,
@@ -107,6 +111,7 @@ class LiteDashApp : Application() {
             stats = Stats(this) { prefs.stats },
             pro = ProAccess(this),
             bus = bus,
+            taller = taller,
             obdLazy = lazy { ObdRepository(this, bus) },
             obdSaved = { ObdRepository.hasSavedTarget(this) },
             tpmsLazy = lazy {

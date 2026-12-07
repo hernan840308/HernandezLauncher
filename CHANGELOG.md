@@ -4,6 +4,24 @@ Todos los cambios que nota quien usa LiteDash. Formato
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones
 [SemVer](https://semver.org/lang/es/).
 
+## [1.10.0] - 2026-12-06
+
+### Agregado
+- **AI Taller (SHT Car → Taller → AI Taller):** cada lectura completa del escáner (códigos,
+  readiness, VIN, voltaje y PIDs en vivo) se guarda en la radio y se envía sola a
+  `https://obd.yoyque.uk` cuando hay conexión. Si no hay red, queda en una cola local y se
+  reintenta al recuperarla; no se pierde al apagar la pantalla.
+- Pestaña de ajustes con interruptor, servidor, token de la radio, lecturas en cola,
+  último envío y botones **Enviar ahora** y **Abrir panel**.
+- Cola de hasta 5.000 lecturas y historial local rotativo de 4 MB en la radio.
+- El servidor PHP analiza los códigos y las anomalías, publica gráficas e informes de
+  **Claude + DeepSeek** (`omada launch claude --deepseek`).
+
+### Nota
+- El token del servidor se escribe en la radio; no viaja dentro del APK ni al repositorio.
+- La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
+  está prendido y el adaptador conectado.
+
 ## [1.9.2] - 2026-12-04
 
 ### Cambiado

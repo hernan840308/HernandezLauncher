@@ -751,6 +751,31 @@
     <string name="radio_internet_help">Estaciones de tu zona por GPS y de todo el mundo, con favoritas. Necesita internet; si no tienes, usa la radio de tu pantalla.</string>
     <string name="tab_health">Salud</string>
     <string name="tab_adapter_trips">Adaptador y viajes</string>
+    <string name="tab_ai_taller">AI Taller</string>
+
+    <!-- AI Taller: guardar lecturas en la radio y enviarlas al servidor. -->
+    <string name="ai_taller_title">AI Taller · guardar y enviar</string>
+    <string name="ai_taller_help">Cada lectura del escáner se guarda en la radio. Cuando hay Internet se envía a tu servidor; si no, queda en la cola y se reintenta sola.</string>
+    <string name="ai_taller_enabled">Guardar y sincronizar</string>
+    <string name="ai_taller_enabled_help">Con el módulo OBD prendido, toma una lectura completa cada 15 s. Si falla la red no borra nada: la cola espera.</string>
+    <string name="ai_taller_server">Servidor</string>
+    <string name="ai_taller_server_hint">https://obd.yoyque.uk o http://192.168.88.216</string>
+    <string name="ai_taller_token">Token de la radio</string>
+    <string name="ai_taller_token_hint">Pégalo desde el instalador del servidor</string>
+    <string name="ai_taller_token_missing">Falta el token: las lecturas se guardan, pero no se suben.</string>
+    <string name="ai_taller_pending">En cola</string>
+    <string name="ai_taller_snapshots">Lecturas</string>
+    <string name="ai_taller_last_sync">Último envío</string>
+    <string name="ai_taller_sending">Enviando…</string>
+    <string name="ai_taller_send_now">Enviar ahora</string>
+    <string name="ai_taller_open_panel">Abrir panel</string>
+    <string name="ai_taller_note">El botón «Analizar toda la info» y los informes de Claude + DeepSeek están en el panel web.</string>
+    <string name="ai_taller_status_title">Estado de la sincronización</string>
+    <string name="ai_taller_interval">Una lectura cada %1$d s mientras el motor está conectado.</string>
+    <string name="ai_taller_device">ID de esta radio: %1$s</string>
+    <string name="ai_taller_queue_note">Si se llena la cola se conservan las 5.000 lecturas más recientes; el historial local rota cada 4 MB.</string>
+    <string name="ai_taller_error">Error: %1$s</string>
+    <string name="ai_taller_never">Nunca</string>
     <string name="health_title">Salud del auto</string>
     <string name="health_connect">Conecta tu adaptador OBD para ver la salud de tu auto</string>
     <string name="health_all_good">Todo bien</string>

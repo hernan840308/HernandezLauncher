@@ -8,10 +8,12 @@
 > **SHT Car (fork personal)**: código de LiteDash 1.9.1 bajo **GPL-3.0**, adaptado para la
 > pantalla **Essgoo/Hiword 9" 1280×720, Android 15** del usuario. Se conservan todos los módulos y
 > funciones originales. Cambios propios: la tarjeta de radio HCN muestra “Buscando emisora…” al
-> instante al cambiar de emisora (sin dejar la anterior) y el escáner OBD reconoce explícitamente
-> **VLinker MC+/FD** (SPP/BLE; VLinker ya estaba cubierto por ELM327). El nombre y el logo LiteDash
+> instante al cambiar de emisora (sin dejar la anterior), el escáner OBD reconoce explícitamente
+> **VLinker MC+/FD** (SPP/BLE; VLinker ya estaba cubierto por ELM327) y **AI Taller** guarda cada
+> lectura del escáner en la radio y la envía a `https://obd.yoyque.uk` cuando hay conexión, con
+> cola local y reintentos. El nombre y el logo LiteDash
 > no están cubiertos por la GPL; este fork es para uso privado. El APK se actualiza desde este repo.
-> Ver [`docs/FORK-SHT-CAR.md`](docs/FORK-SHT-CAR.md).
+> Ver [`docs/FORK-SHT-CAR.md`](docs/FORK-SHT-CAR.md) y [`docs/AI-TALLER.md`](docs/AI-TALLER.md).
 
 <p align="center">
   <b>El launcher para pantallas Android de auto y moto: 2.4 MB con navegación sin conexión, escáner OBD2, presión de llantas, radio FM, música USB y Diseños de un toque.</b><br>

@@ -727,6 +727,31 @@
     <string name="radio_internet_help">Stations near you by GPS and worldwide, with favorites. Needs internet; without it, use your screen\'s radio.</string>
     <string name="tab_health">Health</string>
     <string name="tab_adapter_trips">Adapter and trips</string>
+    <string name="tab_ai_taller">AI Workshop</string>
+
+    <!-- AI Workshop: save scans on the head unit and upload them to the server. -->
+    <string name="ai_taller_title">AI Workshop · save and upload</string>
+    <string name="ai_taller_help">Every scanner reading is saved on the head unit. When the Internet is available it is uploaded to your server; otherwise it stays queued and retries by itself.</string>
+    <string name="ai_taller_enabled">Save and sync</string>
+    <string name="ai_taller_enabled_help">With the OBD module on, it takes a full reading every 15 s. If the network fails nothing is deleted: the queue waits.</string>
+    <string name="ai_taller_server">Server</string>
+    <string name="ai_taller_server_hint">https://obd.yoyque.uk or http://192.168.88.216</string>
+    <string name="ai_taller_token">Head unit token</string>
+    <string name="ai_taller_token_hint">Paste it from the server installer</string>
+    <string name="ai_taller_token_missing">Token missing: readings are saved but not uploaded.</string>
+    <string name="ai_taller_pending">Queued</string>
+    <string name="ai_taller_snapshots">Readings</string>
+    <string name="ai_taller_last_sync">Last upload</string>
+    <string name="ai_taller_sending">Uploading…</string>
+    <string name="ai_taller_send_now">Upload now</string>
+    <string name="ai_taller_open_panel">Open dashboard</string>
+    <string name="ai_taller_note">The “Analyze all data” button and the Claude + DeepSeek reports live in the web dashboard.</string>
+    <string name="ai_taller_status_title">Sync status</string>
+    <string name="ai_taller_interval">One reading every %1$d s while the engine is connected.</string>
+    <string name="ai_taller_device">This head unit ID: %1$s</string>
+    <string name="ai_taller_queue_note">If the queue fills up, the newest 5,000 readings are kept; the local history rotates every 4 MB.</string>
+    <string name="ai_taller_error">Error: %1$s</string>
+    <string name="ai_taller_never">Never</string>
     <string name="health_title">Car health</string>
     <string name="health_connect">Connect your OBD adapter to see your car\'s health</string>
     <string name="health_all_good">All good</string>

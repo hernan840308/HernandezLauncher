@@ -3,5 +3,7 @@
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">10.0.2.2</domain>
+        <!-- AI Taller en la red local, también en debug. -->
+        <domain includeSubdomains="false">192.168.88.216</domain>
     </domain-config>
 </network-security-config>

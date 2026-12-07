@@ -662,6 +662,41 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     }
 
     /**
+     * Una lectura completa para AI Taller: el reporte del motor (códigos, VIN, voltaje,
+     * readiness) más los PIDs que el auto soporta en vivo. Se toma solo cuando el enlace
+     * está conectado; si el auto no contesta, devuelve null y la cola no crece.
+     */
+    suspend fun tallerSnapshot(kind: String = "periodic"): TallerSnapshot? {
+        if (state != ObdState.ON) return null
+        val report = report() ?: return null
+        val (protocol, live) = withElm("AI Taller") { e ->
+            val protocol = runCatching { e.command("ATDP").firstOrNull() }.getOrNull()
+            val pids = Pids.filter { it.code in supported }.take(24).mapNotNull { p ->
+                val raw = e.pid(p.code) ?: return@mapNotNull null
+                val value = p.decode(raw) ?: return@mapNotNull null
+                TallerPid("%02X".format(p.code), p.signal, value, unitOf(p.signal))
+            }
+            protocol to pids
+        } ?: return null
+        val voltage = report.voltage ?: live.firstOrNull { it.signal == Signal.VOLTAGE }?.value
+        return TallerSnapshot(
+            ts = System.currentTimeMillis(),
+            kind = kind,
+            vin = report.vin,
+            adapter = adapter,
+            protocol = protocol,
+            voltage = voltage,
+            mil = report.readiness?.mil ?: false,
+            monitors = report.readiness?.monitors?.map { TallerMonitor(it.name.name, it.complete) } ?: emptyList(),
+            stored = report.stored,
+            pending = report.pending,
+            permanent = report.permanent,
+            pids = live,
+            supported = supported.sorted().map { "%02X".format(it) },
+        )
+    }
+
+    /**
      * [read] puede no contestar (el auto no lo da): se anota y se sigue, tras resincronizar [e] para que lo siguiente
      * no lea su respuesta tardía; si se perdió el adaptador, no.
      */

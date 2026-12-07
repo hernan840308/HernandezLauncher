@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  El servidor de producción es HTTPS (obd.yoyque.uk). Para probar en la red local
+  se permite HTTP solo a la IP del servidor AI Taller; el resto sigue exigiendo TLS.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.88.216</domain>
+        <!-- Pruebas de debug: catálogo local servido desde la Mac / emulador. -->
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

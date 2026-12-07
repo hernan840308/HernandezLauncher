@@ -36,6 +36,10 @@ GPL-3.0) y conserva sus módulos, diseño y funciones.
    - sin cambios de protocolo: el resto del escáner ELM327 ya soporta VLinker.
 3. **Actualizador** apunta a este repositorio, no al de LiteDash original, para no instalar el APK
    de otro firmante.
+4. **AI Taller** (`feature/obd/.../TallerCloud.kt`, `ObdRepository.tallerSnapshot`,
+   `app/.../TallerCloudSettings.kt`): guarda cada lectura OBD en la radio y la envía a
+   `https://obd.yoyque.uk` cuando hay conexión, con cola local y reintentos. La pestaña
+   **Taller → AI Taller** configura servidor, token y estado. Ver `docs/AI-TALLER.md`.
 
 ## Compilar
 

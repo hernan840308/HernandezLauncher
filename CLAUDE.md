@@ -29,6 +29,14 @@ y hacer cambios pequeños y aislados.
    priorizados; SPP con canales seguro/inseguro/canal 1; BLE FFE0/FFF0/018F0/Vgate. No romper el
    escáner ELM327 original.
 3. **Actualizador** (`app/build.gradle.kts`, flavor github): apunta a este repositorio, no al original.
+4. **AI Taller** (`feature/obd/.../TallerCloud.kt`, `ObdRepository.tallerSnapshot`,
+   `app/.../TallerCloudSettings.kt`, `Workshop.kt`): cada lectura OBD se guarda en la radio
+   (cola local + historial rotativo) y se sube a `https://obd.yoyque.uk` cuando hay red.
+   - No borrar la cola si falla la red; reintentar con backoff.
+   - Mantener el token fuera del APK y del repositorio.
+   - Las señales enviadas (`rpm`, `coolant_temp`, `fuel_trim_long`…) las consumen las
+     gráficas y el analizador del servidor; no renombrarlas sin actualizar ambos.
+   - Ver `docs/AI-TALLER.md`.
 
 ## Unidad objetivo
 

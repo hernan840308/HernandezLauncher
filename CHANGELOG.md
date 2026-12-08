@@ -22,6 +22,14 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
   está prendido y el adaptador conectado.
 
+## [1.10.4] - 2026-12-07
+
+### Arreglado
+- **VLinker FS por USB:** el adaptador se detecta (FTDI 0403:6015) pero no contestaba a ningún comando.
+  Ahora se prueba primero **115200** (su velocidad de fábrica), después **2 Mbaud** y **1 Mbaud** (si se
+  reprogramó con FORScan/Pyren/Vgate) y al final 38400/9600; además se espera 150 ms tras configurar el
+  FTDI antes de mandar `ATZ`.
+
 ## [1.10.3] - 2026-12-07
 
 ### Agregado

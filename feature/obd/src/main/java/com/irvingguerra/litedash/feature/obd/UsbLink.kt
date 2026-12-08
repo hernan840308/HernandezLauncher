@@ -16,7 +16,9 @@ fun UsbDevice.displayName(): String =
     productName?.takeIf { it.isNotBlank() } ?: "USB %04X:%04X".format(Locale.US, vendorId, productId)
 
 /** Velocidades que usan los cables ELM327 por USB, de la más común a la menos. */
-internal val USB_BAUDS = listOf(38_400, 115_200, 9_600)
+// 115200 primero: es la velocidad de fábrica de los VLinker FS (FT230X). 2M/1M: muchos quedaron
+// reprogramados con la utilidad de Vgate, FORScan o Pyren; 38400/9600: clones ELM327 comunes.
+internal val USB_BAUDS = listOf(115_200, 2_000_000, 1_000_000, 38_400, 9_600)
 
 /**
  * ELM327 por cable USB (la pantalla es el host). El cable trae un chip puente USB‑serie;
@@ -73,6 +75,9 @@ class UsbLink(manager: UsbManager, private val device: UsbDevice, baud: Int) : Q
         statusBytes = if (chip == Chip.FTDI) 2 else 0
         try {
             chip.setup(connection, claimed, baud)
+            // El puente y el MCU del adaptador necesitan un respiro tras configurar la línea; si se manda ATZ
+            // en el mismo instante, algunos VLinker no contestan y parecía que el cable estaba mudo.
+            Thread.sleep(150)
         } catch (x: Exception) {
             // Cualquier falla suelta el cable (si no, quedaría apartado hasta reiniciar la app).
             close()
@@ -247,6 +252,8 @@ class UsbLink(manager: UsbManager, private val device: UsbDevice, baud: Int) : Q
 
         /** Divisor del FTDI: reloj de 3 MHz, parte entera y fracción codificada en los bits altos. */
         internal fun ftdiBaud(baud: Int): Pair<Int, Int> {
+            // El FT230X no admite divisores entre 1 y 2: divisor 1 es su caso especial de 2 Mbaud.
+            if (baud >= 2_000_000) return 1 to 0
             val divisor = 3_000_000.0 / baud
             val whole = divisor.toInt()
             val frac = when (((divisor - whole) * 8).toInt()) {

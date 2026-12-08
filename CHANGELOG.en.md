@@ -22,6 +22,14 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 - Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
   the adapter is connected.
 
+## [1.10.4] - 2026-12-07
+
+### Fixed
+- **VLinker FS over USB:** the adapter is detected (FTDI 0403:6015) but did not answer any command.
+  It now tries **115200** first (its factory speed), then **2 Mbaud** and **1 Mbaud** (if it was
+  reprogrammed with FORScan/Pyren/Vgate) and finally 38400/9600; it also waits 150 ms after setting up
+  the FTDI port before sending `ATZ`.
+
 ## [1.10.3] - 2026-12-07
 
 ### Added

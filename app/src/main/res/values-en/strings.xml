@@ -951,4 +951,18 @@
     <string name="bar_size_small">Compact</string>
     <string name="bar_size_normal">Normal</string>
     <string name="bar_size_large">Large</string>
+    <string name="app_log_title">Launcher error log</string>
+    <string name="app_log_help">Saves SHT Car\'s log on the head unit (errors, warnings and exceptions) so you can see why it fails. It is not uploaded automatically: use “Send log”.</string>
+    <string name="app_log_enabled">Collect the log</string>
+    <string name="app_log_enabled_help">While on, the launcher log is saved. The latest 2 MB are kept.</string>
+    <string name="app_log_lines">Lines</string>
+    <string name="app_log_size">Size</string>
+    <string name="app_log_last_sent">Last upload</string>
+    <string name="app_log_send">Send log</string>
+    <string name="app_log_sending">Uploading…</string>
+    <string name="app_log_clear">Clear</string>
+    <string name="app_log_refresh">Refresh</string>
+    <string name="app_log_token_missing">The head-unit token is missing: the log is saved but cannot be uploaded.</string>
+    <string name="app_log_received">Received by AI Workshop: %1$s</string>
+    <string name="app_log_note">The log is stored on the AI Workshop server so you can review it in the dashboard or have the AI interpret it.</string>
 </resources>

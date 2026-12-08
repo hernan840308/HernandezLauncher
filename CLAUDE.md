@@ -49,6 +49,15 @@ y hacer cambios pequeños y aislados.
    servicio, se abre `com.hcn.autoradio` para que se vea la radio y suene la emisora. Desde segundo
    plano Android puede impedir abrirla; el play por el servicio debe seguir funcionando.
 
+7. **Registro de errores del launcher** (`feature/obd/.../LauncherLog.kt`,
+   `TallerCloud.kt`, `app/.../TallerCloudSettings.kt`):
+   - interruptor independiente del AI Taller OBD; guarda logcat del propio UID + excepciones
+     no capturadas en `filesDir/launcher-log/` (2 MB rotativos);
+   - **Enviar log** hace `POST /api/log.php` con el servidor/token de AI Taller;
+   - el servidor lo guarda en `/var/lib/ai-taller/logs/latest.log` (ver `docs/AI-TALLER.md`).
+   - No enviar el log automáticamente: solo con el botón.
+   - `app/proguard-rules.pro` NO debe volver a quitar `android.util.Log`: el motor lo lee de logcat.
+
 ## Unidad objetivo
 
 Essgoo/Hiword 9" 1280×720, Android 15, MCU CVD1810, CAN Hiword Renault/Dacia, radio HCN

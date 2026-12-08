@@ -979,4 +979,18 @@
     <string name="bar_size_small">Compacta</string>
     <string name="bar_size_normal">Normal</string>
     <string name="bar_size_large">Grande</string>
+    <string name="app_log_title">Registro de errores del launcher</string>
+    <string name="app_log_help">Guarda en la radio el registro de SHT Car (errores, avisos y excepciones) para revisar por qué falla. No se envía solo: usa «Enviar log».</string>
+    <string name="app_log_enabled">Recopilar el registro</string>
+    <string name="app_log_enabled_help">Mientras esté encendido se guarda el log del launcher. Se conservan los últimos 2 MB.</string>
+    <string name="app_log_lines">Líneas</string>
+    <string name="app_log_size">Tamaño</string>
+    <string name="app_log_last_sent">Último envío</string>
+    <string name="app_log_send">Enviar log</string>
+    <string name="app_log_sending">Enviando…</string>
+    <string name="app_log_clear">Borrar</string>
+    <string name="app_log_refresh">Actualizar</string>
+    <string name="app_log_token_missing">Falta el token de la radio: el log se guarda, pero no se puede enviar.</string>
+    <string name="app_log_received">Recibido en AI Taller: %1$s</string>
+    <string name="app_log_note">El log queda en el servidor de AI Taller para revisarlo desde el panel o interpretarlo con la IA.</string>
 </resources>

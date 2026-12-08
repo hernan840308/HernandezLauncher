@@ -22,6 +22,17 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 - Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
   the adapter is connected.
 
+## [1.10.2] - 2026-12-07
+
+### Added
+- **Launcher error log** (Settings → Workshop → AI Workshop): a switch turns on an engine that saves SHT Car's
+  log on the head unit (errors, warnings and exceptions), rotating at 2 MB. A **Send log** button uploads it to
+  AI Workshop; the web dashboard shows it under **Launcher logs** and it also stays on the server for review.
+
+### Note
+- The log is not uploaded automatically: the switch only collects, and sending is manual. It is stored on the
+  head unit and survives screen power-offs.
+
 ## [1.10.1] - 2026-12-07
 
 ### Added

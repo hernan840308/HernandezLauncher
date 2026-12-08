@@ -134,6 +134,9 @@ class TallerSync(
 ) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val store = TallerStore(context)
+
+    /** El registro de errores del launcher: interruptor y envío desde Ajustes → Taller → AI Taller. */
+    val logs = LauncherLog(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val started = AtomicBoolean(false)
 
@@ -168,6 +171,7 @@ class TallerSync(
         ?: UUID.randomUUID().toString().also { prefs.edit().putString(KEY_DEVICE_ID, it).apply() }
 
     fun start() {
+        logs.start()
         if (!started.compareAndSet(false, true)) return
         if (enabled && moduleOn() && ObdRepository.hasSavedTarget(context)) {
             runCatching { obdProvider().keep() }
@@ -199,6 +203,9 @@ class TallerSync(
         intervalSeconds = clampInterval(value)
         prefs.edit().putInt(KEY_INTERVAL, intervalSeconds).apply()
     }
+
+    /** Envía el registro del launcher al servidor de AI Taller. */
+    fun sendLog() = logs.send(endpoint, token, deviceId, deviceName(), appVersion())
 
     /** Envía ya lo pendiente, aunque el ciclo automático espere. */
     fun flushNow() {

@@ -22,6 +22,18 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
   está prendido y el adaptador conectado.
 
+## [1.10.2] - 2026-12-07
+
+### Agregado
+- **Registro de errores del launcher** (Ajustes → Taller → AI Taller): un interruptor enciende un motor que
+  guarda el log de SHT Car (errores, avisos y excepciones) en la radio, con rotación de 2 MB. Un botón
+  **Enviar log** lo sube a AI Taller; el panel web lo muestra en **Registros del launcher** y también queda
+  en el servidor para interpretarlo.
+
+### Nota
+- El registro no se envía solo: el interruptor únicamente recopila y el envío es manual. El log se guarda
+  en la radio y se conserva al apagar la pantalla.
+
 ## [1.10.1] - 2026-12-07
 
 ### Agregado

@@ -39,6 +39,7 @@ El ID de la radio es un UUID estable que se genera la primera vez.
 | Archivo | Función |
 |---|---|
 | `feature/obd/.../TallerCloud.kt` | `TallerSnapshot`, cola, envío, reintentos y estado Compose |
+| `feature/obd/.../LauncherLog.kt` | registro de errores del launcher, rotación y envío |
 | `feature/obd/.../ObdRepository.kt` | `tallerSnapshot()`: reporte + PIDs + protocolo |
 | `app/.../TallerCloudSettings.kt` | pestaña de ajustes |
 | `app/.../Workshop.kt` | sexta pestaña del Taller |
@@ -62,6 +63,49 @@ El ID de la radio es un UUID estable que se genera la primera vez.
   }]
 }
 ```
+
+## Registro de errores del launcher
+
+**Ajustes → Taller → AI Taller → Registro de errores del launcher**:
+
+- **Recopilar el registro**: enciende el motor que guarda el logcat del propio SHT Car
+  (errores, avisos, trazas y excepciones no capturadas) en
+  `filesDir/launcher-log/current.log`, rotando a `previous.log` al llegar a 1 MB
+  (se conservan los últimos 2 MB).
+- **Enviar log**: manda el texto a `POST /api/log.php` con el mismo servidor y token de
+  la radio. No se envía solo; el interruptor únicamente recopila.
+- **Borrar / Actualizar**: vacía el registro o refresca líneas y tamaño.
+
+El servidor lo guarda y el panel lo muestra en **Registros del launcher**.
+
+### Dónde buscar el log en el contenedor (para Claude)
+
+El contenedor/servidor de AI Taller es **`192.168.88.216`** (hostname `ai-taller`).
+La ruta exacta del último registro recibido es:
+
+```
+/var/lib/ai-taller/logs/latest.log
+```
+
+También queda una copia por radio y los archivos con fecha:
+
+```
+/var/lib/ai-taller/logs/<device-id>/latest.log
+/var/lib/ai-taller/logs/<device-id>/<AAAAMMDD-HHMMSS>-<id>.log
+```
+
+Para interpretarlo:
+
+```bash
+ssh root@192.168.88.216
+ls -lt /var/lib/ai-taller/logs/*/ | head
+tail -n 800 /var/lib/ai-taller/logs/latest.log
+# o el archivo fechado que corresponda:
+less /var/lib/ai-taller/logs/<device-id>/<archivo>.log
+```
+
+El `device-id` es el UUID corto que muestra AI Taller en la radio. El texto incluye
+versión de SHT Car, modelo de pantalla, Android, hora, nivel y tag de cada línea.
 
 ## Probar sin el auto
 

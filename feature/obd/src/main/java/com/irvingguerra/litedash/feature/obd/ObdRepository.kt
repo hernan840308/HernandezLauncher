@@ -18,6 +18,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -200,13 +201,26 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
             }.apply()
         }
 
-    private fun readTarget(): ObdTarget? = when (prefs.getString(KEY_TYPE, null)) {
-        "bt" -> ObdTarget.Bluetooth(prefs.getString("address", "")!!, prefs.getString("name", "")!!)
-        "ble" -> ObdTarget.Ble(prefs.getString("address", "")!!, prefs.getString("name", "")!!)
-        "wifi" -> ObdTarget.Wifi(prefs.getString("address", "")!!, prefs.getInt("port", ObdTarget.Wifi.DEFAULT_PORT))
-        "usb" -> ObdTarget.Usb(prefs.getInt("vendor_id", 0), prefs.getInt("product_id", 0), prefs.getString("name", "")!!)
-        else -> null
+    private fun readTarget(): ObdTarget? {
+        val address = prefs.getString("address", "").orEmpty()
+        val name = prefs.getString("name", "").orEmpty()
+        val kind = prefs.getString(KEY_TYPE, null)
+        if ((kind == "bt" || kind == "ble") && !isBtAddress(address)) {
+            Log.w("SHT-OBD", "adaptador guardado descartado: dirección inválida '${address}' ($kind $name)")
+        }
+        return when (kind) {
+            // Una dirección vacía (preferencias viejas o a medio escribir) no es un adaptador: mejor pedir otro
+            // que intentar getRemoteDevice("") y terminar en un error desconocido.
+            "bt" -> address.takeIf(::isBtAddress)?.let { ObdTarget.Bluetooth(it, name) }
+            "ble" -> address.takeIf(::isBtAddress)?.let { ObdTarget.Ble(it, name) }
+            "wifi" -> address.takeIf { it.isNotBlank() }?.let { ObdTarget.Wifi(it, prefs.getInt("port", ObdTarget.Wifi.DEFAULT_PORT)) }
+            "usb" -> ObdTarget.Usb(prefs.getInt("vendor_id", 0), prefs.getInt("product_id", 0), name)
+            else -> null
+        }
     }
+
+    /** Una dirección Bluetooth guardada (AA:BB:CC:DD:EE:FF); cualquier otra cosa pide elegir el adaptador otra vez. */
+    private fun isBtAddress(a: String): Boolean = Regex("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$").matches(a)
 
     /**
      * El adaptador es por Wi‑Fi y falta el permiso de la red local (Android 17+): no se intenta (fallaría sin decir
@@ -395,6 +409,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         state = ObdState.CONNECTING
         errorKind = null
         errorDetail = null
+        Log.i("SHT-OBD", "intento ${t.key} ${t.name} ${targetAddress(t)}")
         // Por Bluetooth: al prender el de la pantalla (hay pantallas que tardan tras arrancar) conecta de inmediato.
         if (t is ObdTarget.Bluetooth || t is ObdTarget.Ble) watchBluetooth() else stopWatchingBluetooth()
         // Por cable: al volver a enchufarlo (o si la pantalla lo vuelve a ver al despertar) conecta solo.
@@ -461,6 +476,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
 
     /** Falló o se cayó: se dice por qué y [retryDelay] decide si se reintenta. */
     private fun fail(t: ObdTarget, x: Throwable, dropped: Boolean) {
+        Log.w("SHT-OBD", "fallo ${t.key} ${t.name} ${targetAddress(t)}: ${x.javaClass.name}: ${x.message}", x)
         var kind = classify(x, dropped)
         // Por Bluetooth se dice lo que pasa de verdad: con el de la pantalla apagado, eso (y no "no se alcanzó el
         // adaptador"); y un "apagado" con el Bluetooth prendido es la pila ocupada (connectGatt nulo): se reintenta.
@@ -920,7 +936,21 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
             }
             is ObdTarget.Usb -> return openUsb(t)
         }
-        return prepare(l) { it.open() }
+        return try {
+            prepare(l) { it.open() }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (x: ObdException) {
+            throw x
+        } catch (x: Exception) {
+            // Una excepción rara de Android (no un fallo normal del enlace): que se vea en el registro y se reintente
+            // como lo que es, en vez de quedar como «No se pudo conectar» sin explicación.
+            throw ObdException(
+                if (t is ObdTarget.Ble) ObdError.GATT_BUSY else ObdError.ADAPTER_UNREACHABLE,
+                "${t.key}: ${detailOf(x)} (${x.javaClass.simpleName})",
+                x,
+            )
+        }
     }
 
     /**
@@ -956,6 +986,8 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
             for (baud in USB_BAUDS) {
                 try {
                     return prepare(UsbLink(manager, device, baud)) {}
+                } catch (c: CancellationException) {
+                    throw c
                 } catch (x: ObdException) {
                     if (x.kind == ObdError.CAR_SILENT) rememberCable(device.deviceName)
                     // Sin permiso o sin ser puerto serie, otra velocidad no lo arregla; y si el ELM ya contestó
@@ -963,6 +995,11 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
                     if (!x.kind.retry || x.kind == ObdError.CAR_SILENT) throw x
                     last = x
                     note("usb $baud: ${x.message}")
+                } catch (x: Exception) {
+                    // Un fallo raro del cable o del chip (IllegalArgumentException al configurar la interfaz) no es
+                    // «desconocido»: se prueba la siguiente velocidad y queda el detalle en el registro.
+                    last = ObdException(ObdError.USB_SILENT, "usb $baud: ${detailOf(x)}", x)
+                    note("usb $baud: ${detailOf(x)} (${x.javaClass.simpleName})")
                 }
             }
         }
@@ -1006,9 +1043,21 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     /** Los últimos fallos que no cortan (para el reporte). */
     private val events = ArrayDeque<String>()
 
-    private fun note(text: String) = synchronized(events) {
-        if (events.size >= MAX_EVENTS) events.removeFirst()
-        events.addLast(text)
+    private fun note(text: String) {
+        synchronized(events) {
+            if (events.size >= MAX_EVENTS) events.removeFirst()
+            events.addLast(text)
+        }
+        // Al logcat: el motor de registro del launcher lo guarda para diagnosticar (Ajustes → AI Taller).
+        Log.i("SHT-OBD", text)
+    }
+
+    /** La dirección solo para el registro local (nunca para el reporte ni para el servidor). */
+    private fun targetAddress(t: ObdTarget): String = when (t) {
+        is ObdTarget.Bluetooth -> t.address
+        is ObdTarget.Ble -> t.address
+        is ObdTarget.Wifi -> t.name
+        is ObdTarget.Usb -> "${t.vendorId}:${t.productId}"
     }
 
 

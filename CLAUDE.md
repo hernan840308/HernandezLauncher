@@ -28,6 +28,9 @@ y hacer cambios pequeños y aislados.
 2. **VLinker** (`feature/obd/.../ObdRepository.kt`, `BleLink.kt`): nombres `vlinker`/`vlink`/`v-link`
    priorizados; SPP con canales seguro/inseguro/canal 1; BLE FFE0/FFF0/018F0/Vgate. No romper el
    escáner ELM327 original.
+   - Los intentos/fallos van a logcat con el tag `SHT-OBD` (`note()` y `fail()`), para que el motor de
+     registro los guarde. Una dirección Bluetooth guardada vacía o inválida se descarta. Las excepciones
+     raras de USB/BLE se clasifican (`USB_SILENT`/`GATT_BUSY`) en vez de quedar como «desconocido».
 3. **Actualizador** (`app/build.gradle.kts`, flavor github): apunta a este repositorio, no al original.
 4. **AI Taller** (`feature/obd/.../TallerCloud.kt`, `ObdRepository.tallerSnapshot`,
    `app/.../TallerCloudSettings.kt`, `Workshop.kt`): cada lectura OBD se guarda en la radio

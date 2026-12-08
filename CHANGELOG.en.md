@@ -22,6 +22,16 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 - Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
   the adapter is connected.
 
+## [1.10.3] - 2026-12-07
+
+### Added
+- The launcher log now records OBD/VLinker attempts and failures (`SHT-OBD`): adapter, local address,
+  exception type and step detail (GATT, socket, ELM327), so we can diagnose why it won't connect.
+
+### Fixed
+- A saved Bluetooth address that is empty or malformed no longer ends in the generic
+  “Couldn't connect”: it is discarded and the app asks you to choose the adapter again.
+
 ## [1.10.2] - 2026-12-07
 
 ### Added

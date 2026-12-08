@@ -22,6 +22,17 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
   está prendido y el adaptador conectado.
 
+## [1.10.3] - 2026-12-07
+
+### Agregado
+- El registro del launcher ahora guarda los intentos y fallos del OBD/VLinker (`SHT-OBD`): adaptador,
+  dirección local, tipo de excepción y detalle del paso (GATT, socket, ELM327), para poder diagnosticar
+  por qué no conecta.
+
+### Arreglado
+- Una dirección Bluetooth guardada vacía o con formato inválido ya no termina en el genérico
+  «No se pudo conectar»: se descarta y la app pide elegir el adaptador otra vez.
+
 ## [1.10.2] - 2026-12-07
 
 ### Agregado

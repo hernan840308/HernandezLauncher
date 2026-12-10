@@ -22,6 +22,13 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 - Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
   the adapter is connected.
 
+## [1.10.6] - 2026-12-10
+
+### Fixed
+- **Renault with KWP5BAUD answering `0100` with an all-zero bitmap:** both ISO 14230 variants (KWP fast
+  and 5-baud) are tried before concluding the car offers no PIDs, so the engine can answer on the variant
+  it actually supports.
+
 ## [1.10.5] - 2026-12-10
 
 ### Added

@@ -22,6 +22,13 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
   está prendido y el adaptador conectado.
 
+## [1.10.6] - 2026-12-10
+
+### Arreglado
+- **Renault con KWP5BAUD que contesta `0100` con el bitmap en cero:** se prueban las dos variantes de
+  ISO 14230 (KWP rápido y 5 baudios) antes de concluir que el auto no ofrece PIDs. Así el motor puede
+  entregar los datos en la variante que sí atiende.
+
 ## [1.10.5] - 2026-12-10
 
 ### Agregado

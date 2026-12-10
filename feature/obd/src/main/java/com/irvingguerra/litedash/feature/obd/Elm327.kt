@@ -94,6 +94,11 @@ class Elm327(
             resync()
             probe = command("0100", 10_000)
         }
+        // Un bitmap todo en cero significa que el ECU no ofrece ningún PID por ese protocolo. En los Renault
+        // viejos el automático a veces elige KWP 5 baudios y el motor solo contesta con inicialización rápida:
+        // se prueban las dos variantes KWP antes de darlo por «sin datos».
+        val bits = afterHead("4100", probe)?.let(::hexBytes)
+        if (bits == null || bits.all { it == 0 }) protocolWithPids()?.let { probe = it }
         firstReply = probe
         log("0100: ${probe.joinToString("|")}")
         // El ELM contesta pero el auto no: "UNABLETOCONNECT", "NODATA", "CANERROR"… (contacto apagado).
@@ -199,6 +204,26 @@ class Elm327(
             }
             if (attempt == 0) try { resync() } catch (_: ObdException) { return }
         }
+    }
+
+    /**
+     * Prueba las dos formas de ISO 14230 (KWP rápido y 5 baudios) cuando el bitmap de `0100` vino en cero.
+     * Devuelve la primera respuesta con algún PID; si ninguna, deja el protocolo automático como estaba.
+     */
+    private fun protocolWithPids(): List<String>? {
+        for ((name, cmd) in listOf("KWP rápido" to "ATSP5", "KWP 5 baudios" to "ATSP4")) {
+            try {
+                command(cmd)
+                val p = command("0100", 10_000)
+                val bits = afterHead("4100", p)?.let(::hexBytes)
+                log("$name: ${p.joinToString("|")}")
+                if (bits != null && bits.any { it != 0 }) return p
+            } catch (x: ObdException) {
+                log("$name: ${x.message}")
+            }
+        }
+        runCatching { command("ATSP0") }
+        return null
     }
 
     /** Qué PIDs del modo 01 contesta el auto (consultando 00, 20, 40… mientras haya más). */

@@ -95,6 +95,7 @@ class Elm327(
             probe = command("0100", 10_000)
         }
         firstReply = probe
+        log("0100: ${probe.joinToString("|")}")
         // El ELM contesta pero el auto no: "UNABLETOCONNECT", "NODATA", "CANERROR"… (contacto apagado).
         if (probe.none { it.contains("4100") }) throw ObdException(ObdError.CAR_SILENT, probe.firstOrNull() ?: "sin respuesta")
         return version
@@ -220,6 +221,7 @@ class Elm327(
             if (base + 0x20 !in supported) break
             base += 0x20
         }
+        log("PIDs soportados: ${supported.size}")
         return supported
     }
 

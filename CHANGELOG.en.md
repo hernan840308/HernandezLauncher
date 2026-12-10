@@ -22,6 +22,12 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 - Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
   the adapter is connected.
 
+## [1.10.5] - 2026-12-10
+
+### Added
+- The launcher log now saves the raw `0100` reply and how many PIDs the car answered, to diagnose
+  KWP5BAUD engines that connect but return no data.
+
 ## [1.10.4] - 2026-12-07
 
 ### Fixed

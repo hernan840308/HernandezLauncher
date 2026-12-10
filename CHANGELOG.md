@@ -22,6 +22,12 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
   está prendido y el adaptador conectado.
 
+## [1.10.5] - 2026-12-10
+
+### Agregado
+- El registro del launcher guarda la respuesta cruda de `0100` y cuántos PIDs contestó el auto, para
+  diagnosticar los motores KWP5BAUD que se conectan pero no entregan datos.
+
 ## [1.10.4] - 2026-12-07
 
 ### Arreglado

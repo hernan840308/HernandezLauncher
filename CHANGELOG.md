@@ -22,6 +22,12 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
   está prendido y el adaptador conectado.
 
+## [1.10.7] - 2026-12-10
+
+### Arreglado
+- Si el bitmap de `0100` viene en cero, además de KWP rápido/5 baudios se prueban **ISO 9141** y los
+  cuatro protocolos **CAN** (11/29 bits, 500/250 kbaud) antes de concluir que el auto no ofrece PIDs.
+
 ## [1.10.6] - 2026-12-10
 
 ### Arreglado

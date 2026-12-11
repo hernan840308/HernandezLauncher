@@ -22,6 +22,12 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 - Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
   the adapter is connected.
 
+## [1.10.7] - 2026-12-10
+
+### Fixed
+- When the `0100` bitmap is all zero, besides KWP fast/5-baud it now tries **ISO 9141** and all four
+  **CAN** protocols (11/29-bit, 500/250 kbaud) before concluding the car offers no PIDs.
+
 ## [1.10.6] - 2026-12-10
 
 ### Fixed

@@ -211,7 +211,15 @@ class Elm327(
      * Devuelve la primera respuesta con algún PID; si ninguna, deja el protocolo automático como estaba.
      */
     private fun protocolWithPids(): List<String>? {
-        for ((name, cmd) in listOf("KWP rápido" to "ATSP5", "KWP 5 baudios" to "ATSP4")) {
+        for ((name, cmd) in listOf(
+            "KWP rápido" to "ATSP5",
+            "KWP 5 baudios" to "ATSP4",
+            "ISO 9141" to "ATSP3",
+            "CAN 11/500" to "ATSP6",
+            "CAN 29/500" to "ATSP7",
+            "CAN 11/250" to "ATSP8",
+            "CAN 29/250" to "ATSP9",
+        )) {
             try {
                 command(cmd)
                 val p = command("0100", 10_000)

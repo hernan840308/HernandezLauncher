@@ -51,30 +51,36 @@ internal object RenaultKwp {
     /** Señales que este modo puede publicar (para `canRead` y los widgets). */
     val signals = setOf(Signal.RPM, Signal.COOLANT, Signal.INTAKE, Signal.VOLTAGE)
 
+    /**
+     * Recetas de inicialización Renault KWP. Renolink/Torque usan KWP rápido con `ATIIA7A` y la
+     * cabecera 82 7A F1; algunos clones piden 5 baudios o `ATFI`. Se prueban en orden y se registra
+     * cuál contesta.
+     */
+    private val recipes = listOf(
+        "KWP rápido Torque" to listOf("ATSP5", "ATAL", "ATIIA7A", "ATSH827AF1", "81"),
+        "KWP rápido IB10" to listOf("ATSP5", "ATIB10", "ATAL", "ATIIA7A", "ATSH827AF1", "81"),
+        "KWP rápido ATFI" to listOf("ATSP5", "ATAL", "ATIIA7A", "ATSH817AF1", "ATFI", "81"),
+        "KWP 5 baudios" to listOf("ATSP4", "ATIB10", "ATAL", "ATIIA7A", "ATSH827AF1", "ATSI", "81"),
+        "KWP 5 baudios 81" to listOf("ATSP4", "ATIB10", "ATAL", "ATIIA7A", "ATSH817AF1", "ATSI", "81"),
+    )
+
     /** Prepara el ELM y comprueba que el motor contesta el marco 21A2. */
-    fun start(e: Elm327): Boolean = try {
-        e.command("ATSP5")       // ISO 14230-4, inicialización rápida
-        e.command("ATIB10")      // 10.4 kbaud en la línea K
-        e.command("ATIIA7A")     // dirección del motor en la inicialización
-        e.command("ATSW00")
-        e.command("ATAL")        // respuestas largas
-        var live: RenaultLive? = null
-        // La cabecera de StartCommunication cambia entre clones: 82 7A F1 o 81 7A F1.
-        for (header in listOf("ATSH827AF1", "ATSH817AF1")) {
-            e.command(header)
-            e.command("81", 2_500)
-            live = read(e)
-            if (live != null) break
+    fun start(e: Elm327): Boolean {
+        for ((name, commands) in recipes) {
+            try {
+                for (cmd in commands) e.command(cmd, if (cmd == "81" || cmd == "ATSI" || cmd == "ATFI") 2_500 else 3_000)
+                val live = read(e)
+                if (live != null) {
+                    e.note("Renault: conectado con $name")
+                    return true
+                }
+            } catch (x: Exception) {
+                e.note("Renault $name: ${detailOf(x)}")
+            }
         }
-        if (live == null) {
-            e.note("Renault: el motor no contestó 21A2")
-            restore(e)
-            false
-        } else true
-    } catch (x: Exception) {
-        e.note("Renault: no se pudo iniciar (${detailOf(x)})")
-        runCatching { restore(e) }
-        false
+        e.note("Renault: el motor no contestó 21A2 con ninguna receta")
+        restore(e)
+        return false
     }
 
     /** Una lectura del marco 21A2; null si el motor no contesta o la respuesta no es creíble. */

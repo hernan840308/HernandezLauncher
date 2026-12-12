@@ -22,6 +22,13 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
   está prendido y el adaptador conectado.
 
+## [1.10.9] - 2026-12-10
+
+### Arreglado
+- **Modo Renault:** si el motor no contesta con la primera receta KWP rápida, se prueban también
+  KWP con `ATIB10`, `ATFI`, 5 baudios y las dos cabeceras (`82 7A F1` y `81 7A F1`). Cada intento
+  queda en el registro con su resultado.
+
 ## [1.10.8] - 2026-12-10
 
 ### Agregado

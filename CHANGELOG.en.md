@@ -22,6 +22,13 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 - Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
   the adapter is connected.
 
+## [1.10.9] - 2026-12-10
+
+### Fixed
+- **Renault mode:** if the engine does not answer the first KWP-fast recipe, it now tries KWP with
+  `ATIB10`, `ATFI`, 5-baud and both headers (`82 7A F1` and `81 7A F1`). Each attempt is logged with
+  its result.
+
 ## [1.10.8] - 2026-12-10
 
 ### Added

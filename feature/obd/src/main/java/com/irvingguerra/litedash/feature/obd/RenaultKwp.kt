@@ -26,19 +26,18 @@ internal data class RenaultLive(
 }
 
 /**
- * El XML DDT cuenta bytes desde el principio de la respuesta; según el ELM quite o no los dos bytes
- * 61 A2, el índice cambia. Se prueban tres desfases y se queda el que da valores creíbles.
+ * El XML DDT cuenta los `FirstByte` sobre la trama completa, que incluye la cabecera KWP de 3 bytes
+ * (formato, destino, origen). El ELM la quita, así que los índices del DDT bajan 3: régimen en 7,
+ * agua en 13, aire en 14 y batería en 15. Comprobado con el marco real del Symbol:
+ * `61A2A000C28898000002F146170929A088B11F37` → 753 rpm, 60 °C, 45 °C y 13,66 V.
  */
 internal fun parse21A2(body: IntArray): RenaultLive? {
-    for ((rpmAt, coolAt, battAt) in listOf(Triple(8, 14, 16), Triple(9, 15, 17), Triple(10, 16, 18))) {
-        val rpm = u16(body, rpmAt) ?: continue
-        val coolant = body.getOrNull(coolAt)?.let { it * 0.625f - 40f } ?: continue
-        val intake = body.getOrNull(coolAt + 1)?.let { it * 0.625f - 40f }
-        val battery = body.getOrNull(battAt)?.let { it * 0.032f + 8f } ?: continue
-        if (rpm !in 0f..8_000f || coolant !in -40f..150f || battery !in 8f..16f) continue
-        return RenaultLive(rpm, coolant, intake, battery)
-    }
-    return null
+    val rpm = u16(body, 7) ?: return null
+    val coolant = body.getOrNull(13)?.let { it * 0.625f - 40f } ?: return null
+    val intake = body.getOrNull(14)?.let { it * 0.625f - 40f }
+    val battery = body.getOrNull(15)?.let { it * 0.032f + 8f } ?: return null
+    if (rpm !in 0f..8_000f || coolant !in -40f..150f || battery !in 8f..16f) return null
+    return RenaultLive(rpm, coolant, intake, battery)
 }
 
 private fun u16(b: IntArray, at: Int): Float? {

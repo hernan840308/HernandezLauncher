@@ -22,6 +22,13 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
   está prendido y el adaptador conectado.
 
+## [1.10.10] - 2026-12-10
+
+### Arreglado
+- **Modo Renault:** corregidos los índices del marco `21A2` (la cabecera KWP de 3 bytes que el ELM
+  quita): régimen en 7, agua en 13, aire en 14 y batería en 15. El marco real del Symbol
+  `61A2A000C28898000002F146170929A088B11F37` ya se interpreta como 753 rpm, 60 °C, 45 °C y 13,66 V.
+
 ## [1.10.9] - 2026-12-10
 
 ### Arreglado

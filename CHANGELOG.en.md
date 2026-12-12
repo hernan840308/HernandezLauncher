@@ -22,6 +22,13 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 - Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
   the adapter is connected.
 
+## [1.10.10] - 2026-12-10
+
+### Fixed
+- **Renault mode:** corrected the `21A2` frame indexes (the ELM strips the 3-byte KWP header): RPM at
+  7, coolant at 13, air at 14 and battery at 15. The real Symbol frame
+  `61A2A000C28898000002F146170929A088B11F37` now reads 753 rpm, 60 °C, 45 °C and 13.66 V.
+
 ## [1.10.9] - 2026-12-10
 
 ### Fixed

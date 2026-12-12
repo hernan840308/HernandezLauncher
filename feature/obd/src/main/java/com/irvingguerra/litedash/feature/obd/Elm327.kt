@@ -234,6 +234,9 @@ class Elm327(
         return null
     }
 
+    /** Anota algo en el registro del OBD (lo usa el modo Renault). */
+    internal fun note(text: String) = log(text)
+
     /** Qué PIDs del modo 01 contesta el auto (consultando 00, 20, 40… mientras haya más). */
     fun supportedPids(): Set<Int> {
         val supported = mutableSetOf<Int>()

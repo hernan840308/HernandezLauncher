@@ -22,6 +22,14 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 - Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
   the adapter is connected.
 
+## [1.10.8] - 2026-12-10
+
+### Added
+- **Renault KWP2000 mode for Sim321/EMS3132:** when the engine offers no OBD PIDs, SHT Car configures
+  the VLinker like Renolink (`ATSP5`, 10.4 kbaud, header `82 7A F1`) and reads frame **21A2** from the
+  DDT2000 XML: RPM, coolant and air temperature, and battery voltage. Those values show in widgets and
+  AI Workshop.
+
 ## [1.10.7] - 2026-12-10
 
 ### Fixed

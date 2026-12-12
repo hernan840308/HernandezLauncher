@@ -22,6 +22,14 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
   está prendido y el adaptador conectado.
 
+## [1.10.8] - 2026-12-10
+
+### Agregado
+- **Modo Renault KWP2000 para Sim321/EMS3132:** si el motor no da PIDs OBD, SHT Car configura el
+  VLinker como Renolink (`ATSP5`, 10.4 kbaud, cabecera `82 7A F1`) y lee el marco **21A2** del XML
+  DDT2000: régimen, temperatura de agua y aire, y tensión de batería. Esos datos salen en los widgets
+  y en AI Taller.
+
 ## [1.10.7] - 2026-12-10
 
 ### Arreglado

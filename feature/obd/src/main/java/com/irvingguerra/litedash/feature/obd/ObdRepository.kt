@@ -140,6 +140,8 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     /** PIDs que contesta este auto (vacío hasta conectar). */
     var supported by mutableStateOf<Set<Int>>(emptySet())
         private set
+    /** El motor no usa PIDs OBD: se lee con los marcos Renault KWP2000 (Sim321/EMS3132). */
+    @Volatile private var renault = false
     /**
      * Conectado pero el auto no da ningún dato desde hace [ObdTiming.CAR_SILENT_MS] (contacto apagado: el conector
      * OBD tiene corriente siempre y el ELM contesta "NO DATA"). El enlace NO se corta; quien lo use (el registro de
@@ -440,7 +442,14 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
                 }
                 val (l, e, version) = openAndInit(t)
                 opened = l
-                val pids = lock.withLock { e.supportedPids() }
+                var pids = lock.withLock { e.supportedPids() }
+                var renaultLive = false
+                if (pids.isEmpty()) {
+                    // El ECU Renault (Sim321/EMS3132) no contesta PIDs OBD: se prueba el modo Renault
+                    // (KWP2000 en la línea K, dirección 0x7A) antes de darlo por «sin datos».
+                    renaultLive = lock.withLock { RenaultKwp.start(e) }
+                    if (renaultLive) pids = emptySet()
+                }
                 ensureActive()
                 withContext(Dispatchers.Main) {
                     pending = null
@@ -448,6 +457,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
                     elm = e
                     tires = TireSession(e)
                     supported = pids
+                    renault = renaultLive
                     adapter = version
                     target = t
                     if (l is BluetoothLink && t is ObdTarget.Bluetooth) l.used?.let { rememberSocket(t, it) }
@@ -665,16 +675,29 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     }
     private var reading: Deferred<EngineReport?>? = null
 
-    private suspend fun readReport(): EngineReport? = withElm("reporte") { e ->
-        EngineReport(
-            readiness = e.pid(0x01)?.let(::parseReadiness),
-            stored = e.troubleCodes("03"),
-            pending = e.troubleCodes("07"),
-            // Lo que no todos los autos contestan: si no, se sigue sin eso.
-            permanent = optional("0A", e) { e.troubleCodes("0A") } ?: emptyList(),
-            vin = optional("VIN", e) { e.vin() },
-            voltage = optional("ATRV", e) { e.voltage() },
-        )
+    private suspend fun readReport(): EngineReport? {
+        if (renault) return withElm("reporte Renault") { e ->
+            val live = RenaultKwp.read(e) ?: return@withElm null
+            EngineReport(
+                readiness = null,
+                stored = emptyList(),
+                pending = emptyList(),
+                permanent = emptyList(),
+                vin = null,
+                voltage = live.battery,
+            )
+        }
+        return withElm("reporte") { e ->
+            EngineReport(
+                readiness = e.pid(0x01)?.let(::parseReadiness),
+                stored = e.troubleCodes("03"),
+                pending = e.troubleCodes("07"),
+                // Lo que no todos los autos contestan: si no, se sigue sin eso.
+                permanent = optional("0A", e) { e.troubleCodes("0A") } ?: emptyList(),
+                vin = optional("VIN", e) { e.vin() },
+                voltage = optional("ATRV", e) { e.voltage() },
+            )
+        }
     }
 
     /**
@@ -684,6 +707,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
      */
     suspend fun tallerSnapshot(kind: String = "periodic"): TallerSnapshot? {
         if (state != ObdState.ON) return null
+        if (renault) return renaultSnapshot(kind)
         val report = report() ?: return null
         val (protocol, live) = withElm("AI Taller") { e ->
             val protocol = runCatching { e.command("ATDP").firstOrNull() }.getOrNull()
@@ -709,6 +733,31 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
             permanent = report.permanent,
             pids = live,
             supported = supported.sorted().map { "%02X".format(it) },
+        )
+    }
+
+    /** Una lectura Renault (21A2) para AI Taller, sin PIDs OBD. */
+    private suspend fun renaultSnapshot(kind: String): TallerSnapshot? {
+        val (protocol, live) = withElm("AI Taller Renault") { e ->
+            val protocol = runCatching { e.command("ATDP").firstOrNull() }.getOrNull()
+            val values = RenaultKwp.read(e)?.pids().orEmpty()
+            protocol to values
+        } ?: return null
+        if (live.isEmpty()) return null
+        return TallerSnapshot(
+            ts = System.currentTimeMillis(),
+            kind = kind,
+            vin = null,
+            adapter = adapter,
+            protocol = protocol,
+            voltage = live.firstOrNull { it.signal == Signal.VOLTAGE }?.value,
+            mil = false,
+            monitors = emptyList(),
+            stored = emptyList(),
+            pending = emptyList(),
+            permanent = emptyList(),
+            pids = live,
+            supported = live.map { it.code },
         )
     }
 
@@ -834,6 +883,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
      */
     fun canRead(signal: String): Boolean {
         if (signal == Signal.VOLTAGE) return true
+        if (renault && signal in RenaultKwp.signals) return true
         DerivedSignals.firstOrNull { it.signal == signal }?.let { d ->
             return d.needs.all(::canRead) && (d.anyOf.isEmpty() || d.anyOf.any(::canRead))
         }
@@ -861,6 +911,34 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         /** Veces seguidas que ATRV no contestó: a la segunda se deja de pedir en esta conexión (cada una espera 3 s). */
         private var voltageSilent = 0
 
+        /**
+         * El motor Renault se lee con el marco 21A2: régimen, agua, aire y batería. Se publica solo lo que
+         * la pantalla pide (más el voltaje, que siempre sirve) y se repite mientras haya algo a la vista.
+         */
+        private suspend fun renaultLoop(e: Elm327, wanted: Set<String>) {
+            if (wanted.none { it in RenaultKwp.signals }) return
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val live = lock.withLock { guard.ask { RenaultKwp.read(e) } }
+                if (live != null) {
+                    val values = buildList {
+                        if (Signal.RPM in wanted) live.rpm?.let { add(Signal.RPM to it) }
+                        if (Signal.COOLANT in wanted) live.coolant?.let { add(Signal.COOLANT to it) }
+                        if (Signal.INTAKE in wanted) live.intake?.let { add(Signal.INTAKE to it) }
+                        if (Signal.VOLTAGE in wanted) live.battery?.let { add(Signal.VOLTAGE to it) }
+                    }
+                    if (values.isNotEmpty() && silence.lap(SystemClock.elapsedRealtime(), true)) note("sin datos del auto")
+                    withContext(Dispatchers.Main) {
+                        for ((signal, value) in values) bus.publish(signal, value, Source.OBD)
+                        if (carSilent) carSilent = false
+                    }
+                } else {
+                    silence.unknown()
+                }
+                delay(ObdTiming.POLL_GAP_MS)
+            }
+        }
+
         /** ATRV que no contesta: sin valor y sin contar falla (ni anotarlo cada 2 s); si se perdió el adaptador, sí corta. */
         private fun optionalVoltage(e: Elm327): Float? {
             if (voltageSilent >= 2) return null
@@ -879,6 +957,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
             val derived = DerivedSignals.filter { it.signal in shown }
             // De anyOf solo el primero que dé el auto: compute ignora los demás si está ese.
             val wanted = shown + derived.flatMap { d -> d.needs + listOfNotNull(d.anyOf.firstOrNull(::canRead)) + d.extras }
+            if (renault) return renaultLoop(e, wanted)
             val pids = Pids.filter { it.signal in wanted && it.code in supported }
             // Sin el PID 42 el voltaje lo mide el adaptador (ATRV), con lo lento.
             val adapterVoltage = Signal.VOLTAGE in wanted && VOLTAGE_PID !in supported
@@ -1031,6 +1110,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     }
 
     private fun closeLink() {
+        renault = false
         unwatchUsbDetach()
         if (link != null) closedAt = SystemClock.elapsedRealtime()
         link?.let(::closeQuietly)

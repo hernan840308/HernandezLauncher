@@ -31,6 +31,9 @@ y hacer cambios pequeños y aislados.
    - Los intentos/fallos van a logcat con el tag `SHT-OBD` (`note()` y `fail()`), para que el motor de
      registro los guarde. Una dirección Bluetooth guardada vacía o inválida se descarta. Las excepciones
      raras de USB/BLE se clasifican (`USB_SILENT`/`GATT_BUSY`) en vez de quedar como «desconocido».
+   - **Renault KWP2000** (`RenaultKwp.kt`): si el motor no da PIDs OBD, se configura `ATSP5`, 10.4k,
+     `ATIIA7A`, cabecera `82 7A F1` y se lee el marco `21A2` del DDT2000 (rpm, agua, aire, batería).
+     No romper este camino al tocar Elm327/ObdRepository.
 3. **Actualizador** (`app/build.gradle.kts`, flavor github): apunta a este repositorio, no al original.
 4. **AI Taller** (`feature/obd/.../TallerCloud.kt`, `ObdRepository.tallerSnapshot`,
    `app/.../TallerCloudSettings.kt`, `Workshop.kt`): cada lectura OBD se guarda en la radio

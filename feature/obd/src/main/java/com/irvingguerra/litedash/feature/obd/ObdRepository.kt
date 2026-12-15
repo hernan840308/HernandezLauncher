@@ -935,7 +935,9 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
                 } else {
                     silence.unknown()
                 }
-                delay(ObdTiming.POLL_GAP_MS)
+                // 10.4 kbaud no aguanta el ritmo de los PIDs OBD (60 ms): a 2 Hz el ELM alcanza a
+                // responder sin llenarse de NODATA ni soltar el USB.
+                delay(RENAULT_POLL_MS)
             }
         }
 
@@ -1143,6 +1145,9 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
 
 
     companion object {
+        /** Ritmo de lectura Renault (KWP 10.4k): más lento que los PIDs OBD. */
+        private const val RENAULT_POLL_MS = 500L
+
         /** Archivo de ajustes (la app lo escucha para ofrecer LiteDash al conectar el cable). */
         const val PREFS = "obd"
         private const val KEY_TYPE = "type"

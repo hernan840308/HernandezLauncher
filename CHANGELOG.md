@@ -22,6 +22,13 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - La captura automática usa una lectura cada 15 s (5 s–5 min) mientras el módulo OBD
   está prendido y el adaptador conectado.
 
+## [1.10.11] - 2026-12-15
+
+### Arreglado
+- **Lectura Renault más estable:** el modo KWP2000 consulta el marco 21A2 a 2 Hz en vez del ritmo
+  rápido de los PIDs OBD. Así el ELM no se satura y desaparecen los `NODATA` y las desconexiones
+  USB durante la lectura.
+
 ## [1.10.10] - 2026-12-10
 
 ### Arreglado

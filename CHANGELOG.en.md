@@ -22,6 +22,12 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 - Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
   the adapter is connected.
 
+## [1.10.11] - 2026-12-15
+
+### Fixed
+- **More stable Renault reading:** KWP2000 mode polls frame 21A2 at 2 Hz instead of the fast OBD PID
+  rate, so the ELM is not saturated and the `NODATA` replies and USB disconnects during reading go away.
+
 ## [1.10.10] - 2026-12-10
 
 ### Fixed

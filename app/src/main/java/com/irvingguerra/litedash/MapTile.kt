@@ -73,6 +73,7 @@ import com.irvingguerra.litedash.core.ui.IconButton
 import com.irvingguerra.litedash.core.ui.Https
 import com.irvingguerra.litedash.core.ui.Icons
 import com.irvingguerra.litedash.core.ui.Label
+import com.irvingguerra.litedash.core.ui.OnSolid
 import com.irvingguerra.litedash.core.ui.LocalColors
 import com.irvingguerra.litedash.core.ui.Radius
 import com.irvingguerra.litedash.core.ui.Segmented
@@ -86,6 +87,7 @@ import com.irvingguerra.litedash.feature.apps.normalize
 import com.irvingguerra.litedash.feature.car.CarPackage
 import com.irvingguerra.litedash.feature.car.snapshot
 import com.irvingguerra.litedash.feature.dashboard.TileTypes
+import com.irvingguerra.litedash.feature.map.rememberSteadyHeading
 import com.irvingguerra.litedash.feature.map.IndexState
 import com.irvingguerra.litedash.feature.map.MapCamera
 import com.irvingguerra.litedash.feature.map.MapCanvas
@@ -118,6 +120,8 @@ import java.text.Collator
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -173,7 +177,8 @@ fun MapTile(
         val turnWidth = maxWidth - if (external) 16.dp else 68.dp
         val withPlaces = maxHeight >= PLACES_HEIGHT
         val withCompass = maxHeight >= COMPASS_HEIGHT
-        Card(Modifier.fillMaxSize()) {
+        // Lo de encima va sobre el mapa (un relleno propio): sin la sombra del vidrio.
+        Card(Modifier.fillMaxSize()) { OnSolid {
             LiveMap(d, look, Modifier.fillMaxSize(), tileId, onTap = onTap)
             // La vuelta no llega al botón de la app.
             NextTurn(d, Modifier.align(Alignment.TopStart).padding(8.dp).widthIn(max = turnWidth))
@@ -193,7 +198,7 @@ fun MapTile(
                 d, look, Modifier.align(Alignment.TopEnd).padding(top = if (external) 8.dp else 60.dp, end = 8.dp), 44.dp,
                 c.surface.copy(alpha = 0.85f),
             )
-        }
+        } }
     }
 }
 
@@ -339,7 +344,8 @@ fun MapExpanded(
         }
         return
     }
-    Card(modifier.fillMaxSize()) {
+    // Lo de encima va sobre el mapa (un relleno propio): sin la sombra del vidrio.
+    Card(modifier.fillMaxSize()) { OnSolid {
         BoxWithConstraints(
             Modifier.fillMaxSize().focusRequester(rest).focusTarget().pointerInput(Unit) {
                 awaitEachGesture {
@@ -416,7 +422,7 @@ fun MapExpanded(
                 )
             }
         }
-    }
+    } }
 }
 
 /** Lo más ancho de la tarjeta del lugar o de la ruta. */
@@ -490,7 +496,7 @@ private fun LiveMap(
     val centered by remember(camera) { derivedStateOf { camera.centered } }
     BoxWithConstraints(modifier) {
         if (position == null) {
-            Label(stringResource(R.string.map_waiting), Typography.body, c.textMuted, maxLines = 2, modifier = Modifier.align(Alignment.Center).padding(16.dp))
+            MapWaiting(d.trip, Modifier.fillMaxSize())
             return@BoxWithConstraints
         }
         // De viaje, la calle donde vas va debajo de tu flecha (estilo Tesla); detenido o con el mapa movido, abajo a la izquierda.
@@ -500,7 +506,7 @@ private fun LiveMap(
         MapCanvas(
             store, position.latitude, position.longitude, d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
             active = active, onTap = onTap, pin = pin, onLongPress = onLongPress, route = route, fixedZoom = fixedZoom, focus = focus,
-            marker = marker,
+            marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
             underArrow = if (streetUnder) camera.street?.let { { StreetPill(it) } } else null,
         )
         // Con la tarjeta de un lugar abajo a la izquierda, lo de aquí estorba (al cerrarla vuelve a ti).
@@ -589,8 +595,9 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
             store, if (onRoute) s.lat else position.latitude, if (onRoute) s.lon else position.longitude,
             if (guiding) youBearing(d, session, s) else d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
             active = !LocalHomeCovered.current && !covered, focus = view, interactive = false,
-            navigation = guiding, turnAhead = onRoute && turnAhead(session.route, s),
+            navigation = guiding, steadyHeading = !onRoute, turnAhead = onRoute && turnAhead(session.route, s),
             route = session?.route?.points, routeDone = s?.let { it.point + it.fraction } ?: 0f, marker = marker,
+            roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
             // De viaje y sin guía, la calle donde vas bajo tu flecha (guiando, la guía ya dice la calle).
             underArrow = if (session == null && camera.driving) camera.street?.let { { StreetPill(it) } } else null,
         )
@@ -606,6 +613,17 @@ private val WHOLE_SCREEN = Rect(0f, 0f, 1f, 1f)
 
 /** El último marcador hecho (auto, versión y pintura): el widget, el mapa en grande y el de fondo usan el mismo. */
 private var lastMarker: Pair<Any, ImageBitmap>? = null
+
+/** Cuántos mapas en pantalla usan el marcador ahora. */
+private var markerUsers = 0
+
+/**
+ * Con «Tu posición» en Flecha y ningún mapa usándolo, el marcador se suelta de memoria; al volver a Auto se dibuja otra
+ * vez fuera del hilo principal, como la primera vez.
+ */
+private fun dropRearMarkerIfUnused(d: Dependencies) {
+    if (markerUsers == 0 && !MapLook.parse(d.prefs.mapLook.orEmpty()).car) lastMarker = null
+}
 
 /**
  * Tu auto de espaldas para ponerlo sobre el mapa ([car] null = sin auto: la flecha); se dibuja y recorta fuera del hilo
@@ -628,6 +646,13 @@ internal fun rememberRearMarker(d: Dependencies, car: CarPackage?): ImageBitmap?
             ?.let { withContext(Dispatchers.Default) { it.solidPart().asImageBitmap() } }
         if (made != null) lastMarker = key to made
         value = made
+    }
+    DisposableEffect(Unit) {
+        markerUsers++
+        onDispose {
+            markerUsers--
+            dropRearMarkerIfUnused(d)
+        }
     }
     return marker
 }
@@ -686,12 +711,16 @@ private var expandedMap by mutableStateOf<ExpandedMap?>(null)
 internal fun sharedMapCamera(key: String?): MapCamera =
     if (key == null) rememberMapCamera() else remember(key) { mapCameras.getOrPut(key) { MapCamera() } }
 
-/** Una pastilla sobre el mapa: ícono y un texto corto (de [maxLines] renglones). */
+/**
+ * Una pastilla sobre el mapa: ícono y un texto corto (de [maxLines] renglones). Redonda como las demás que flotan
+ * (guía, lugares, llantas); con dos renglones, esquinas de botón.
+ */
 @Composable
 private fun MapPill(icon: ImageVector, text: String, color: Color, maxLines: Int = 1) {
     val c = LocalColors.current
+    val shape = if (maxLines == 1) RoundedCornerShape(50) else RoundedCornerShape(Radius.inner)
     Row(
-        Modifier.floatingGlass(LocalCardLook.current, c.dark, RoundedCornerShape(Radius.small), c.surface.copy(alpha = 0.88f)).padding(horizontal = 8.dp, vertical = 4.dp),
+        Modifier.floatingGlass(LocalCardLook.current, c.dark, shape, c.surface.copy(alpha = 0.88f)).padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -707,8 +736,8 @@ private fun StreetPill(street: String) {
     Label(
         street, Typography.body, c.text, maxLines = 1,
         modifier = Modifier.widthIn(max = STREET_PILL_MAX)
-            .floatingGlass(LocalCardLook.current, c.dark, RoundedCornerShape(Radius.small), c.surface.copy(alpha = 0.9f))
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .floatingGlass(LocalCardLook.current, c.dark, RoundedCornerShape(50), c.surface.copy(alpha = 0.9f))
+            .padding(horizontal = 14.dp, vertical = 5.dp),
     )
 }
 
@@ -872,8 +901,10 @@ private fun MapCompass(d: Dependencies, look: MapLook, modifier: Modifier, size:
         heading -> look.copy(tilted = true)
         else -> look.copy(orientation = MapOrientation.HEADING)
     }
+    // La aguja con el mismo rumbo quieto con el que gira el mapa.
+    val bearing = rememberSteadyHeading(d.trip.bearing)
     CompassButton(
-        if (heading) -(d.trip.bearing ?: 0f) else 0f, northUp = !heading,
+        if (heading) -(bearing ?: 0f) else 0f, northUp = !heading,
         onClick = { applyMapLook(d, next) },
         modifier = modifier, size = size, background = background, tilted = look.tilted,
         label = stringResource(
@@ -892,6 +923,8 @@ private val COMPASS_HEIGHT = 150.dp
 /** Guarda el aspecto del mapa: todos los mapas de LiteDash lo leen de aquí ([rememberMapLook]). */
 private fun applyMapLook(d: Dependencies, look: MapLook) {
     d.prefs.mapLook = look.encode().ifEmpty { null }
+    // Si ningún mapa está a la vista, nadie lo suelta al irse: se suelta aquí.
+    dropRearMarkerIfUnused(d)
 }
 
 /** Ancho desde el que la vista previa de Ajustes va a un lado de las opciones. */
@@ -964,6 +997,7 @@ private fun MapLookOptions(look: MapLook, set: (MapLook) -> Unit) {
         ColorPicker(look.custom?.let { Color(0xFF000000 or it.toLong()) } ?: Color.Unspecified, {}, CARD_COLORS) { set(look.copy(custom = it.rgb())) }
     }
     SwitchRow(stringResource(R.string.map_route_flow), look.flow, { set(look.copy(flow = it)) }, stringResource(R.string.map_route_flow_help))
+    SwitchRow(stringResource(R.string.map_cross), look.cross, { set(look.copy(cross = it)) }, stringResource(R.string.map_cross_help))
 }
 
 /** El color sin alfa (RGB), como lo guarda [MapLook.custom]. */
@@ -979,11 +1013,12 @@ private fun Color.rgb() = toArgb() and 0xFFFFFF
 private fun OfflineSection(d: Dependencies) {
     val c = LocalColors.current
     Label(stringResource(R.string.map_offline), Typography.label, c.textMuted)
-    KeepTripRunning(d.trip)
     val context = LocalContext.current
     val offline = remember { OfflineMaps.get(context) }
     val packs = remember { MapPacks.get(context) }
     LaunchedEffect(Unit) { packs.refresh(maxAgeMs = MapPacks.INDEX_SCREEN_MAX_AGE_MS) }
+    // Al cerrar la sección ya no se espera la red para seguir sola una descarga cortada: queda en pausa con su botón.
+    DisposableEffect(packs) { onDispose { packs.stopWaitingForNetwork() } }
     // Aquí hace falta saber dónde estás (tu estado arriba, tu zona en el mapa) aunque ningún widget use el GPS.
     LifecycleStartEffect(d.trip) {
         d.trip.acquire()
@@ -998,7 +1033,11 @@ private fun OfflineSection(d: Dependencies) {
     val outside = remember(packs.catalog, packs.regions, packs.countryState, spot) { spot != null && packs.knownOutside(spot.first, spot.second) }
     val noState = packs.installed.isEmpty() && outside
     var picked by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val byZone = picked ?: noState
+    // Desde un pedido de mapa («Ver sus estados»): por estado, con lo buscado ya escrito.
+    // Con el valor de la llave, no el global: el buscador de abajo lo vacía en su propio efecto.
+    val pending = pendingPackQuery
+    LaunchedEffect(pending) { if (pending.isNotEmpty()) picked = false }
+    val byZone = pendingPackQuery.isEmpty() && (picked ?: noState)
     Segmented(
         listOf(false to stringResource(R.string.map_offline_by_state), true to stringResource(R.string.map_offline_by_zone)),
         byZone,
@@ -1050,6 +1089,7 @@ private fun OfflineSection(d: Dependencies) {
         }
         Label(downloadError(text), Typography.small, c.warning)
     }
+    if (offline.deleteFailed) Label(stringResource(R.string.offline_delete_failed), Typography.small, c.warning)
     var km by rememberSaveable { mutableIntStateOf(OFFLINE_RADII[1]) }
     // Con una zona elegida el radio es el suyo. En millas solo cambia la etiqueta: se baja lo mismo.
     if (selected == null) Segmented(
@@ -1102,7 +1142,14 @@ private fun StatePackSection(d: Dependencies, packs: MapPacks) {
     val shown = (listOfNotNull(here) + mine).distinctBy { it.id }
     for (r in shown) StatePackRow(packs, r, language, free)
     // Escribiendo, de cualquier país (también por el nombre en otro idioma o por el del país).
+    // Desde un pedido de mapa («Ver sus estados») llega ya escrito.
     var query by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(pendingPackQuery) {
+        if (pendingPackQuery.isNotEmpty()) {
+            query = pendingPackQuery
+            pendingPackQuery = ""
+        }
+    }
     TextInput(query, { query = it }, stringResource(R.string.map_pack_search), Modifier.fillMaxWidth(), icon = true)
     val q = normalize(query.trim())
     val shownIds = shown.map { it.id }.toSet()
@@ -1123,7 +1170,11 @@ private fun StatePackSection(d: Dependencies, packs: MapPacks) {
         // piden los países de lo encontrado, si no son demasiados (escribiendo más se acota).
         val keys = remember(packs.catalog, locale) { packs.catalog.associate { it.id to regionSearchKeys(it, locale) } }
         val matches = remember(packs.catalog, q, countryHits) {
-            packs.catalog.filter { it.country !in countryHits && keys[it.id].orEmpty().any { k -> q in k } }
+            packs.catalog.filter { it.country !in countryHits }.let { all ->
+                // Si ya es un país, solo lo que coincide tal cual (con faltas, «paraguay» traería Aragua).
+                if (countryHits.isEmpty()) packMatches(q, all) { keys[it.id].orEmpty() }
+                else all.filter { r -> keys[r.id].orEmpty().any { q in it } }
+            }
         }
         LaunchedEffect(matches) {
             if (matches.size <= SEARCH_LOAD_MAX) matches.map { it.country }.distinct().forEach { packs.need(it, retry = false) }
@@ -1133,6 +1184,8 @@ private fun StatePackSection(d: Dependencies, packs: MapPacks) {
             packs.regions.filter { it.id in ids && it.id !in shownIds }.sortedBy { it.name(language) }
         }
         for (r in found) StatePackRow(packs, r, language, free)
+        // Sin nada que mostrar, decirlo (antes solo quedaba «¿No está tu país? Pídelo» y la gente pedía lo que ya hay).
+        if (countryHits.isEmpty() && matches.isEmpty()) Label(stringResource(R.string.map_pack_no_match, query.trim()), Typography.small, c.textMuted)
         return
     }
     // Los países, siempre a la vista (escondidos, la gente pedía países que ya estaban): unos cuantos (el tuyo, los que
@@ -1287,9 +1340,82 @@ private fun countryName(code: String, locale: Locale): String = Locale("", code)
  * (en inglés, «Mexico City»; en español, «Ciudad de México») y el de su país en tu idioma y en inglés.
  */
 internal fun regionSearchKeys(region: NamedRegion, locale: Locale): Set<String> =
-    ((REGION_NAME_LANGUAGES + locale.language).map { region.name(it) } +
-        countryName(region.country, locale) + countryName(region.country, Locale.ENGLISH))
-        .map { normalize(it) }.toSet()
+    regionOwnKeys(region, locale) + listOf(countryName(region.country, locale), countryName(region.country, Locale.ENGLISH)).map { normalize(it) }
+
+/** Las llaves del estado mismo, sin las de su país: sus nombres y el de su id, que suele ser el local («melaka»). */
+internal fun regionOwnKeys(region: NamedRegion, locale: Locale): Set<String> =
+    ((REGION_NAME_LANGUAGES + locale.language).map { region.name(it) } + idName(region.id)).map { normalize(it) }.toSet()
+
+/**
+ * Lo que el buscador de estados trae escrito la próxima vez que se abre ([openOfflineMaps]). Es estado de Compose para
+ * que también lo tome una sección Sin conexión ya abierta, y se consume en un efecto, no al componer.
+ */
+internal var pendingPackQuery by mutableStateOf("")
+
+/**
+ * Bajo «Quiero el mapa de mi país»: si lo escrito en [note] ya existe, decirlo antes de mandar el pedido. Los estados que
+ * nombra, con su botón para bajarlos ahí mismo; si solo nombra un país que ya está, cuántos estados tiene y «Ver sus
+ * estados», que abre Sin conexión con el país buscado ([openMaps]). Sin nada que coincida no se ve nada.
+ */
+@Composable
+internal fun MapRequestFound(note: String, openMaps: (String) -> Unit) {
+    val c = LocalColors.current
+    val context = LocalContext.current
+    val packs = remember { MapPacks.get(context) }
+    val locale = currentLocale()
+    val language = locale.language
+    LaunchedEffect(Unit) { packs.refresh(maxAgeMs = MapPacks.INDEX_SCREEN_MAX_AGE_MS) }
+    val text = normalize(note.trim())
+    // Las llaves de cada estado y los nombres de todos los países (también los que no tenemos), una vez por lista.
+    val keys = remember(packs.catalog, locale) { packs.catalog.associate { it.id to regionOwnKeys(it, locale) } }
+    val countryNames = remember(locale) {
+        Locale.getISOCountries().flatMap { code -> listOf(locale, SPANISH, Locale.ENGLISH).map { normalize(countryName(code, it)) } }.toSet()
+    }
+    // Con faltas se prueba contra todos los estados: fuera del hilo principal, tras una pausa al escribir y cancelable.
+    val states by produceState(emptyList<NamedRegion>(), keys, text, countryNames) {
+        if (text.length < REQUEST_NOTE_MIN) { value = emptyList(); return@produceState }
+        delay(REQUEST_TYPING_PAUSE_MS)
+        value = withContext(Dispatchers.Default) {
+            namedIn(text, packs.catalog, { keys[it.id].orEmpty() }, skip = countryNames, check = { ensureActive() })
+        }
+    }
+    // Un país escrito completo sale siempre (también si uno de sus estados se llama igual: Guatemala, Panamá).
+    val countries = remember(packs.catalog, text, locale) {
+        val written = " " + words(text).joinToString(" ") + " "
+        packs.catalog.map { it.country }.distinct().filter { code ->
+            listOf(locale, SPANISH, Locale.ENGLISH).map { normalize(countryName(code, it)) }.distinct()
+                .any { it.length >= COUNTRY_MATCH_MIN && " $it " in written }
+        }
+    }
+    if (states.isEmpty() && countries.isEmpty()) return
+    LaunchedEffect(states) { states.map { it.country }.distinct().forEach { packs.need(it, retry = false) } }
+    val free by produceState<Long?>(null, packs.installed) { value = withContext(Dispatchers.IO) { freeBytes(context) } }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.inner)).background(c.surfaceHigh).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Label(stringResource(R.string.map_request_found), Typography.label, c.text)
+        for (s in states) {
+            val region = packs.regions.firstOrNull { it.id == s.id }
+            if (region != null) StatePackRow(packs, region, language, free)
+            else Label(s.name(language), Typography.body, c.text)
+        }
+        for (code in countries) {
+            val count = packs.countryCount(code)
+            Label(
+                countryName(code, locale) + " · " + pluralStringResource(R.plurals.map_pack_country_states, count, count),
+                Typography.body, c.text,
+            )
+            Button(stringResource(R.string.map_request_see_states), { openMaps(countryName(code, locale)) }, primary = true)
+        }
+    }
+}
+
+/** Desde cuántas letras se revisa si un pedido de mapa ya existe. */
+private const val REQUEST_NOTE_MIN = 3
+
+/** Cuánto se espera a que deje de escribir antes de buscar en el pedido de mapa. */
+private const val REQUEST_TYPING_PAUSE_MS = 300L
 
 /** Hasta cuántos estados encontrados se piden sus países (índice por país): «a» encontraría casi todos. */
 private const val SEARCH_LOAD_MAX = 60

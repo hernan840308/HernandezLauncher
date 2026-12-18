@@ -5,6 +5,13 @@
     <string name="tile_map">Carte</string>
     <string name="tile_map_help">OpenStreetMap avec votre position · GPS utilisé seulement quand elle est à l\'écran</string>
     <string name="map_waiting">Recherche de votre position…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Recherche de votre position… (%1$d satellite)</item>
+        <item quantity="many">Recherche de votre position… (%1$d satellites)</item>
+        <item quantity="other">Recherche de votre position… (%1$d satellites)</item>
+    </plurals>
+    <string name="map_location_off">La localisation d\'Android est désactivée : activez-la pour que la carte vous trouve.</string>
+    <string name="map_precise_missing">Position précise manquante : avec la position approximative, la carte risque de ne pas vous trouver.</string>
     <string name="map_customize">Personnaliser la carte</string>
     <string name="map_orientation">Orientation</string>
     <string name="map_north">Automatique</string>
@@ -25,6 +32,8 @@
     <string name="map_palette_custom">Ma couleur</string>
     <string name="map_route_flow">Animer l\'itinéraire</string>
     <string name="map_route_flow_help">Les flèches de l\'itinéraire avancent vers votre destination. Sur les écrans avec peu de mémoire, elles restent fixes.</string>
+    <string name="map_cross">Rues croisées</string>
+    <string name="map_cross_help">Noms des rues que tu vas croiser, sur la carte pendant que tu roules. Ils viennent de tes cartes hors ligne.</string>
     <string name="map_offline">Hors ligne</string>
     <string name="map_offline_help">Enregistrez la carte d\'une zone pour la voir sans internet. Pour chercher et tracer des itinéraires, téléchargez votre région.</string>
     <string name="map_offline_here">Votre zone</string>
@@ -69,6 +78,9 @@
     <string name="map_offline_by_state">Par région</string>
     <string name="map_offline_by_zone">Par zone</string>
     <string name="map_request_country">Ton pays n\'y est pas ? Demande-le</string>
+    <string name="map_pack_no_match">Nous n\'avons pas trouvé « %1$s ». Essayez le nom de votre région ou de votre pays.</string>
+    <string name="map_request_found">C\'est déjà dans LiteDash, pas besoin de le demander :</string>
+    <string name="map_request_see_states">Voir ses régions</string>
     <string name="search_hint">Où allez-vous ?</string>
     <string name="search_clear">Effacer</string>
     <string name="search_recent">Récents</string>
@@ -200,6 +212,7 @@
     <string name="guide_view_car">Vue voiture</string>
     <string name="guide_roundabout">Au rond-point, prenez la sortie %1$d</string>
     <string name="guide_roundabout_onto">Au rond-point, prenez la sortie %1$d vers %2$s</string>
+    <string name="guide_roundabout_enter">Entrez dans le rond-point</string>
     <string name="map_you">Votre position</string>
     <string name="map_you_arrow">Flèche</string>
     <string name="map_you_car">Votre voiture</string>
@@ -213,20 +226,36 @@
     <string name="speed_alert_off">Jamais</string>
     <string name="speed_alert_at">À la limite</string>
     <string name="speed_beep">Bip en cas de dépassement</string>
-    <string name="speed_beep_help">Un bip quand le panneau devient rouge, puis un autre toutes les 5 secondes si vous dépassez encore de %1$s.</string>
+    <string name="speed_beep_help">Un bip quand le panneau devient rouge, puis un autre toutes les 5 secondes si vous roulez encore %1$s plus vite.</string>
+    <string name="speed_beep_test">Tester le bip</string>
+    <string name="speed_beep_path">Le bip passe par</string>
+    <string name="speed_beep_path_help">Si tu ne l\'entends pas avec la radio d\'origine, essaie Navigation.</string>
+    <string name="speed_beep_quiet">Couper les bips répétés après</string>
+    <string name="speed_beep_keep">Continuer à biper</string>
     <string name="speed_limit_sign">Limitation de vitesse : %1$s</string>
     <string name="road_alerts_title">Alertes sur la route</string>
     <string name="road_alerts_help">Pendant le guidage, prévient de ce qui arrive sur votre itinéraire d\'après vos cartes téléchargées.</string>
     <string name="road_alert_stop">Panneaux stop</string>
     <string name="road_alert_bump">Dos-d\'âne</string>
     <string name="road_alert_camera">Radars</string>
-    <string name="road_alert_camera_help">Les alertes radar sont interdites dans certains pays : vérifiez avant de les activer.</string>
+    <string name="road_alert_camera_help">Les radars s\'affichent aussi sur la carte et, avec le guidage vocal activé, sont annoncés même sans itinéraire. Les alertes radar sont interdites dans certains pays : vérifiez avant de les activer.</string>
     <string name="road_alert_toll">Péages</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">PÉAGE</string>
     <string name="voice_guide">Guidage vocal</string>
     <string name="voice_guide_help">Annonce les virages, l\'arrivée et les alertes de la route avec la voix de ton écran, en baissant la musique pendant qu\'elle parle.</string>
     <string name="voice_guide_on">Parler pendant le guidage</string>
+    <string name="guide_lanes">Voies</string>
+    <string name="guide_lanes_help">Avant chaque virage, indique quelle voie prendre et les panneaux de sortie. Les infos viennent de tes cartes téléchargées et de l\'itinéraire en ligne ; là où la carte n\'a pas de flèches, elles sont déduites du virage.</string>
+    <string name="guide_lanes_on">Afficher les voies</string>
+    <string name="guide_exit_number">Sortie %1$s</string>
+    <string name="guide_lanes_keep_right">prends la voie de droite</string>
+    <string name="guide_lanes_keep_left">prends la voie de gauche</string>
+    <string name="guide_lanes_keep_right_n">prends les %1$d voies de droite</string>
+    <string name="guide_lanes_keep_left_n">prends les %1$d voies de gauche</string>
+    <string name="voice_guide_no_engine">Ton écran n\'a aucun moteur de synthèse vocale installé, donc le guidage ne peut pas parler. Installes-en un (par exemple Speech Services by Google) et choisis-le dans Android.</string>
+    <string name="voice_guide_engine_settings">Réglages vocaux d\'Android</string>
+    <string name="voice_guide_test">Tester la voix</string>
     <string name="voice_in_m">Dans %1$d mètres</string>
     <string name="voice_in_km">Dans %1$s kilomètres</string>
     <string name="voice_in_ft">Dans %1$d pieds</string>
@@ -235,4 +264,5 @@
     <string name="voice_alert_bump">Dos-d\'âne à l\'approche</string>
     <string name="voice_alert_camera">Radar à l\'approche</string>
     <string name="voice_alert_toll">Péage à l\'approche</string>
+    <string name="offline_delete_failed">Impossible de supprimer. Libérez de l\'espace sur l\'écran et réessayez.</string>
 </resources>

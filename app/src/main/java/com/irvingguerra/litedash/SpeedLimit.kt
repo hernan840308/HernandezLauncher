@@ -1,16 +1,20 @@
 package com.irvingguerra.litedash
 
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.ToneGenerator
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,10 +37,20 @@ import com.irvingguerra.litedash.core.vehicle.Signal
 import com.irvingguerra.litedash.core.vehicle.watch
 import com.irvingguerra.litedash.feature.map.MapPacks
 import com.irvingguerra.litedash.feature.map.RoadHere
+import com.irvingguerra.litedash.feature.music.NwdRadioSource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * El límite de velocidad de la calle por la que vas (km/h; null = no se sabe), uno para toda la app. Lo pone
@@ -116,21 +130,24 @@ internal fun SpeedLimitEngine(d: Dependencies) {
     val context = LocalContext.current
     val packs = remember(context) { MapPacks.get(context) }
     val last = remember { longArrayOf(0L) }
-    val p = d.trip.position
-    LaunchedEffect(on, p) {
+    // Se sigue la lectura sin esperar a que el inicio se vuelva a dibujar: con «Apagar pantalla» el límite se sigue
+    // buscando (y el pitido avisando), como la guía.
+    LaunchedEffect(on) {
         if (!on) return@LaunchedEffect RoadLimit.clear()
-        p ?: return@LaunchedEffect
-        val session = Driving.session
-        val s = session?.state
-        if (s != null && !s.offRoute && session.route.limits.known) return@LaunchedEffect RoadLimit.fromRoute(session.route.limits.at(s.doneM))
-        val now = SystemClock.elapsedRealtime()
-        if (now - last[0] < LOOK_GAP_MS) return@LaunchedEffect
-        last[0] = now
-        val speed = if (p.hasSpeed()) p.speed else null
-        val heading = reliableHeading(d.trip.bearing, speed, (SystemClock.elapsedRealtimeNanos() - p.elapsedRealtimeNanos) / 1_000_000)
-        if (heading == null && RoadLimit.kmh != null) return@LaunchedEffect
-        if (packs.installed.none { it.contains(p.latitude, p.longitude) }) return@LaunchedEffect RoadLimit.heard(null)
-        RoadLimit.heard(withContext(Dispatchers.IO) { packs.roadAt(p.latitude, p.longitude, heading) })
+        snapshotFlow { d.trip.position }.collect { here ->
+            val p = here ?: return@collect
+            val session = Driving.session
+            val s = session?.state
+            if (s != null && !s.offRoute && session.route.limits.known) return@collect RoadLimit.fromRoute(session.route.limits.at(s.doneM))
+            val now = SystemClock.elapsedRealtime()
+            if (now - last[0] < LOOK_GAP_MS) return@collect
+            last[0] = now
+            val speed = if (p.hasSpeed()) p.speed else null
+            val heading = reliableHeading(d.trip.bearing, speed, (SystemClock.elapsedRealtimeNanos() - p.elapsedRealtimeNanos) / 1_000_000)
+            if (heading == null && RoadLimit.kmh != null) return@collect
+            if (packs.installed.none { it.contains(p.latitude, p.longitude) }) return@collect RoadLimit.heard(null)
+            RoadLimit.heard(withContext(Dispatchers.IO) { packs.roadAt(p.latitude, p.longitude, heading) })
+        }
     }
     SpeedBeep(d)
 }
@@ -160,17 +177,22 @@ internal fun overLimit(speedKmh: Float?, limitKmh: Int, alert: SpeedAlert, miles
 /**
  * Cuándo pita «Pitar al pasarte»: uno cuando el letrero se pone rojo y, si sigues [WAY_OVER_KMH] (o [WAY_OVER_MPH]) más
  * arriba de eso, otro cada [REPEAT_MS]. Si bajas y vuelves a pasarte enseguida, no pita de nuevo antes de [REARM_MS]
- * (al ir justo en el límite el letrero puede prenderse y apagarse).
+ * (al ir justo en el límite el letrero puede prenderse y apagarse). Con [quietMs] > 0, tras ese tiempo seguido pasado deja
+ * de pitar hasta que bajes y te vuelvas a pasar.
  */
 internal class OverBeep {
     private var wasOver = false
     private var lastAt = Long.MIN_VALUE / 2
+    private var overSince = 0L
 
-    /** La lectura de ahora ([now] en ms): true = pitar. */
-    fun next(over: Boolean, wayOver: Boolean, now: Long): Boolean {
+    /** La lectura de ahora ([now] en ms): true = pitar. [quietMs] = «Dejar de pitar tras» (0 = nunca). */
+    fun next(over: Boolean, wayOver: Boolean, now: Long, quietMs: Long = 0): Boolean {
+        val starts = over && !wasOver
+        if (starts) overSince = now
         val beep = when {
             !over -> false
-            !wasOver -> now - lastAt >= REARM_MS
+            starts -> now - lastAt >= REARM_MS
+            quietMs > 0 && now - overSince >= quietMs -> false
             else -> wayOver && now - lastAt >= REPEAT_MS
         }
         wasOver = over
@@ -188,30 +210,203 @@ internal class OverBeep {
 internal const val WAY_OVER_KMH = 5
 internal const val WAY_OVER_MPH = 3
 
-/** El pitido: corto y a volumen medio, por la salida de la música (la que se oye en el auto). */
+/** Por dónde suena el pitido: como música (de fábrica, sin pedir el foco) o como navegación (con foco). Se guarda su nombre. */
+internal enum class BeepPath {
+    MUSIC, NAVIGATION;
+
+    companion object {
+        fun of(stored: String?) = entries.firstOrNull { it.name == stored } ?: MUSIC
+    }
+}
+
+/** «Dejar de pitar tras» [ms] seguidos pasado del límite (0 = nunca). Se guarda su nombre. */
+internal enum class BeepQuiet(val ms: Long) {
+    NEVER(0), S30(30_000), S60(60_000);
+
+    companion object {
+        fun of(stored: String?) = entries.firstOrNull { it.name == stored } ?: NEVER
+    }
+}
+
+/**
+ * El pitido: corto y a volumen medio, por la salida de la música o como navegación ([BeepPath]). Sigue con «Apagar pantalla»
+ * mientras esa pantalla sostiene el GPS (el límite se sigue poniendo al día); con otra app encima, no.
+ */
 @Composable
 private fun SpeedBeep(d: Dependencies) {
     if (!d.prefs.speedLimit || !d.prefs.speedBeep) return
-    val limit = RoadLimit.kmh ?: return
-    val kmh = d.bus.watch(Signal.SPEED)
-    val miles = d.prefs.units.miles
-    val alert = SpeedAlert.of(d.prefs.speedAlert)
-    val over = overLimit(kmh, limit, alert, miles)
-    val wayOver = overLimit(kmh, limit, alert, miles, if (miles) WAY_OVER_MPH else WAY_OVER_KMH)
+    // La cuenta vive mientras el pitido esté prendido: si el letrero se va un momento (túnel, cruce) no se olvida y al
+    // volver no pita antes de tiempo. Sin letrero cuenta como «no vas pasado».
     val beeper = remember { OverBeep() }
-    val tone = remember { lazy { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, BEEP_VOLUME) }.getOrNull() } }
-    DisposableEffect(Unit) { onDispose { if (tone.isInitialized()) tone.value?.release() } }
-    LaunchedEffect(over, wayOver) {
-        while (true) {
-            if (beeper.next(over, wayOver, SystemClock.elapsedRealtime())) tone.value?.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_MS)
-            if (!over) break
-            delay(1_000)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val context = LocalContext.current.applicationContext
+    val path = BeepPath.of(d.prefs.speedBeepPath)
+    // Todo se sigue sin esperar a que el inicio se dibuje (con la pantalla apagada no se dibuja).
+    LaunchedEffect(d.bus, path) {
+        snapshotFlow { RoadLimit.kmh != null }.collectLatest { known ->
+            if (!known) return@collectLatest
+            // La velocidad (y el tono) solo con letrero: al irse se sueltan, como antes.
+            d.bus.want(Signal.SPEED)
+            val tone = lazy { beepSound(context, path) }
+            try {
+                snapshotFlow {
+                    val limit = RoadLimit.kmh ?: 0
+                    val kmh = d.bus.value(Signal.SPEED)
+                    val miles = d.prefs.units.miles
+                    val alert = SpeedAlert.of(d.prefs.speedAlert)
+                    overLimit(kmh, limit, alert, miles) to overLimit(kmh, limit, alert, miles, if (miles) WAY_OVER_MPH else WAY_OVER_KMH)
+                }.collectLatest { (over, wayOver) ->
+                    while (true) {
+                        // Con otra app encima el letrero ya no se pone al día: no se pita con una lectura vieja.
+                        val awake = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || ScreenOffActivity.holdingGps
+                        val quiet = BeepQuiet.of(d.prefs.speedBeepQuiet).ms
+                        if (awake && beeper.next(over, wayOver, SystemClock.elapsedRealtime(), quiet)) tone.value?.beepKeepingRadio(context)
+                        if (!over) break
+                        delay(1_000)
+                    }
+                }
+            } finally {
+                d.bus.unwant(Signal.SPEED)
+                if (tone.isInitialized()) tone.value?.release()
+            }
         }
     }
 }
 
 private const val BEEP_VOLUME = 80
 private const val BEEP_MS = 250
+
+/** Un pitido que se puede tocar varias veces y se suelta al final. */
+private interface BeepSound {
+    suspend fun beep()
+    fun release()
+}
+
+private fun beepSound(context: Context, path: BeepPath): BeepSound? = when (path) {
+    BeepPath.MUSIC -> runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, BEEP_VOLUME) }.getOrNull()?.let(::MusicBeep)
+    BeepPath.NAVIGATION -> NavigationBeep(context)
+}
+
+/** Por la salida de la música y sin pedir el foco (así se oye hoy en todas las pantallas). */
+private class MusicBeep(private val tone: ToneGenerator) : BeepSound {
+    override suspend fun beep() {
+        tone.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_MS)
+    }
+
+    override fun release() = tone.release()
+}
+
+/**
+ * Como navegación: pide el foco (la música baja), espera a que la pantalla cambie de canal, toca un tono sintetizado con
+ * el audio de indicaciones de navegación y suelta el foco. Para pantallas donde la radio o el Bluetooth de fábrica suenan
+ * por fuera de Android y el pitido como música no se oye.
+ */
+private class NavigationBeep(context: Context) : BeepSound {
+    private val focus = NavigationFocus(context, AudioAttributes.CONTENT_TYPE_SONIFICATION)
+    private var track: AudioTrack? = null
+
+    override suspend fun beep() = wholeBeep {
+        val t = withContext(Dispatchers.Default) { track ?: navigationTrack(focus.attributes)?.also { track = it } } ?: return@wholeBeep
+        focus.grab()
+        try {
+            delay(CHANNEL_SWITCH_MS)
+            withContext(Dispatchers.Default) {
+                runCatching {
+                    if (t.playState != AudioTrack.PLAYSTATE_STOPPED) t.stop()
+                    t.reloadStaticData()
+                    t.play()
+                }
+            }
+            delay(BEEP_MS + 50L)
+        } finally {
+            focus.release()
+        }
+    }
+
+    override fun release() {
+        track?.release()
+        track = null
+    }
+
+    private companion object {
+        /** Lo que se espera tras pedir el foco: hay pantallas que cambian de canal y se comían el principio. */
+        const val CHANNEL_SWITCH_MS = 260L
+    }
+}
+
+private const val BEEP_RATE = 44_100
+private const val BEEP_HZ = 1_200.0
+private const val BEEP_FADE_MS = 15
+private const val BEEP_LEVEL = 0.5
+
+/** Una senoidal de [BEEP_MS] con entrada y salida suaves (sin chasquido), en memoria; null si la pantalla no la acepta. */
+private fun navigationTrack(attributes: AudioAttributes): AudioTrack? = runCatching {
+    val n = BEEP_RATE * BEEP_MS / 1000
+    val fade = BEEP_RATE * BEEP_FADE_MS / 1000
+    val pcm = ShortArray(n) { i ->
+        val ramp = minOf(1.0, i.toDouble() / fade, (n - 1 - i).toDouble() / fade)
+        (sin(2 * PI * BEEP_HZ * i / BEEP_RATE) * ramp * BEEP_LEVEL * Short.MAX_VALUE).toInt().toShort()
+    }
+    val track = AudioTrack.Builder()
+        .setAudioAttributes(attributes)
+        .setAudioFormat(
+            AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(BEEP_RATE)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+        )
+        .setBufferSizeInBytes(n * 2)
+        .setTransferMode(AudioTrack.MODE_STATIC)
+        .build()
+    // Si write truena, la pista ya creada se suelta igual (auditoría 1.12.1, 07-A2).
+    val ok = try {
+        track.write(pcm, 0, n) == n && track.state == AudioTrack.STATE_INITIALIZED
+    } catch (e: Exception) {
+        false
+    }
+    if (!ok) {
+        track.release()
+        null
+    } else track
+}.getOrNull()
+
+/**
+ * Un pitido empezado termina aunque llegue otra lectura: `collectLatest` cancela el bloque al cambiar el par, y como
+ * navegación el pitido tarda ~0.6 s (foco + espera + tono); cortado, el foco se pedía sin sonar nada y [OverBeep] ya lo
+ * había contado (auditoría 1.12.1, 07-A1). `collectLatest` espera a que termine antes de seguir: no se enciman.
+ */
+internal suspend fun wholeBeep(block: suspend () -> Unit) = withContext(NonCancellable) { block() }
+
+/**
+ * El pitido sin dejar callada la radio de fábrica de las NWD (#134, reporte 43BF29): su MCU le quita la fuente a la radio
+ * para que suene Android y no se la devuelve. Solo en la familia NWD: si oía la radio antes del pitido y después ya no, se
+ * le devuelve como al dar play (se revisa dos veces aparte, sin detener al que pita: el MCU tarda en cambiar).
+ */
+private suspend fun BeepSound.beepKeepingRadio(context: Context) {
+    val radio = withContext(Dispatchers.IO) { SystemVolume.nwd(context) && NwdRadioSource.heard(context) }
+    beep()
+    if (radio) radioGuard.launch {
+        for (wait in RADIO_CHECKS_MS) {
+            delay(wait)
+            if (NwdRadioSource.giveBackIfTaken(context)) return@launch
+        }
+    }
+}
+
+/** Donde corre la revisión de la fuente tras el pitido (unos segundos, en otro hilo). */
+private val radioGuard = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+/** Cuándo revisar si el MCU le devolvió la fuente a la radio tras el pitido (uno tras otro). */
+private val RADIO_CHECKS_MS = longArrayOf(1_000, 1_500)
+
+/** «Probar el pitido» de Ajustes: un pitido igual al de verdad, por el camino elegido; se suelta al terminar. */
+private suspend fun testBeep(context: Context, path: BeepPath) {
+    val sound = beepSound(context, path) ?: return
+    try {
+        sound.beepKeepingRadio(context)
+        delay(BEEP_MS + 150L)
+    } finally {
+        sound.release()
+    }
+}
 
 /** Medio km/h (o mph) de gracia: el velocímetro redondea y «50» no debe salir rojo en un límite de 50. */
 private const val OVER_MARGIN = 0.5f
@@ -259,7 +454,8 @@ internal fun SpeedLimitSign(d: Dependencies, size: Dp, modifier: Modifier = Modi
 /** Dónde el letrero es el rectangular blanco («SPEED LIMIT»), con millas. */
 private val US_SIGN_COUNTRIES = setOf("US", "PR")
 
-private val SIGN_RED = Color(0xFFD62828)
+/** El rojo de los letreros (límite, alto, tope). */
+internal val SIGN_RED = Color(0xFFD62828)
 
 /** El letrero de EUA es más alto que ancho: alto = ancho × esto. */
 private const val US_SIGN_ASPECT = 1.2f
@@ -267,6 +463,9 @@ private const val US_SIGN_ASPECT = 1.2f
 /** El letrero en la guía y el mapa en grande; en tarjetas compactas y el widget, el chico. */
 internal val LIMIT_SIGN = 60.dp
 internal val LIMIT_SIGN_SMALL = 46.dp
+
+/** La distancia de la frase de «Probar la voz». */
+private const val VOICE_TEST_M = 200.0
 
 /** Ajustes → Apps → Navegación → Guía: el letrero del límite, cuándo se pone rojo, la voz y los avisos del camino. */
 @Composable
@@ -291,11 +490,57 @@ internal fun GuideSettings(d: Dependencies) {
                     stringResource(R.string.speed_beep), d.prefs.speedBeep, { d.prefs.speedBeep = it },
                     help = stringResource(R.string.speed_beep_help, way),
                 )
+                if (d.prefs.speedBeep) {
+                    val muted = com.irvingguerra.litedash.core.ui.LocalColors.current.textMuted
+                    val path = BeepPath.of(d.prefs.speedBeepPath)
+                    com.irvingguerra.litedash.core.ui.Label(stringResource(R.string.speed_beep_path), com.irvingguerra.litedash.core.ui.Typography.label, muted)
+                    val paths = listOf(BeepPath.MUSIC to stringResource(R.string.music), BeepPath.NAVIGATION to stringResource(R.string.tab_navigation))
+                    com.irvingguerra.litedash.core.ui.Segmented(paths, path, { d.prefs.speedBeepPath = it.name }, Modifier.fillMaxWidth(), check = true)
+                    com.irvingguerra.litedash.core.ui.Label(stringResource(R.string.speed_beep_path_help), com.irvingguerra.litedash.core.ui.Typography.small, muted)
+                    com.irvingguerra.litedash.core.ui.Label(stringResource(R.string.speed_beep_quiet), com.irvingguerra.litedash.core.ui.Typography.label, muted)
+                    val quiets = listOf(
+                        BeepQuiet.NEVER to stringResource(R.string.speed_beep_keep),
+                        BeepQuiet.S30 to stringResource(R.string.ago_seconds, 30),
+                        BeepQuiet.S60 to stringResource(R.string.ago_minutes, 1),
+                    )
+                    com.irvingguerra.litedash.core.ui.Segmented(quiets, BeepQuiet.of(d.prefs.speedBeepQuiet), { d.prefs.speedBeepQuiet = it.name }, Modifier.fillMaxWidth(), check = true)
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    val context = LocalContext.current.applicationContext
+                    com.irvingguerra.litedash.core.ui.Button(stringResource(R.string.speed_beep_test), { scope.launch { testBeep(context, path) } })
+                }
             }
         }
     }
     SettingsCard(stringResource(R.string.voice_guide), stringResource(R.string.voice_guide_help)) {
         com.irvingguerra.litedash.core.ui.SwitchRow(stringResource(R.string.voice_guide_on), d.prefs.voiceGuide, { d.prefs.voiceGuide = it })
+        // Sin motor de voz la guía se queda callada (#88): se dice aquí y se lleva a instalar o elegir uno.
+        val context = LocalContext.current
+        val engines = remember { mutableStateOf(true) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        // Al prenderla y al volver de los ajustes de Android se pregunta otra vez (fuera del hilo principal: es el
+        // PackageManager); apagada no se pregunta, el aviso no se ve.
+        val on = d.prefs.voiceGuide
+        androidx.lifecycle.compose.LifecycleResumeEffect(on) {
+            val asking = if (on) scope.launch { engines.value = withContext(Dispatchers.IO) { voiceEngines(context) }.isNotEmpty() } else null
+            onPauseOrDispose { asking?.cancel() }
+        }
+        if (on && engines.value) {
+            // Una vuelta de verdad, como la dice la guía.
+            val say = rememberVoiceTest()
+            val locale = currentLocale()
+            val line = "${spokenDistance(context, VOICE_TEST_M, d.prefs.units.miles, locale)}, ${guideResources().getString(R.string.guide_right)}"
+            com.irvingguerra.litedash.core.ui.Button(stringResource(R.string.voice_guide_test), { say(line) })
+        }
+        if (on && !engines.value) {
+            com.irvingguerra.litedash.core.ui.Label(stringResource(R.string.voice_guide_no_engine), com.irvingguerra.litedash.core.ui.Typography.small, com.irvingguerra.litedash.core.ui.LocalColors.current.danger)
+            // Pantallas con Ajustes recortados no traen la de texto a voz: entonces, los Ajustes de Android.
+            com.irvingguerra.litedash.core.ui.Button(stringResource(R.string.voice_guide_engine_settings), {
+                if (!openSystemScreen(context, android.content.Intent(VOICE_SETTINGS))) openSystemScreen(context, android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
+            })
+        }
+    }
+    SettingsCard(stringResource(R.string.guide_lanes), stringResource(R.string.guide_lanes_help)) {
+        com.irvingguerra.litedash.core.ui.SwitchRow(stringResource(R.string.guide_lanes_on), d.prefs.guideLanes, { d.prefs.guideLanes = it })
     }
     RoadAlertSettings(d)
 }

@@ -37,9 +37,9 @@ class FactoryTiresTest {
         assertEquals(244.75f, v.kpa[0]!!, 0.01f)
     }
 
-    @Test fun vin_primero() = assertEquals("Mitsubishi", ordered("JA32W8FV0AU000123").first().id)
+    @Test fun vin_primero() = assertEquals("Mitsubishi", ordered("JA32W8FV0AU000123", bodyNetwork = true).first().id)
 
-    @Test fun sin_vin_el_orden_de_siempre() = assertEquals(TireProfiles, ordered(null))
+    @Test fun sin_vin_el_orden_de_siempre() = assertEquals(TireProfiles.filterNot { it.otherBus }, ordered(null, bodyNetwork = true))
 
     @Test fun nissan_las_dos() {
         // 62 0E 26 8C → 140/4 = 35 psi; 62 02 01 80 → 128/4 = 32 psi.
@@ -76,5 +76,80 @@ class FactoryTiresTest {
         val d = bytes("221022", "621022A0A5AAAF")
         val v = profile("Subaru").decode(listOf(d))
         assertEquals(listOf(0xAF, 0xAA, 0xA0, 0xA5).map { it / 5f * 6.894757f }, v.kpa)
+    }
+
+    @Test fun jeep_481_capturas_reales_de_obdb() {
+        // Grand Cherokee (presión en d[0] × 0.398 psi) y Wrangler JL / Gladiator (d[1] ÷ 4 psi): cada captura en las cuatro.
+        val p = profile("Jeep")
+        val rows = java.io.File("src/test/resources/jeep-tpms-obdb.tsv").readLines().filterNot { it.startsWith("#") }
+        assertEquals(481, rows.size)
+        for (row in rows) {
+            val (car, lines, psi, temp) = row.split("\t")
+            val d = parseModuleReply("22" + car.takeLast(4), lines.split("|"))!!
+            val v = p.decode(List(4) { d })
+            val want = psi.toFloat()
+            if (want == 0f) assertNull(car, v.kpa[0]) else assertEquals(car, want * 6.89476f, v.kpa[0]!!, 0.5f)
+            val t = temp.toFloat()
+            if (t == -50f) assertNull(car, v.tempC[0]) else assertEquals(car, t, v.tempC[0])
+        }
+    }
+
+    @Test fun jeep_primero_con_su_vin() = assertEquals("Jeep", ordered("1C4HJXDG5JW000123", bodyNetwork = true).first().id)
+
+    @Test fun renegade_2016_contra_el_tablero() {
+        // Captura real (vLinker, ATSPB/ATCP18, RFHUB 18DAC7F1): tablero 2.3/2.3/2.1/2.3 bar con −1 °C afuera.
+        val raw = listOf(
+            "2240B1" to listOf("00B", "0:6240B1090200", "1:003A0183DC0200"),
+            "2240B2" to listOf("00B", "0:6240B2090200", "1:00390183DC0200"),
+            "2240B3" to listOf("00B", "0:6240B3082600", "1:00370183DC2600"),
+            "2240B4" to listOf("00B", "0:6240B408CB00", "1:00360182DCCB00"),
+        )
+        val v = profile("Jeep Renegade").decode(raw.map { (r, l) -> parseModuleReply(r, l)!! })
+        assertEquals(listOf(230.6f, 230.6f, 208.6f, 225.1f), v.kpa.map { Math.round(it!! * 10) / 10f })
+        assertEquals(listOf(-2f, -3f, -5f, -6f), v.tempC)
+    }
+
+    // D#93: con un ELM327 común la receta de la red de carrocería preguntaría por la red del motor: sin el interruptor
+    // nunca se prueba, ni con el VIN del Renegade.
+    @Test fun d93_renegade_solo_con_el_interruptor() {
+        assertEquals(false, ordered("1C4BU0000GP000123", bodyNetwork = false).any { it.otherBus })
+        assertEquals(false, ordered("ZACCJABT0GP000123", bodyNetwork = false).any { it.otherBus })
+        assertEquals(true, bodyNetworkCar("1C4BU0000GP000123"))
+        assertEquals(false, bodyNetworkCar("1C4HJXDG5JW000123"))
+        assertEquals(false, bodyNetworkCar(null))
+    }
+
+    // D#93 (reporte A1A386): el motor del Renegade habla CAN de 29 bits ("A7"); la 1.12.0 lo daba por «sin llantas» antes
+    // de probar su receta. Ahí solo se prueba la de otra red y al terminar se regresa al motor con su encabezado de 29.
+    @Test fun d93_renegade_con_el_motor_en_29_bits() {
+        assertEquals(true, canEngine("A7"))
+        assertEquals(true, wideEngine("A7"))
+        assertEquals(false, wideEngine("A6"))
+        assertEquals(false, canEngine("A3"))
+        assertEquals(listOf("Jeep Renegade"), ordered("1C4BU0000GP000123", bodyNetwork = true, wide = true).map { it.id })
+        assertEquals(emptyList<TireProfile>(), ordered("1C4BU0000GP000123", bodyNetwork = false, wide = true))
+        assertEquals(emptyList<TireProfile>(), ordered("JA32W8FV0AU000123", bodyNetwork = true, wide = true))
+        assertEquals(
+            listOf("ATSP7", "ATCP18", "ATSHDB33F1") + RESTORE_ENGINE.drop(1),
+            restoreFor(profile("Jeep Renegade"), "A7"),
+        )
+    }
+
+    @Test fun renegade_rechazo_del_modulo_no_cuenta() = assertNull(parseModuleReply("2240B1", listOf("7F2231")))
+
+    @Test fun renegade_solo_con_su_vin() {
+        assertEquals(false, ordered(null, bodyNetwork = true).any { it.id == "Jeep Renegade" })
+        assertEquals(false, ordered("1C4HJXDG5JW000123", bodyNetwork = true).any { it.id == "Jeep Renegade" })
+        assertEquals(false, ordered("JA32W8FV0AU000123", bodyNetwork = true).any { it.id == "Jeep Renegade" })
+        assertEquals(true, ordered("1C4BU0000GP000123", bodyNetwork = true).take(2).any { it.id == "Jeep Renegade" })
+        assertEquals(true, ordered("ZACCJABT0GP000123", bodyNetwork = true).first().id == "Jeep Renegade")
+    }
+
+    @Test fun renegade_regresa_al_protocolo_del_motor() {
+        val r = profile("Jeep Renegade")
+        assertEquals(listOf("ATSP6", "ATCP18") + RESTORE_ENGINE, restoreFor(r, "A6"))
+        assertEquals(listOf("ATSP8", "ATCP18") + RESTORE_ENGINE, restoreFor(r, "8"))
+        assertEquals("ATSP0", restoreFor(r, null).first())
+        assertEquals(RESTORE_ENGINE, restoreFor(profile("Jeep"), "A6"))
     }
 }

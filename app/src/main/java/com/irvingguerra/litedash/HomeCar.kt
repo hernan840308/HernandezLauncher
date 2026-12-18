@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -71,16 +73,20 @@ fun HomeCar(
         onStopOrDispose { visible = false }
     }
     val spin = pkg != null && d.prefs.carSpin && !covered && visible
-    CarTile(
-        name = d.prefs.carName ?: pkg?.name ?: stringResource(R.string.my_car),
-        color = color,
-        onClick = onClick,
-        modifier = modifier,
-        drawing = pkg?.let { p ->
-            { m -> CarTurntable(d.cars, p, d.prefs.carPaint, m, d.prefs.carAngle, { d.prefs.carAngle = it }, onReady, wheels, spin) }
-        },
-        hasFloor = pkg?.hasFloor == true,
-    )
+    val doors = rememberOpenDoors(d, shown = !LocalHomeCovered.current)
+    Box(modifier) {
+        CarTile(
+            name = d.prefs.carName ?: pkg?.name ?: stringResource(R.string.my_car),
+            color = color,
+            onClick = onClick,
+            modifier = Modifier.fillMaxSize(),
+            drawing = pkg?.let { p ->
+                { m -> CarTurntable(d.cars, p, d.prefs.carPaint, m, d.prefs.carAngle, { d.prefs.carAngle = it }, onReady, wheels, spin, d.prefs.carStageLook) }
+            },
+            hasFloor = pkg?.hasFloor == true,
+        )
+        DoorsNotice(doors, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+    }
 }
 
 /**
@@ -186,12 +192,13 @@ private fun Density.bigBox(width: Float, height: Float, insets: WindowInsets, di
 
 /**
  * El auto tiene un modelo 3D nuevo en el catálogo: un toque lo baja con la calidad
- * que tenía. El mismo aviso en el inicio y en Ajustes, con la descarga del repositorio.
+ * que tenía. El mismo aviso en el inicio y en Ajustes, con la descarga del repositorio. En el inicio lleva ✕ ([onClose]):
+ * se va hasta que vuelvas a abrir LiteDash (en Ajustes sigue).
  */
 @Composable
-fun CarUpdateNotice(cars: CarRepository, car: CarPackage, entry: CatalogEntry) {
+fun CarUpdateNotice(cars: CarRepository, car: CarPackage, entry: CatalogEntry, onClose: (() -> Unit)? = null) {
     if (!cars.isOutdated(car, entry)) return
-    Notice(stringResource(R.string.car_update_notice, car.name), Icons.car) {
+    Notice(stringResource(R.string.car_update_notice, car.name), Icons.car, onClose = onClose) {
         val progress = cars.downloading?.takeIf { it.first == car.id || it.first == CarRepository.ALL }?.second
         if (progress != null) {
             Label(stringResource(R.string.downloading, (progress * 100).toInt()), Typography.body, LocalColors.current.accent)

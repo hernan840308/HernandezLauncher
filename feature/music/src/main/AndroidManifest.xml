@@ -13,10 +13,6 @@
         <intent>
             <action android:name="android.intent.action.MEDIA_BUTTON" />
         </intent>
-        <!-- El servicio de comandos de las pantallas TopWay (solo para saber si está, en los reportes). -->
-        <intent>
-            <action android:name="com.tw.service.xt.CommandService.Bind" />
-        </intent>
         <!-- Apps de Bluetooth de marca (chip propio): para reconocer la familia en los reportes. -->
         <package android:name="com.syu.bt" />
         <package android:name="com.syu.ms" />
@@ -56,7 +52,9 @@
             Existe para que el usuario pueda dar "acceso a notificaciones": con
             ese permiso Android deja leer qué suena en otras apps. De los avisos
             solo se miran el de la app de navegación (la siguiente vuelta) y los
-            de las apps de Bluetooth y radio enlazadas (qué suena); no se guarda nada.
+            de las apps de Bluetooth y radio enlazadas (qué suena) y, con las
+            insignias prendidas, de qué app es cada aviso (sin leerlo); no se
+            guarda nada.
         -->
         <service
             android:name="com.irvingguerra.litedash.feature.musica.ServicioMusica"

@@ -258,11 +258,15 @@ private val DEFAULT_TRIP = setOf(RoadTrip.DISTANCE)
  * [com.irvingguerra.litedash.feature.dashboard.Tile.data]. Sin guardar (null), lo de Ajustes → Llantas.
  */
 object TileTires {
-    private const val KEY = "tires="
+    /** El nombre de la opción en [WidgetFlags] ("tires=on" / "tires=off"). */
+    const val NAME = "tires"
+    private const val KEY = "$NAME="
 
     fun parse(data: String): Boolean? = data.split(';').firstOrNull { it.startsWith(KEY) }?.let { it == "${KEY}on" }
 
-    fun encode(on: Boolean) = KEY + if (on) "on" else "off"
+    fun value(on: Boolean) = if (on) "on" else "off"
+
+    fun encode(on: Boolean) = KEY + value(on)
 }
 
 /**
@@ -370,6 +374,8 @@ private class GaugeParts(
     val fraction: () -> Float,
     /** Alto de lo que va al frente (0 = nada): la lectura sube un poco y se achica para no quedar detrás. */
     val frontSpace: Dp,
+    /** La etiqueta va junto a la unidad cuando no cabe debajo. */
+    val tagBeside: Boolean = false,
 )
 
 /** El número de la marca [i] ("" si no hay). */
@@ -403,6 +409,8 @@ fun GaugeCard(
     title: String = "",
     /** En una fila: arco a la derecha (velocímetro) en vez de anillo a la izquierda (medidores). */
     arc: Boolean = false,
+    /** Si la etiqueta no cabe debajo, va junto a la unidad («mpg · VIAJE»): para los medidores que la necesitan. */
+    tagBeside: Boolean = false,
 ) {
     val shown = remember { Animatable(0f) }
     LaunchedEffect(fraction) { shown.animateTo(fraction.coerceIn(0f, 1f), tween(250)) }
@@ -414,8 +422,8 @@ fun GaugeCard(
             val frontSpace = if (front != null && !compact) frontWidth / CAR_ASPECT else 0.dp
             // El mismo objeto mientras no cambie el aspecto: una lectura nueva (otro número) no rehace la caché de
             // dibujo de la escala, solo se anima la fracción.
-            val parts = remember(look, carColor, warning, ticks, labels, redFrom, frontSpace) {
-                GaugeParts(look, carColor, warning, ticks.coerceAtLeast(1), labels, redFrom.coerceIn(0f, 1f), { shown.value }, frontSpace)
+            val parts = remember(look, carColor, warning, ticks, labels, redFrom, frontSpace, tagBeside) {
+                GaugeParts(look, carColor, warning, ticks.coerceAtLeast(1), labels, redFrom.coerceIn(0f, 1f), { shown.value }, frontSpace, tagBeside)
             }
             // Digital y Barra se acomodan en lo que queda arriba de lo del frente.
             val above = maxHeight - frontSpace
@@ -493,11 +501,11 @@ private class Glow(private val center: Offset, private val radius: Float, privat
 
 /** El número grande, su unidad y la etiqueta (OBD, GPS…) debajo si cabe. */
 @Composable
-private fun Readout(number: String, unit: String, tag: String, size: Float, color: Color, showTag: Boolean, modifier: Modifier = Modifier) {
+private fun Readout(number: String, unit: String, tag: String, size: Float, color: Color, showTag: Boolean, beside: Boolean, modifier: Modifier = Modifier) {
     val c = LocalColors.current
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Label(number, Typography.clock.copy(fontSize = size.sp), maxLines = 1)
-        Label(unit, Typography.small, c.textMuted, maxLines = 1)
+        Label(if (beside && !showTag && tag.isNotEmpty()) "$unit · $tag" else unit, Typography.small, c.textMuted, maxLines = 1)
         if (showTag && tag.isNotEmpty()) Box(Modifier.padding(top = 6.dp)) { Label(tag, Typography.label, color, maxLines = 1) }
     }
 }
@@ -585,14 +593,14 @@ private fun NeedleGauge(number: String, unit: String, tag: String, p: GaugeParts
         }
     })
     // La lectura abajo del centro, donde la aguja no pasa.
-    if (!hub) Readout(number, unit, tag, (side.value * 0.13f).coerceIn(22f, 64f), p.readoutColor(c), side > 260.dp, Modifier.offset(y = side * 0.24f))
+    if (!hub) Readout(number, unit, tag, (side.value * 0.13f).coerceIn(22f, 64f), p.readoutColor(c), side > 260.dp, p.tagBeside, Modifier.offset(y = side * 0.24f))
 }
 
 @Composable
 private fun DigitalGauge(number: String, unit: String, tag: String, p: GaugeParts, width: Dp, height: Dp) {
     val c = LocalColors.current
     Column(Modifier.fillMaxSize().padding(bottom = p.frontSpace), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Readout(number, unit, tag, minOf(height.value * 0.45f, width.value * 0.3f).coerceIn(36f, 200f), p.readoutColor(c), p.showTag(height > 220.dp))
+        Readout(number, unit, tag, minOf(height.value * 0.45f, width.value * 0.3f).coerceIn(36f, 200f), p.readoutColor(c), p.showTag(height > 220.dp), p.tagBeside)
         Box(Modifier.height((height.value * 0.06f).coerceIn(6f, 12f).dp))
         Segments(p, Modifier.fillMaxWidth(0.86f).height((height.value * 0.06f).coerceIn(6f, 22f).dp), count = 24, wedge = false)
     }
@@ -647,7 +655,7 @@ private val GaugeParts.fills get() = frontSpace == 0.dp && look.style != GaugeSt
 @Composable
 private fun CenterReadout(number: String, unit: String, tag: String, p: GaugeParts, side: Dp) {
     val c = LocalColors.current
-    Readout(number, unit, tag, p.centerNumberSize(side), p.readoutColor(c), p.showTag(side > 220.dp), Modifier.offset(y = p.centerOffset(side)))
+    Readout(number, unit, tag, p.centerNumberSize(side), p.readoutColor(c), p.showTag(side > 220.dp), p.tagBeside, Modifier.offset(y = p.centerOffset(side)))
 }
 
 @Composable

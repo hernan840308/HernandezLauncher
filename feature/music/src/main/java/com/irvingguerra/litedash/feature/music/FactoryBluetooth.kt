@@ -73,7 +73,7 @@ internal abstract class FactoryBluetoothKind(
         val all: List<FactoryBluetoothKind> by lazy {
             listOf(
                 FytBluetooth, TopWayBluetooth, MicrontekBluetooth, ClinkwayBluetooth, GoodocomBluetooth,
-                AutochipsBluetooth, YfTechBluetooth, NwdBluetooth, JancarBluetooth, ReglinkBluetooth,
+                AutochipsBluetooth, YfTechBluetooth, NwdBluetooth, JancarBluetooth, ReglinkBluetooth, QfBluetooth,
             )
         }
 
@@ -228,7 +228,7 @@ internal object YfTechBluetooth : FactoryBluetoothKind(
 
 /**
  * NWD (Allwinner T3): su servicio de Bluetooth `com.bt.bc03` avisa la canción del celular (`ACTION_AVRCP_MUSIC_ID3`) y el
- * play/pausa por avisos `com.bt.*`, sin paquete. Documentado por CleanLauncher (@jhontandazo008); sin probar en una NWD real.
+ * play/pausa por avisos `com.bt.*`, sin paquete. Sin probar en una NWD real.
  */
 internal object NwdBluetooth : FactoryBluetoothKind(
     "nwd", HeadUnit.NWD,
@@ -256,3 +256,27 @@ internal object NwdBluetooth : FactoryBluetoothKind(
 internal object JancarBluetooth : FactoryBluetoothKind("jancar", HeadUnit.JANCAR, BrandBluetooth("com.jancar.bluetooth", HeadUnit.JANCAR))
 
 internal object ReglinkBluetooth : FactoryBluetoothKind("reglink", HeadUnit.REGLINK, BrandBluetooth("com.reglink.apps.bluetooth", HeadUnit.REGLINK))
+
+/**
+ * QF (TS10 y parecidas, `com.qf.bluetooth`): su app avisa la canción del celular (`com.qf.action.BT.MUSIC.INFO`, con
+ * `songName` y `songSinger`) y recibe play, pausa, siguiente y anterior por un aviso a su paquete ([QfBluetoothLink]).
+ * Protocolo de su app de fábrica; al final de la lista: no le quita el lugar a ninguna marca de antes.
+ * Sin probar en una QF real.
+ */
+internal object QfBluetooth : FactoryBluetoothKind("qf", HeadUnit.QF, BrandBluetooth(QfBluetoothLink.PACKAGE, HeadUnit.QF)) {
+    const val INFO = "com.qf.action.BT.MUSIC.INFO"
+
+    override val broadcasts = listOf(INFO)
+
+    /** Su aviso no trae el estado: solo avisa mientras suena (así lo lee Astra), así que con canción cuenta como sonando. */
+    override fun readBroadcast(action: String, extras: Map<String, Any?>): BroadcastMeta? {
+        if (action != INFO) return null
+        val title = extras.text("songName")
+        val artist = extras.text("songSinger")
+        return BroadcastMeta(
+            title = title, artist = artist,
+            playing = if (title != null || artist != null) true else null,
+            pkg = null, bluetooth = true,
+        )
+    }
+}

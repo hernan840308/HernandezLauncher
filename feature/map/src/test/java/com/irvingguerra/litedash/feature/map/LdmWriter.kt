@@ -20,6 +20,19 @@ internal object LdmWriter {
     /** Vuelta en el vértice original [via]: [kind] 0 = prohibida, 1 = obligatoria. */
     data class Turn(val via: Int, val inEdge: Int, val outEdge: Int, val kind: Int)
 
+    /**
+     * Marca del camino (como `marks` de armar_mapa.py, struct «<IHBBI»): en el tramo [target] (índice en la lista) a [pos]
+     * (0–65535 desde su vértice [Edge.a]) o, con [edge] = false, en el vértice original [target]; [type] (5 = radar),
+     * [sense] (0 cualquiera, 1 ida, 2 vuelta) y [value] (km/h de un radar).
+     */
+    data class Mark(val target: Int, val edge: Boolean, val pos: Int, val type: Int, val sense: Int = 0, val value: Int = 0, val text: String? = null)
+
+    /** Carriles de un tramo (como el perfil de armar_mapa.py): total, ida, vuelta, flechas de ida y vuelta, letrero. */
+    data class Lanes(
+        val total: Int = 0, val fwd: Int = 0, val bwd: Int = 0, val turnF: String? = null, val turnB: String? = null,
+        val dest: String? = null, val destRef: String? = null,
+    )
+
     fun cellOf(lat: Int, lon: Int): Int =
         ((lat / 1e6 + 90) / 0.01).toInt() * 65536 + ((lon / 1e6 + 180) / 0.01).toInt()
 
@@ -38,8 +51,17 @@ internal object LdmWriter {
         return Math.round(sum)
     }
 
-    /** Escribe el archivo; regresa el número nuevo de cada vértice original (ya ordenados por celda). */
-    fun write(file: File, vertices: List<IntArray>, edges: List<Edge>, turns: List<Turn>): IntArray {
+    /**
+     * Escribe el archivo; regresa el número nuevo de cada vértice original (ya ordenados por celda). Con [roundabouts]
+     * (índices de tramos) o [marks] sale un LDM1 sin dibujo, con perfiles (esos tramos llevan la bandera de glorieta) y
+     * sus marcas. [wideProfiles] = índice de perfil de 4 bytes (armar_mapa.py lo usa con más de 65 535 perfiles).
+     */
+    fun write(
+        file: File, vertices: List<IntArray>, edges: List<Edge>, turns: List<Turn>, roundabouts: Set<Int> = emptySet(),
+        marks: List<Mark> = emptyList(), wideProfiles: Boolean = false, lanes: Map<Int, Lanes> = emptyMap(), leftHand: Boolean = false,
+    ): IntArray {
+        val ldm1 = roundabouts.isNotEmpty() || marks.isNotEmpty() || lanes.isNotEmpty()
+        val base = if (ldm1) 128 else 64
         val order = vertices.indices.sortedWith(
             compareBy<Int>({ cellOf(vertices[it][0], vertices[it][1]) }, { vertices[it][0] }, { vertices[it][1] }),
         )
@@ -65,6 +87,10 @@ internal object LdmWriter {
             edgeRows += longArrayOf(lengthDm(e, vertices), e.cls.toLong(), e.maxKmh.toLong(), nm.toLong(), off.toLong())
         }
 
+        fun sid(t: String?): Int = if (t == null) -1 else nameId.getOrPut(t) { names += t; names.size - 1 }
+        val laneRows = lanes.entries.sortedBy { it.key }.map { (e, l) -> e to intArrayOf(sid(l.turnF), sid(l.turnB), sid(l.destRef), sid(l.dest)) }
+        val markText = marks.map { sid(it.text) }
+
         // Medias aristas por vértice nuevo (target, arista con bit 31, permisos).
         val out = Array(vertices.size) { ArrayList<IntArray>() }
         edges.forEachIndexed { ei, e ->
@@ -80,7 +106,7 @@ internal object LdmWriter {
         val body = Le()
         val sec = IntArray(7)
         // celdas
-        sec[0] = 64 + body.size()
+        sec[0] = base + body.size()
         var last = Int.MIN_VALUE
         for (i in order.indices) {
             val v = order[i]
@@ -89,9 +115,9 @@ internal object LdmWriter {
                 body.u32(c); body.u32(i); last = c
             }
         }
-        val cellCount = (64 + body.size() - sec[0]) / 8
+        val cellCount = (base + body.size() - sec[0]) / 8
         // vértices
-        sec[1] = 64 + body.size()
+        sec[1] = base + body.size()
         var first = 0
         for (i in order.indices) {
             val v = order[i]
@@ -99,37 +125,75 @@ internal object LdmWriter {
             first += out[i].size
         }
         // medias
-        sec[2] = 64 + body.size()
+        sec[2] = base + body.size()
         for (lst in out) for (h in lst) {
             body.u32(h[0]); body.u32(h[1]); body.u8(h[2])
         }
         // aristas
-        sec[3] = 64 + body.size()
+        sec[3] = base + body.size()
         for (r in edgeRows) {
             body.u32(r[0].toInt()); body.u8(r[1].toInt()); body.u8(r[2].toInt()); body.u32(r[3].toInt()); body.u32(r[4].toInt())
         }
         // forma
-        sec[4] = 64 + body.size()
+        sec[4] = base + body.size()
         body.bytes(shape.toByteArray())
         // nombres
-        sec[5] = 64 + body.size()
+        sec[5] = base + body.size()
         val blob = ByteArrayOutputStream()
         val offs = names.map { s -> blob.size().also { blob.write(s.toByteArray(Charsets.UTF_8)) } }
         body.u32(names.size)
         offs.forEach { body.u32(it) }
         body.bytes(blob.toByteArray())
         // vueltas
-        sec[6] = 64 + body.size()
+        sec[6] = base + body.size()
         for (t in mapped) {
             body.u32(t[0]); body.u32(t[1]); body.u32(t[2]); body.u8(t[3])
         }
 
+        // perfiles (LDM1): por tramo, 0 = nada o 1 = glorieta; el renglón 0 vacío y el 1 con la bandera
+        var oEdgeProfile = 0
+        var oProfiles = 0
+        if (ldm1) {
+            oEdgeProfile = base + body.size()
+            val laneRow = laneRows.mapIndexed { i, (e, _) -> e to i + 2 }.toMap()
+            for (e in edges.indices) {
+                val p = laneRow[e] ?: if (e in roundabouts) 1 else 0
+                if (wideProfiles) body.u32(p) else body.u16(p)
+            }
+            oProfiles = base + body.size()
+            for (flags in intArrayOf(0, 1)) {
+                body.u8(flags)
+                repeat(7) { body.u8(0) }
+                repeat(5) { body.u32(-1) }
+            }
+            // Un renglón por tramo con carriles: banderas, capa, total, ida, vuelta, ancho, relleno y los 5 textos.
+            for ((e, t) in laneRows) {
+                val l = lanes.getValue(e)
+                body.u8(if (e in roundabouts) 1 else 0); body.u8(0); body.u8(l.total); body.u8(l.fwd); body.u8(l.bwd); body.u8(0); body.u16(0)
+                body.u32(t[0]); body.u32(t[1]); body.u32(-1); body.u32(t[3]); body.u32(t[2])
+            }
+        }
+
+        // marcas (LDM1): ordenadas por destino (el tramo con el bit 31, sin signo), sin texto
+        val oMarks = base + body.size()
+        val rows = marks.mapIndexed { i, m -> Triple(if (m.edge) (m.target.toLong() or 0x80000000L) else index[m.target].toLong(), m, markText[i]) }.sortedBy { it.first }
+        for ((dest, m, t) in rows) {
+            body.u32(dest.toInt()); body.u16(m.pos); body.u8(m.type or (m.sense shl 6)); body.u8(m.value); body.u32(t)
+        }
+
         val head = Le()
-        head.bytes("LDM0".toByteArray(Charsets.US_ASCII))
-        head.u16(0); head.u16(0)
+        head.bytes((if (ldm1) "LDM1" else "LDM0").toByteArray(Charsets.US_ASCII))
+        head.u16(if (ldm1) 1 else 0); head.u16(0)
         for (c in intArrayOf(cellCount, vertices.size, out.sumOf { it.size }, edges.size, names.size, mapped.size)) head.u32(c)
         for (o in sec) head.u32(o)
-        while (head.size() < 64) head.u8(0)
+        if (ldm1) {
+            head.u32(0) // fecha de OSM
+            head.u32(2 + laneRows.size) // perfiles
+            head.u32(marks.size) // marcas
+            head.u32(oEdgeProfile); head.u32(oProfiles); head.u32(oMarks)
+            head.u8(if (wideProfiles) 4 else 2); head.u8(if (leftHand) 1 else 0) // ancho del índice de perfil; 1 = por la izquierda
+        }
+        while (head.size() < base) head.u8(0)
         file.writeBytes(head.toByteArray() + body.toByteArray())
         return index
     }

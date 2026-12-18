@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -47,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -252,11 +255,51 @@ fun Label(
     maxLines: Int = Int.MAX_VALUE,
     modifier: Modifier = Modifier,
 ) {
-    BasicText(text, modifier, style = style.copy(color = color), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    BasicText(text, modifier, style = style.copy(color = color, shadow = style.shadow ?: LocalTextShadow.current), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
+
+/**
+ * La sombra que lleva el texto de adentro (null = ninguna). La pone la tarjeta de vidrio en tema oscuro: con fotos
+ * cargadas o manchas claras detrás, el texto blanco se sigue leyendo sin cerrar tanto el vidrio.
+ */
+val LocalTextShadow = compositionLocalOf<Shadow?> { null }
+
+/** La sombra del texto sobre vidrio oscuro: suave, apenas caída. */
+private fun glassTextShadow(density: Density) = with(density) {
+    Shadow(Color.Black.copy(alpha = TEXT_SHADOW_ALPHA), Offset(0f, TEXT_SHADOW_DROP.toPx()), TEXT_SHADOW_BLUR.toPx())
+}
+
+/**
+ * Lo de adentro va sobre un relleno propio que tapa lo de atrás ([solid]: un botón lleno, una pastilla, el mapa): sin la
+ * sombra del vidrio, que solo le sirve al texto que va directo sobre tu fondo; sobre un relleno ensucia (más el texto
+ * oscuro sobre claro). Con un relleno translúcido el texto sigue sobre tu fondo y la conserva.
+ */
+@Composable
+fun OnSolid(solid: Boolean = true, content: @Composable () -> Unit) {
+    // Sin relleno sólido no hace falta proveer nada: la sombra de afuera sigue igual.
+    if (solid) CompositionLocalProvider(LocalTextShadow provides null, content = content) else content()
+}
+
+/** Si este relleno tapa lo de atrás (opaco o casi): lo de encima va [OnSolid]. */
+val Color.solid: Boolean get() = alpha >= SOLID_FILL
+
+private const val SOLID_FILL = 0.7f
+
+private const val TEXT_SHADOW_ALPHA = 0.45f
+private val TEXT_SHADOW_DROP = 1.dp
+private val TEXT_SHADOW_BLUR = 3.dp
 
 /** La pieza del tablero va sin fondo de tarjeta: [Card] queda transparente (lo de adentro se ve igual). */
 val LocalPlainCard = compositionLocalOf { false }
+
+/**
+ * La [Card] de un widget que antes de la 1.11 nunca llevó tarjeta (Reloj, Volumen): sin tarjeta se dibuja tal cual era,
+ * con los colores y la orilla de siempre (sin los colores ni el recorte de [Card]).
+ */
+@Composable
+fun CardOrBare(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    if (LocalPlainCard.current) Box(modifier, content = content) else Card(modifier, content = content)
+}
 
 /**
  * Tarjeta base de toda la app, con esquinas [Radius.card]: lisa o de vidrio según la piel ([LocalCardLook]) y del
@@ -281,7 +324,9 @@ fun Card(
     if (onClick != null) m = m.clickable(onClick = onClick)
     // Una vez por tema y piel, no en cada dibujo (un valor nuevo haría releer los colores a todo lo de adentro).
     val inner = remember(c, look.style, plain) { contentColors(c, look, plain) }
-    Box(m) { CompositionLocalProvider(LocalColors provides inner) { content() } }
+    val density = LocalDensity.current
+    val shadow = remember(c.dark, look.style, plain, density) { if (!plain && look.style.see && c.dark) glassTextShadow(density) else null }
+    Box(m) { CompositionLocalProvider(LocalColors provides inner, LocalTextShadow provides shadow) { content() } }
 }
 
 /**
@@ -314,15 +359,16 @@ fun IconButton(
 fun Button(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true) {
     val c = LocalColors.current
     val shape = RoundedCornerShape(Radius.inner)
+    val fill = if (primary) c.primary else c.surfaceHigh
     Box(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
             .clip(shape)
-            .background(if (primary) c.primary else c.surfaceHigh)
+            .background(fill)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Label(text, Typography.body.copy(fontWeight = FontWeight.SemiBold), if (primary) c.onPrimary else c.text, 1) }
+    ) { OnSolid(fill.solid) { Label(text, Typography.body.copy(fontWeight = FontWeight.SemiBold), if (primary) c.onPrimary else c.text, 1) } }
 }
 
 /**
@@ -409,6 +455,8 @@ fun TextInput(
     icon: Boolean = false,
     compact: Boolean = false,
     onDone: (() -> Unit)? = null,
+    /** Teclado con números (y punto) en vez de letras. */
+    number: Boolean = false,
 ) {
     val c = LocalColors.current
     val shape = if (compact) CircleShape else RoundedCornerShape(Radius.card)
@@ -430,7 +478,7 @@ fun TextInput(
                 textStyle = Typography.body.copy(color = c.text),
                 singleLine = true,
                 cursorBrush = SolidColor(c.accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Decimal else KeyboardType.Unspecified, imeAction = ImeAction.Done),
                 keyboardActions = onDone?.let { done -> KeyboardActions(onDone = { done() }) } ?: KeyboardActions.Default,
             )
         }

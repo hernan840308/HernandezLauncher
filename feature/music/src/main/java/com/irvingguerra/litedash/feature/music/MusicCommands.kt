@@ -181,15 +181,27 @@ internal fun MusicRepository.skip(lens: Lens, forward: Boolean) {
 /**
  * La música del celular por la pantalla, sin abrir su app de Bluetooth de fábrica (nunca el Bluetooth de Android). True =
  * se mandó por ahí.
+ * - FYT: por el módulo Bluetooth de `com.syu.ms` ([FytBluetoothLink]), si está conectado (play/pausa solo sabiendo si suena).
  * - NWD: por su servicio de Bluetooth ([NwdBluetoothLink]).
  * - TopWay con `com.tw.bt` (#68): como tecla al MCU ([TopWayBluetoothKeys]), solo si la pieza ya muestra su canción (su
  *   sesión no atiende órdenes); sin canción sigue como antes (reporte E48170).
+ * - QF: por el aviso que escucha su app ([QfBluetoothLink]).
  */
 private fun MusicRepository.throughFactoryBluetooth(pkg: String?, lens: Lens, command: Command): Boolean {
     if (pkg == null || pkg == avrcpPackage || sourceOf(pkg) != SourceKind.BLUETOOTH) return false
+    // Sin armar aún ([MusicRepository.warmUp]) no está conectado: no se arma aquí, en el hilo principal.
+    if (fytReady && fytBluetooth?.music(command) == true) {
+        trace("${command.label} $pkg: módulo bluetooth fyt")
+        return true
+    }
     nwdBluetooth?.let { link ->
         link.music(command)
         trace("${command.label} $pkg: servicio bluetooth nwd")
+        return true
+    }
+    qfBluetooth?.let { link ->
+        link.music(command)
+        trace("${command.label} $pkg: aviso bluetooth qf")
         return true
     }
     if (pkg == HeadUnit.TOPWAY_BLUETOOTH && lens.song != null && topWayKeys.usable) {

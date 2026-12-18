@@ -52,4 +52,26 @@
     <string name="phone_job_unexpected">หน้าจอไม่ได้ขอไฟล์นั้น</string>
     <string name="phone_job_busy">หน้าจอกำลังดาวน์โหลดอย่างอื่น ลองอีกครั้งในอีกสักครู่</string>
     <string name="phone_job_install_failed">หน้าจอติดตั้งไม่ได้</string>
+    <string name="tile_phone_screen">หน้าจอโทรศัพท์</string>
+    <string name="tile_phone_screen_help">สิ่งที่อยู่บนโทรศัพท์ของคุณ ผ่าน LiteDash Connect ดูได้อย่างเดียว</string>
+    <string name="phone_screen_pair">จับคู่โทรศัพท์ใน การตั้งค่า → โทรศัพท์</string>
+    <string name="phone_screen_offline">เปิด LiteDash Connect บนโทรศัพท์</string>
+    <string name="phone_screen_update">อัปเดต LiteDash Connect เพื่อดูที่นี่</string>
+    <string name="phone_screen_start">แตะ “Show” ใน LiteDash Connect</string>
+    <string name="phone_screen_loading">กำลังเชื่อมต่อ…</string>
+    <string name="phone_screen_notice">ใช้สำหรับแผนที่และเพลง</string>
+    <string name="option_phone_screen_view">ภาพ</string>
+    <string name="option_phone_screen_fit">เต็มภาพ</string>
+    <string name="option_phone_screen_fill">เต็มวิดเจ็ต</string>
+    <string name="tile_app_window">แอปในหน้าต่าง</string>
+    <string name="tile_app_window_help">Waze, Maps หรือแอปใดก็ได้ แสดงสดในวิดเจ็ต หน้าจอของคุณต้องรองรับหน้าต่างรูปแบบอิสระ</string>
+    <string name="app_window_open">แตะเพื่อเปิด %1$s</string>
+    <string name="app_window_failed">%1$s ไม่ได้เปิดในหน้าต่าง แตะเพื่อลองอีกครั้ง</string>
+    <string name="app_window_outside">%1$s เปิดอยู่แล้ว ปิดในแอปล่าสุดแล้วแตะที่นี่</string>
+    <string name="app_window_busy">หน้านี้มีแอปในหน้าต่างอยู่แล้ว</string>
+    <string name="app_window_small">ขยายวิดเจ็ตให้ใหญ่ขึ้น</string>
+    <string name="app_window_off_title">หน้าจอของคุณปิดหน้าต่างรูปแบบอิสระไว้</string>
+    <string name="app_window_off_steps">ใน ตัวเลือกสำหรับนักพัฒนาซอฟต์แวร์ ให้เปิด “เปิดใช้หน้าต่างรูปแบบอิสระ” แล้วรีสตาร์ทหน้าจอ</string>
+    <string name="app_window_developer">ตัวเลือกสำหรับนักพัฒนาซอฟต์แวร์</string>
+    <string name="app_window_try">ลองอยู่ดี</string>
 </resources>

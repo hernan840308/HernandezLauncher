@@ -3,6 +3,12 @@
     <string name="tile_map">Kaart</string>
     <string name="tile_map_help">OpenStreetMap met je positie · gebruikt gps alleen als hij in beeld is</string>
     <string name="map_waiting">Je locatie zoeken…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Je locatie zoeken… (%1$d satelliet)</item>
+        <item quantity="other">Je locatie zoeken… (%1$d satellieten)</item>
+    </plurals>
+    <string name="map_location_off">Android-locatie staat uit: zet hem aan zodat de kaart je kan vinden.</string>
+    <string name="map_precise_missing">Precieze locatie ontbreekt: met een geschatte locatie vindt de kaart je misschien niet.</string>
     <string name="map_customize">Kaart aanpassen</string>
     <string name="map_orientation">Oriëntatie</string>
     <string name="map_north">Automatisch</string>
@@ -23,6 +29,8 @@
     <string name="map_palette_custom">Eigen kleur</string>
     <string name="map_route_flow">Route animeren</string>
     <string name="map_route_flow_help">De pijlen op de route stromen in je rijrichting. Op schermen met weinig geheugen staan ze stil.</string>
+    <string name="map_cross">Zijstraten</string>
+    <string name="map_cross_help">Namen van de straten die je zo kruist, op de kaart tijdens het rijden. Ze komen uit je offline kaarten.</string>
     <string name="map_offline">Offline</string>
     <string name="map_offline_help">Bewaar de kaart van een zone om hem zonder internet te zien. Download je provincie om te zoeken en routes te plannen.</string>
     <string name="map_offline_here">Jouw zone</string>
@@ -67,6 +75,9 @@
     <string name="map_offline_by_state">Per provincie</string>
     <string name="map_offline_by_zone">Per zone</string>
     <string name="map_request_country">Staat je land er niet bij? Vraag het aan</string>
+    <string name="map_pack_no_match">We konden „%1$s” niet vinden. Probeer de naam van je provincie of je land.</string>
+    <string name="map_request_found">Staat al in LiteDash, je hoeft het niet aan te vragen:</string>
+    <string name="map_request_see_states">Bekijk de provincies</string>
     <string name="search_hint">Waarheen?</string>
     <string name="search_clear">Wissen</string>
     <string name="search_recent">Recent</string>
@@ -198,6 +209,7 @@
     <string name="guide_view_car">Autoweergave</string>
     <string name="guide_roundabout">Neem op de rotonde afslag %1$d</string>
     <string name="guide_roundabout_onto">Neem op de rotonde afslag %1$d naar %2$s</string>
+    <string name="guide_roundabout_enter">Rij de rotonde op</string>
     <string name="map_you">Je positie</string>
     <string name="map_you_arrow">Pijl</string>
     <string name="map_you_car">Je auto</string>
@@ -211,20 +223,36 @@
     <string name="speed_alert_off">Nooit</string>
     <string name="speed_alert_at">Bij de limiet</string>
     <string name="speed_beep">Piepen bij overschrijden</string>
-    <string name="speed_beep_help">Eén piep als het bord rood wordt, en elke 5 seconden nog een als je %1$s harder rijdt.</string>
+    <string name="speed_beep_help">Eén piep als het bord rood wordt, en elke 5 seconden nog een als je nog %1$s harder rijdt.</string>
+    <string name="speed_beep_test">Piep testen</string>
+    <string name="speed_beep_path">De piep klinkt via</string>
+    <string name="speed_beep_path_help">Hoor je hem niet boven de fabrieksradio uit, probeer dan Navigatie.</string>
+    <string name="speed_beep_quiet">Herhaalde piepjes dempen na</string>
+    <string name="speed_beep_keep">Blijf piepen</string>
     <string name="speed_limit_sign">Snelheidslimiet: %1$s</string>
     <string name="road_alerts_title">Meldingen onderweg</string>
     <string name="road_alerts_help">Waarschuwt tijdens het navigeren voor wat er op je route komt, op basis van je gedownloade kaarten.</string>
     <string name="road_alert_stop">Stopborden</string>
     <string name="road_alert_bump">Verkeersdrempels</string>
     <string name="road_alert_camera">Flitspalen</string>
-    <string name="road_alert_camera_help">In sommige landen zijn flitspaalwaarschuwingen niet toegestaan: controleer dit voordat je het aanzet.</string>
+    <string name="road_alert_camera_help">Flitspalen staan ook op de kaart en worden met gesproken begeleiding aan ook zonder route gemeld. In sommige landen zijn flitspaalwaarschuwingen niet toegestaan: controleer dit voordat je het aanzet.</string>
     <string name="road_alert_toll">Tolpoorten</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">TOL</string>
     <string name="voice_guide">Gesproken begeleiding</string>
     <string name="voice_guide_help">Spreekt de afslagen, de aankomst en de meldingen onderweg uit met de stem van je scherm en zet de muziek zachter terwijl hij praat.</string>
     <string name="voice_guide_on">Spreken tijdens navigatie</string>
+    <string name="guide_lanes">Rijstroken</string>
+    <string name="guide_lanes_help">Laat voor elke afslag zien welke rijstrook je moet nemen en de borden van de afritten. Het komt uit je gedownloade kaarten en de online route; waar de kaart geen pijlen heeft, wordt het afgeleid uit de afslag.</string>
+    <string name="guide_lanes_on">Rijstroken tonen</string>
+    <string name="guide_exit_number">Afrit %1$s</string>
+    <string name="guide_lanes_keep_right">gebruik de rechterrijstrook</string>
+    <string name="guide_lanes_keep_left">gebruik de linkerrijstrook</string>
+    <string name="guide_lanes_keep_right_n">gebruik de rechter %1$d rijstroken</string>
+    <string name="guide_lanes_keep_left_n">gebruik de linker %1$d rijstroken</string>
+    <string name="voice_guide_no_engine">Op je scherm is geen tekst-naar-spraakengine geïnstalleerd, dus de navigatie kan niet spreken. Installeer er een (bijvoorbeeld Speech Services by Google) en kies hem in Android.</string>
+    <string name="voice_guide_engine_settings">Spraakinstellingen van Android</string>
+    <string name="voice_guide_test">Stem testen</string>
     <string name="voice_in_m">Over %1$d meter</string>
     <string name="voice_in_km">Over %1$s kilometer</string>
     <string name="voice_in_ft">Over %1$d voet</string>
@@ -233,4 +261,5 @@
     <string name="voice_alert_bump">Let op, verkeersdrempel</string>
     <string name="voice_alert_camera">Let op, flitspaal</string>
     <string name="voice_alert_toll">Let op, tolpoort</string>
+    <string name="offline_delete_failed">Verwijderen is niet gelukt. Maak ruimte vrij op het scherm en probeer het opnieuw.</string>
 </resources>

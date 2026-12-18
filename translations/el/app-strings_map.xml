@@ -3,6 +3,12 @@
     <string name="tile_map">Χάρτης</string>
     <string name="tile_map_help">OpenStreetMap με τη θέση σας · χρησιμοποιεί GPS μόνο όταν φαίνεται</string>
     <string name="map_waiting">Εντοπισμός θέσης…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Εντοπισμός θέσης… (%1$d δορυφόρος)</item>
+        <item quantity="other">Εντοπισμός θέσης… (%1$d δορυφόροι)</item>
+    </plurals>
+    <string name="map_location_off">Η τοποθεσία του Android είναι απενεργοποιημένη: ενεργοποιήστε την για να σας βρει ο χάρτης.</string>
+    <string name="map_precise_missing">Λείπει η ακριβής τοποθεσία: με την κατά προσέγγιση ο χάρτης μπορεί να μη σας βρει.</string>
     <string name="map_customize">Προσαρμογή χάρτη</string>
     <string name="map_orientation">Προσανατολισμός</string>
     <string name="map_north">Αυτόματα</string>
@@ -23,6 +29,8 @@
     <string name="map_palette_custom">Δικό μου χρώμα</string>
     <string name="map_route_flow">Κίνηση διαδρομής</string>
     <string name="map_route_flow_help">Τα βέλη της διαδρομής κινούνται προς τα εκεί που πας. Σε οθόνες με λίγη μνήμη μένουν ακίνητα.</string>
+    <string name="map_cross">Κάθετοι δρόμοι</string>
+    <string name="map_cross_help">Τα ονόματα των δρόμων που θα διασχίσεις, στον χάρτη ενώ οδηγείς. Έρχονται από τους χάρτες σου εκτός σύνδεσης.</string>
     <string name="map_offline">Εκτός σύνδεσης</string>
     <string name="map_offline_help">Αποθηκεύστε τον χάρτη μιας ζώνης για να τον βλέπετε χωρίς internet. Για αναζήτηση και διαδρομές, κατεβάστε την περιφέρειά σας.</string>
     <string name="map_offline_here">Η ζώνη σας</string>
@@ -67,6 +75,9 @@
     <string name="map_offline_by_state">Ανά περιφέρεια</string>
     <string name="map_offline_by_zone">Ανά ζώνη</string>
     <string name="map_request_country">Λείπει η χώρα σου; Ζήτησέ την</string>
+    <string name="map_pack_no_match">Δεν βρήκαμε «%1$s». Δοκιμάστε το όνομα της περιφέρειας ή της χώρας σας.</string>
+    <string name="map_request_found">Υπάρχει ήδη στο LiteDash, δεν χρειάζεται να το ζητήσεις:</string>
+    <string name="map_request_see_states">Δείτε τις περιφέρειές της</string>
     <string name="search_hint">Πού πάτε;</string>
     <string name="search_clear">Εκκαθάριση</string>
     <string name="search_recent">Πρόσφατα</string>
@@ -198,6 +209,7 @@
     <string name="guide_view_car">Προβολή αυτοκινήτου</string>
     <string name="guide_roundabout">Στον κυκλικό κόμβο, πάρτε την έξοδο %1$d</string>
     <string name="guide_roundabout_onto">Στον κυκλικό κόμβο, πάρτε την έξοδο %1$d προς %2$s</string>
+    <string name="guide_roundabout_enter">Μπείτε στον κυκλικό κόμβο</string>
     <string name="map_you">Η θέση σας</string>
     <string name="map_you_arrow">Βέλος</string>
     <string name="map_you_car">Το αυτοκίνητό σας</string>
@@ -211,20 +223,36 @@
     <string name="speed_alert_off">Ποτέ</string>
     <string name="speed_alert_at">Στο όριο</string>
     <string name="speed_beep">Ήχος όταν ξεπερνάς το όριο</string>
-    <string name="speed_beep_help">Ένας ήχος όταν η πινακίδα γίνει κόκκινη και άλλος κάθε 5 δευτερόλεπτα αν πας %1$s πιο πάνω.</string>
+    <string name="speed_beep_help">Ένας ήχος όταν η πινακίδα γίνει κόκκινη και άλλος κάθε 5 δευτερόλεπτα αν πας ακόμη %1$s πιο γρήγορα.</string>
+    <string name="speed_beep_test">Δοκιμή ήχου</string>
+    <string name="speed_beep_path">Ο ήχος παίζει μέσω</string>
+    <string name="speed_beep_path_help">Αν δεν τον ακούς πάνω από το εργοστασιακό ραδιόφωνο, δοκίμασε Πλοήγηση.</string>
+    <string name="speed_beep_quiet">Σίγαση επαναλαμβανόμενων ήχων μετά από</string>
+    <string name="speed_beep_keep">Συνέχισε τον ήχο</string>
     <string name="speed_limit_sign">Όριο ταχύτητας: %1$s</string>
     <string name="road_alerts_title">Ειδοποιήσεις στον δρόμο</string>
     <string name="road_alerts_help">Κατά την πλοήγηση, προειδοποιεί για ό,τι έρχεται στη διαδρομή σου από τους χάρτες που κατέβασες.</string>
     <string name="road_alert_stop">Πινακίδες STOP</string>
     <string name="road_alert_bump">Σαμαράκια</string>
     <string name="road_alert_camera">Κάμερες ταχύτητας</string>
-    <string name="road_alert_camera_help">Σε ορισμένες χώρες οι ειδοποιήσεις για κάμερες δεν επιτρέπονται: έλεγξε πριν το ενεργοποιήσεις.</string>
+    <string name="road_alert_camera_help">Οι κάμερες φαίνονται και στον χάρτη και, με τη φωνητική καθοδήγηση ενεργή, ανακοινώνονται ακόμη και χωρίς διαδρομή. Σε ορισμένες χώρες οι ειδοποιήσεις για κάμερες δεν επιτρέπονται: έλεγξε πριν το ενεργοποιήσεις.</string>
     <string name="road_alert_toll">Διόδια</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">ΔΙΟΔΙΑ</string>
     <string name="voice_guide">Φωνητική καθοδήγηση</string>
     <string name="voice_guide_help">Λέει τις στροφές, την άφιξη και τις ειδοποιήσεις του δρόμου με τη φωνή της οθόνης σου, χαμηλώνοντας τη μουσική όσο μιλάει.</string>
     <string name="voice_guide_on">Ομιλία κατά την πλοήγηση</string>
+    <string name="guide_lanes">Λωρίδες</string>
+    <string name="guide_lanes_help">Πριν από κάθε στροφή δείχνει ποια λωρίδα να πάρεις και τις πινακίδες των εξόδων. Προέρχεται από τους χάρτες που κατέβασες και από τη διαδρομή στο διαδίκτυο· όπου ο χάρτης δεν έχει βέλη, βγαίνει από τη στροφή.</string>
+    <string name="guide_lanes_on">Εμφάνιση λωρίδων</string>
+    <string name="guide_exit_number">Έξοδος %1$s</string>
+    <string name="guide_lanes_keep_right">πάρε τη δεξιά λωρίδα</string>
+    <string name="guide_lanes_keep_left">πάρε την αριστερή λωρίδα</string>
+    <string name="guide_lanes_keep_right_n">πάρε τις %1$d δεξιές λωρίδες</string>
+    <string name="guide_lanes_keep_left_n">πάρε τις %1$d αριστερές λωρίδες</string>
+    <string name="voice_guide_no_engine">Η οθόνη σου δεν έχει εγκατεστημένη μηχανή μετατροπής κειμένου σε ομιλία, οπότε η πλοήγηση δεν μπορεί να μιλήσει. Εγκατάστησε μία (για παράδειγμα, Speech Services by Google) και επίλεξέ την στο Android.</string>
+    <string name="voice_guide_engine_settings">Ρυθμίσεις φωνής του Android</string>
+    <string name="voice_guide_test">Δοκιμή φωνής</string>
     <string name="voice_in_m">Σε %1$d μέτρα</string>
     <string name="voice_in_km">Σε %1$s χιλιόμετρα</string>
     <string name="voice_in_ft">Σε %1$d πόδια</string>
@@ -233,4 +261,5 @@
     <string name="voice_alert_bump">Σαμαράκι μπροστά</string>
     <string name="voice_alert_camera">Κάμερα ταχύτητας μπροστά</string>
     <string name="voice_alert_toll">Διόδια μπροστά</string>
+    <string name="offline_delete_failed">Δεν ήταν δυνατή η διαγραφή. Ελευθερώστε χώρο στην οθόνη και δοκιμάστε ξανά.</string>
 </resources>

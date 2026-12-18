@@ -7,18 +7,26 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
 import java.net.SocketTimeoutException
 import java.util.concurrent.CancellationException
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -83,10 +91,22 @@ class BluetoothLink(
                 continue
             }
             socket = s
+            val timedOut = AtomicBoolean(false)
             try {
                 // Se canceló mientras se creaba: [close] aún no lo veía.
                 if (cancelled) throw CancellationException()
-                s.connect()
+                // connect() no tiene tope: si no regresa, se cierra el socket desde otro hilo y truena como un fallo normal.
+                val watchdog = CONNECT_WATCHDOG.schedule({
+                    timedOut.set(true)
+                    // En su propio hilo: si la pila está colgada y el cierre también se traba, los demás topes siguen.
+                    Thread({ closeQuietly(s) }, "obd-bt-close").apply { isDaemon = true }.start()
+                }, ObdTiming.BT_CONNECT_MS, TimeUnit.MILLISECONDS)
+                try {
+                    s.connect()
+                } finally {
+                    watchdog.cancel(false)
+                }
+                if (timedOut.get()) throw IOException("connect sin respuesta en ${ObdTiming.BT_CONNECT_MS / 1000} s")
                 used = kind
                 return
             } catch (x: CancellationException) {
@@ -98,6 +118,12 @@ class BluetoothLink(
                 socket = null
                 closeQuietly(s)
                 if (cancelled) throw CancellationException()
+                // Colgado = la pila no contesta: probar las otras formas sería esperar otros 20 s cada una.
+                if (timedOut.get()) throw ObdException(
+                    ObdError.ADAPTER_UNREACHABLE,
+                    "connect sin respuesta en ${ObdTiming.BT_CONNECT_MS / 1000} s ($kind)",
+                    x,
+                )
                 first = first ?: x
             }
         }
@@ -112,6 +138,13 @@ class BluetoothLink(
     override fun close() {
         cancelled = true
         socket?.close()
+    }
+
+    private companion object {
+        /** Un solo hilo para los topes de connect(): duerme casi siempre. */
+        val CONNECT_WATCHDOG: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
+            Thread(r, "obd-bt-watchdog").apply { isDaemon = true }
+        }
     }
 
     /** Seguro, inseguro (varios clones solo aceptan ese) y, de último, el canal 1 sin buscar el servicio. */
@@ -132,19 +165,71 @@ class BluetoothLink(
 }
 
 /** ELM327 por Wi-Fi (suelen ser 192.168.0.10:35000); también el simulador de pruebas. [close] corta el intento. */
-class WifiLink(private val host: String, private val port: Int) : ElmLink {
+class WifiLink(private val context: Context, private val host: String, private val port: Int) : ElmLink {
     private val socket = Socket()
     override val input: InputStream get() = socket.getInputStream()
     override val output: OutputStream get() = socket.getOutputStream()
 
+    /** Para el reporte: si el socket se amarró al Wi‑Fi del adaptador porque no era la red por defecto. */
+    var via: String? = null
+        private set
+
+    /** Le dice a Android que seguimos usando ese Wi‑Fi aunque no tenga internet; se suelta en [close]. */
+    @Volatile
+    private var keep: ConnectivityManager.NetworkCallback? = null
+
     override fun open() {
         try {
+            // Lo nuevo nunca rompe el camino de siempre: si algo truena aquí, se conecta como antes.
+            runCatching { bindToAdapterWifi() }
             socket.connect(InetSocketAddress(host, port), ObdTiming.WIFI_CONNECT_MS)
             socket.tcpNoDelay = true
         } catch (x: Exception) {
-            closeQuietly(socket)
+            runCatching { close() }
             if (x is SecurityException) throw ObdException(ObdError.UNKNOWN, detailOf(x), x)
             throw ObdException(ObdError.ADAPTER_UNREACHABLE, detailOf(x), x)
+        }
+    }
+
+    /**
+     * En pantallas con datos móviles, el Wi‑Fi del adaptador (sin internet) no es la red por defecto y el socket
+     * saldría por la SIM sin llegar nunca a [host]. Solo si la red por defecto es de datos móviles, se amarra el
+     * socket al Wi‑Fi del adaptador y se pide a Android que no lo suelte mientras dure la conexión. Con el Wi‑Fi de
+     * por defecto (el caso de siempre) o una VPN, no se toca nada.
+     */
+    private fun bindToAdapterWifi() {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
+        val active = manager.activeNetwork ?: return
+        val activeCaps = manager.getNetworkCapabilities(active) ?: return
+        if (!activeCaps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return
+        val network = adapterNetwork(manager) ?: return
+        if (network == active) return
+        runCatching { network.bindSocket(socket) }.onFailure { return }
+        via = "amarrado al wifi"
+        // Android 6.0 trataba este permiso como WRITE_SETTINGS: si no lo deja, el socket amarrado basta.
+        runCatching {
+            val callback = object : ConnectivityManager.NetworkCallback() {}
+            val request = NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            manager.requestNetwork(request, callback)
+            keep = callback
+        }
+    }
+
+    /** El Wi‑Fi (no VPN) donde vive [host]: misma /24 que una de nuestras direcciones en él. */
+    private fun adapterNetwork(manager: ConnectivityManager): Network? {
+        val prefix = host.substringBeforeLast('.')
+        @Suppress("DEPRECATION") // una foto de las redes basta
+        val all = runCatching { manager.allNetworks.toList() }.getOrNull().orEmpty()
+        return all.firstOrNull { network ->
+            val caps = runCatching { manager.getNetworkCapabilities(network) }.getOrNull() ?: return@firstOrNull false
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                return@firstOrNull false
+            }
+            val props = runCatching { manager.getLinkProperties(network) }.getOrNull() ?: return@firstOrNull false
+            props.linkAddresses.any { (it.address as? Inet4Address)?.hostAddress?.substringBeforeLast('.') == prefix }
         }
     }
 
@@ -158,7 +243,13 @@ class WifiLink(private val host: String, private val port: Int) : ElmLink {
         }
     }
 
-    override fun close() = socket.close()
+    override fun close() {
+        val callback = synchronized(this) { keep.also { keep = null } }
+        if (callback != null) {
+            runCatching { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) }
+        }
+        socket.close()
+    }
 }
 
 /**

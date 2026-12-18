@@ -3,6 +3,13 @@
     <string name="tile_map">Mappa</string>
     <string name="tile_map_help">OpenStreetMap con la tua posizione · usa il GPS solo quando è visibile</string>
     <string name="map_waiting">Cerco la tua posizione…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Cerco la tua posizione… (%1$d satellite)</item>
+        <item quantity="many">Cerco la tua posizione… (%1$d satelliti)</item>
+        <item quantity="other">Cerco la tua posizione… (%1$d satelliti)</item>
+    </plurals>
+    <string name="map_location_off">La posizione di Android è disattivata: attivala perché la mappa ti trovi.</string>
+    <string name="map_precise_missing">Manca la posizione precisa: con quella approssimativa la mappa potrebbe non trovarti.</string>
     <string name="map_customize">Personalizza mappa</string>
     <string name="map_orientation">Orientamento</string>
     <string name="map_north">Automatico</string>
@@ -23,6 +30,8 @@
     <string name="map_palette_custom">Colore personale</string>
     <string name="map_route_flow">Anima il percorso</string>
     <string name="map_route_flow_help">Le frecce del percorso scorrono verso la tua destinazione. Sugli schermi con poca memoria restano ferme.</string>
+    <string name="map_cross">Vie che incroci</string>
+    <string name="map_cross_help">Nomi delle vie che stai per incrociare, sulla mappa mentre guidi. Vengono dalle tue mappe offline.</string>
     <string name="map_offline">Offline</string>
     <string name="map_offline_help">Salva la mappa di una zona per vederla senza internet. Per cercare e calcolare percorsi, scarica la tua regione.</string>
     <string name="map_offline_here">La tua zona</string>
@@ -67,6 +76,9 @@
     <string name="map_offline_by_state">Per regione</string>
     <string name="map_offline_by_zone">Per zona</string>
     <string name="map_request_country">Il tuo paese non c\'è? Richiedilo</string>
+    <string name="map_pack_no_match">Non abbiamo trovato «%1$s». Prova con il nome della tua regione o del tuo paese.</string>
+    <string name="map_request_found">È già in LiteDash, non serve richiederlo:</string>
+    <string name="map_request_see_states">Vedi le sue regioni</string>
     <string name="search_hint">Dove vai?</string>
     <string name="search_clear">Cancella</string>
     <string name="search_recent">Recenti</string>
@@ -198,6 +210,7 @@
     <string name="guide_view_car">Vista auto</string>
     <string name="guide_roundabout">Alla rotonda, prendi l\'uscita %1$d</string>
     <string name="guide_roundabout_onto">Alla rotonda, prendi l\'uscita %1$d verso %2$s</string>
+    <string name="guide_roundabout_enter">Entra nella rotonda</string>
     <string name="map_you">La tua posizione</string>
     <string name="map_you_arrow">Freccia</string>
     <string name="map_you_car">La tua auto</string>
@@ -211,20 +224,36 @@
     <string name="speed_alert_off">Mai</string>
     <string name="speed_alert_at">Al limite</string>
     <string name="speed_beep">Bip al superamento</string>
-    <string name="speed_beep_help">Un bip quando il cartello diventa rosso e un altro ogni 5 secondi se vai %1$s oltre.</string>
+    <string name="speed_beep_help">Un bip quando il cartello diventa rosso e un altro ogni 5 secondi se vai ancora %1$s più veloce.</string>
+    <string name="speed_beep_test">Prova il bip</string>
+    <string name="speed_beep_path">Il bip suona tramite</string>
+    <string name="speed_beep_path_help">Se con la radio di serie non lo senti, prova Navigazione.</string>
+    <string name="speed_beep_quiet">Silenzia i bip ripetuti dopo</string>
+    <string name="speed_beep_keep">Continua a suonare</string>
     <string name="speed_limit_sign">Limite di velocità: %1$s</string>
     <string name="road_alerts_title">Avvisi lungo la strada</string>
     <string name="road_alerts_help">Durante la navigazione, avvisa di ciò che c\'è più avanti sul percorso, dalle mappe scaricate.</string>
     <string name="road_alert_stop">Segnali di stop</string>
     <string name="road_alert_bump">Dossi</string>
     <string name="road_alert_camera">Autovelox</string>
-    <string name="road_alert_camera_help">In alcuni paesi gli avvisi autovelox non sono consentiti: controlla prima di attivarli.</string>
+    <string name="road_alert_camera_help">Gli autovelox compaiono anche sulla mappa e, con la guida vocale attiva, vengono annunciati pure senza percorso. In alcuni paesi gli avvisi autovelox non sono consentiti: controlla prima di attivarli.</string>
     <string name="road_alert_toll">Caselli</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">CASELLO</string>
     <string name="voice_guide">Guida vocale</string>
     <string name="voice_guide_help">Annuncia le svolte, l\'arrivo e gli avvisi lungo la strada con la voce del tuo schermo, abbassando la musica mentre parla.</string>
     <string name="voice_guide_on">Parla durante la guida</string>
+    <string name="guide_lanes">Corsie</string>
+    <string name="guide_lanes_help">Prima di ogni svolta mostra quale corsia usare e i cartelli delle uscite. I dati arrivano dalle tue mappe scaricate e dal percorso online; dove la mappa non ha frecce, si deducono dalla svolta.</string>
+    <string name="guide_lanes_on">Mostra le corsie</string>
+    <string name="guide_exit_number">Uscita %1$s</string>
+    <string name="guide_lanes_keep_right">usa la corsia di destra</string>
+    <string name="guide_lanes_keep_left">usa la corsia di sinistra</string>
+    <string name="guide_lanes_keep_right_n">usa le %1$d corsie di destra</string>
+    <string name="guide_lanes_keep_left_n">usa le %1$d corsie di sinistra</string>
+    <string name="voice_guide_no_engine">Sul tuo schermo non è installato alcun motore di sintesi vocale, quindi la guida non può parlare. Installane uno (ad esempio Speech Services by Google) e sceglilo in Android.</string>
+    <string name="voice_guide_engine_settings">Impostazioni vocali di Android</string>
+    <string name="voice_guide_test">Prova la voce</string>
     <string name="voice_in_m">Tra %1$d metri</string>
     <string name="voice_in_km">Tra %1$s chilometri</string>
     <string name="voice_in_ft">Tra %1$d piedi</string>
@@ -233,4 +262,5 @@
     <string name="voice_alert_bump">Dosso più avanti</string>
     <string name="voice_alert_camera">Autovelox più avanti</string>
     <string name="voice_alert_toll">Casello più avanti</string>
+    <string name="offline_delete_failed">Impossibile eliminare. Libera spazio sullo schermo e riprova.</string>
 </resources>

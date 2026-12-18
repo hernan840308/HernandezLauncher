@@ -1,8 +1,12 @@
 package com.irvingguerra.litedash
 
+import android.os.Build
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -85,7 +89,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.irvingguerra.litedash.core.ui.Button
+import com.irvingguerra.litedash.core.ui.Card
 import com.irvingguerra.litedash.core.ui.CardLook
 import com.irvingguerra.litedash.core.ui.CardStyle
 import com.irvingguerra.litedash.core.ui.Icons
@@ -93,13 +99,16 @@ import com.irvingguerra.litedash.core.ui.Label
 import com.irvingguerra.litedash.core.ui.LiteDashTheme
 import com.irvingguerra.litedash.core.ui.LocalCardLook
 import com.irvingguerra.litedash.core.ui.LocalColors
+import com.irvingguerra.litedash.core.ui.LocalPlainCard
 import com.irvingguerra.litedash.core.ui.Radius
 import com.irvingguerra.litedash.core.ui.Typography
+import com.irvingguerra.litedash.core.ui.rememberHolidaySeason
 import com.irvingguerra.litedash.core.ui.blockTouches
 import com.irvingguerra.litedash.core.vehicle.Signal
 import com.irvingguerra.litedash.core.vehicle.VehicleBus
 import com.irvingguerra.litedash.feature.apps.App
 import com.irvingguerra.litedash.feature.apps.AppRepository
+import com.irvingguerra.litedash.feature.apps.appOfKey
 import com.irvingguerra.litedash.feature.apps.rememberApps
 import com.irvingguerra.litedash.feature.car.CarPackage
 import com.irvingguerra.litedash.feature.car.CarRepository
@@ -139,16 +148,18 @@ enum class Expanded { MEDIA, MAP }
 
 /** Qué panel está abierto encima del inicio (uno a la vez). */
 sealed interface Panel {
+    /** Los que abren Ajustes (cada uno en su sección). */
+    sealed interface InSettings : Panel
     data object Drawer : Panel
-    data object Settings : Panel
+    data object Settings : InSettings
     /** Ajustes abiertos en Acerca de y ayuda → Acerca de (desde el aviso de versión nueva). */
-    data object Updates : Panel
+    data object Updates : InSettings
     /** Ajustes abiertos en Acerca de y ayuda → Reportar un problema, en "Enviar un reporte" (desde el aviso de la calibración del sonido). */
-    data object Report : Panel
+    data object Report : InSettings
     /** Ajustes abiertos en Inicio y apariencia (en su pestaña Idioma y unidades), al volver de cambiar el idioma. */
-    data object Language : Panel
+    data object Language : InSettings
     /** Ajustes abiertos en Inicio y apariencia → Interfaz («Personalizar» en Diseños). */
-    data object Appearance : Panel
+    data object Appearance : InSettings
     data object AddTile : Panel
     data object Templates : Panel
     data object Designs : Panel
@@ -158,10 +169,12 @@ sealed interface Panel {
     data object BarSettings : Panel
     /** Elegir app para una pieza existente ([tileId]) o para una nueva (null); al elegir, regresa a [back]. */
     data class PickApp(val tileId: String?, val back: Panel? = null) : Panel
+    /** Elegir un widget de otra app para una pieza existente ([tileId]) o para una nueva (null). */
+    data class PickWidget(val tileId: String?) : Panel
     /** Ajustes abiertos en el Taller (pieza de acceso directo). */
-    data object Workshop : Panel
+    data object Workshop : InSettings
     /** Ajustes abiertos en Apps (para enlazar la radio desde la radio en grande, o bajar tu estado desde la ruta). */
-    data object AppsSettings : Panel
+    data object AppsSettings : InSettings
     /** Elegir qué dato muestra un medidor existente ([tileId]) o uno nuevo (null). */
     data class PickGauge(val tileId: String?, val back: Panel? = null) : Panel
     /** Estilo, color y demás de un velocímetro o medidor ([tileId]). */
@@ -175,9 +188,9 @@ sealed interface Panel {
     /** Las opciones de un widget sin panel propio ([WIDGET_OPTIONS]): reloj, clima, música… */
     data class CustomizeWidget(val tileId: String) : Panel
     /** Ajustes abiertos en Llantas (desde la vista de llantas o la pieza sin configurar). */
-    data object TiresSettings : Panel
+    data object TiresSettings : InSettings
     /** Ajustes abiertos en Celular, donde se vincula LiteDash Connect (desde «Controla la música desde tu celular»). */
-    data object PhoneSettings : Panel
+    data object PhoneSettings : InSettings
 }
 
 /**
@@ -303,8 +316,9 @@ class TileActions(
 
 /** Cada tipo de pieza dibujado según su tipo. */
 @Composable
-fun TileContent(d: Dependencies, p: Tile, apps: List<App>, car: CarPackage?, revision: Int, actions: TileActions) {
+fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, revision: Int, actions: TileActions) {
     val context = LocalContext.current
+    val apps = loaded.orEmpty()
     when (p.type) {
         TileTypes.CAR, TileTypes.ROAD, TileTypes.IMAGE -> {
             val hero = Modifier
@@ -323,21 +337,28 @@ fun TileContent(d: Dependencies, p: Tile, apps: List<App>, car: CarPackage?, rev
                     onTires = onTires,
                 )
             }
-            // Las llantas junto a cada rueda en la carretera y en el auto 3D (si ya se sabe dónde pisan
-            // y así se eligió); si no, en las esquinas. En una pieza chica las cuatro pastillas
-            // taparían todo: ahí solo la pieza Llantas o el aviso. Sin llantas no hace falta medir la pieza.
-            // Cada carretera y auto dice si las lleva (su ajuste); si no lo tiene, lo de Ajustes → Llantas.
-            if (d.hasTpmsSource && showsTires(d, p)) BoxWithConstraints(hero) {
-                val wheels = d.prefs.tiresOnCar != TiresOnCar.CORNERS
-                // Dónde pisa cada rueda: un archivo chico aparte del paquete, se pide la primera vez.
-                if (p.type == TileTypes.CAR && wheels) LaunchedEffect(car) { d.cars.fetchWheels(car) }
-                val pills = maxWidth >= PILLS_MIN_WIDTH && maxHeight >= PILLS_MIN_HEIGHT && !actions.editing()
-                val onWheels = p.type == TileTypes.ROAD || p.type == TileTypes.CAR && wheels && car?.wheels != null
-                if (onWheels) content(actions.onTires.takeIf { pills }) else {
-                    content(null)
-                    if (pills) TirePills(d, actions.onTires)
-                }
-            } else Box(hero) { content(null) }
+            val piece = @Composable {
+                // Las llantas junto a cada rueda en la carretera y en el auto 3D (si ya se sabe dónde pisan
+                // y así se eligió); si no, en las esquinas. En una pieza chica las cuatro pastillas
+                // taparían todo: ahí solo la pieza Llantas o el aviso. Sin llantas no hace falta medir la pieza.
+                // Cada carretera y auto dice si las lleva (su ajuste); si no lo tiene, lo de Ajustes → Llantas.
+                if (d.hasTpmsSource && showsTires(d, p)) BoxWithConstraints(hero) {
+                    val wheels = d.prefs.tiresOnCar != TiresOnCar.CORNERS
+                    // Dónde pisa cada rueda: un archivo chico aparte del paquete, se pide la primera vez.
+                    if (p.type == TileTypes.CAR && wheels) LaunchedEffect(car) { d.cars.fetchWheels(car) }
+                    val pills = maxWidth >= PILLS_MIN_WIDTH && maxHeight >= PILLS_MIN_HEIGHT && !actions.editing()
+                    val onWheels = p.type == TileTypes.ROAD || p.type == TileTypes.CAR && wheels && car?.wheels != null
+                    if (onWheels) content(actions.onTires.takeIf { pills }) else {
+                        content(null)
+                        if (pills) TirePills(d, actions.onTires)
+                    }
+                } else Box(hero) { content(null) }
+            }
+            // El auto 3D con la tarjeta de los demás widgets detrás, si así se eligió (sobre el mapa de fondo no se
+            // confunde con tu posición, D#119). La tarjeta se queda en su lugar mientras el auto crece.
+            if (p.type == TileTypes.CAR && WidgetFlags.carCard(p.data)) {
+                CompositionLocalProvider(LocalPlainCard provides false) { Card(Modifier.fillMaxSize()) { piece() } }
+            } else piece()
         }
         // Aunque sean grandes, sin biblioteca ni estaciones: eso vive en la pantalla Música (un toque la abre).
         TileTypes.MUSIC -> MusicTile(
@@ -360,6 +381,11 @@ fun TileContent(d: Dependencies, p: Tile, apps: List<App>, car: CarPackage?, rev
         )
         TileTypes.CLOCK -> ClockTile(d.prefs.driverName.takeIf { p.flag(WidgetFlags.GREETING) }, clockWeather(d, p.data), date = p.flag(WidgetFlags.DATE))
         TileTypes.VOLUME -> VolumeTile(p.data, editing = actions.editing())
+        TileTypes.PHONE_SCREEN -> PhoneScreenTile(d, p.data, editing = actions.editing())
+        TileTypes.APP_WINDOW -> AppWindowTile(
+            d, p.id, appKeyOf(p.data)?.let { if (loaded == null) appOfKey(it) else d.apps.find(apps, it) }, editing = actions.editing(),
+            onPick = { if (loaded != null) actions.onPanel(Panel.PickApp(p.id)) },
+        )
         TileTypes.WEATHER -> WeatherTile(d.weather, days = p.flag(WidgetFlags.DAYS), range = p.flag(WidgetFlags.RANGE))
         TileTypes.TRIP -> TripTile(d, time = p.flag(WidgetFlags.TIME), average = p.flag(WidgetFlags.AVERAGE), heading = p.flag(WidgetFlags.HEADING))
         TileTypes.SPEEDOMETER -> SpeedometerTile(d, remember(p.data) { GaugeLook.parse(p.data) })
@@ -400,10 +426,12 @@ fun TileContent(d: Dependencies, p: Tile, apps: List<App>, car: CarPackage?, rev
                 tint = LocalColors.current.good,
             )
         }
+        TileTypes.HOST_WIDGET -> HostWidgetTile(d, p, onPick = { actions.onPanel(Panel.PickWidget(p.id)) })
         TileTypes.APP -> {
-            val app = appKeyOf(p.data)?.let { d.apps.find(apps, it) }
+            // Cargando la lista (#84): la app guardada en su lugar y abre directo; «Elegir app» solo ya cargada.
+            val app = appKeyOf(p.data)?.let { if (loaded == null) appOfKey(it) else d.apps.find(apps, it) }
             AppTile(d.apps, app, named = p.flag(WidgetFlags.NAME)) {
-                if (app != null) d.apps.open(context, app) else actions.onPanel(Panel.PickApp(p.id))
+                if (app != null) d.apps.open(context, app) else if (loaded != null) actions.onPanel(Panel.PickApp(p.id))
             }
         }
     }
@@ -438,6 +466,9 @@ fun showsTires(d: Dependencies, p: Tile): Boolean =
  */
 fun offered(d: Dependencies, type: String) = when {
     type == TileTypes.MAP && d.dashboard.background == PageBackground.MAP -> false
+    type == TileTypes.HOST_WIDGET -> HostWidgets.available
+    // Antes de Android 10 no hay cómo saber si la ventana quedó encima.
+    type == TileTypes.APP_WINDOW -> Build.VERSION.SDK_INT >= AppWindow.MIN_SDK
     else -> type == TileTypes.TIRES || moduleOff(d, type) == null
 }
 
@@ -472,7 +503,9 @@ fun externalMapApp(d: Dependencies, apps: List<App>): App? = if (d.prefs.mapExte
 fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     val c = LocalColors.current
     val context = LocalContext.current
-    val apps = rememberApps(d.apps).orEmpty()
+    // Null mientras carga la primera vez (#84): el cajón lo dice, la barra guarda los lugares y el widget App espera.
+    val loaded = rememberApps(d.apps)
+    val apps = loaded.orEmpty()
     val currentApps by rememberUpdatedState(apps)
     // Voz: el asistente que tenga la pantalla (volante y barra); null si no hay ninguno (sin botón).
     val voice = rememberVoiceIntent()
@@ -483,6 +516,8 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     // Recién cambiado el idioma, de vuelta en Ajustes, donde se eligió.
     // En la bienvenida (se cambió el idioma desde ahí) no se abre Ajustes debajo.
     var panel by remember { mutableStateOf<Panel?>(Panel.Language.takeIf { MainActivity.takeReopenLanguage() && d.prefs.welcomeSeen }) }
+    // La sección que se ve en Ajustes (la elija el menú o el widget que lo abrió): Taller y Llantas no vuelven solos al inicio.
+    var settingsSection by remember { mutableStateOf<SettingsSection?>(null) }
     var editing by remember { mutableStateOf(false) }
     // LiteDash puede estar abierto dos veces (como inicio y como app) y el estado es uno solo por proceso. Una sola
     // regla: solo la ventana al frente decide la cuadrícula (la de atrás no se vuelve a medir y deshacía lo que se
@@ -607,6 +642,22 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     // Un Diseño recién aplicado (también desde «Diseños» al acomodar): se sale de acomodar, así al cerrar el panel sale
     // su aviso con «Deshacer» (acomodando no hay avisos).
     LaunchedEffect(DesignNotice.shown) { if (DesignNotice.active) editing = false }
+    // El permiso de Android para poner un widget de otra app: aquí (siempre presente), no en la lista, que se cierra.
+    val hostContext = LocalContext.current
+    val bindWidget = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        hostContext.findActivity()?.let { HostWidgets.bound(it, d, r.resultCode == android.app.Activity.RESULT_OK) }
+    }
+    // Solo la ventana al frente (puede haber dos): la de atrás lo abriría en su tarea y el usuario volvería a ella.
+    LaunchedEffect(HostWidgets.bindRequest, inFront) {
+        if (!inFront) return@LaunchedEffect
+        val request = HostWidgets.bindRequest ?: return@LaunchedEffect
+        HostWidgets.bindRequest = null
+        try {
+            bindWidget.launch(request)
+        } catch (e: android.content.ActivityNotFoundException) {
+            hostContext.findActivity()?.let { HostWidgets.bound(it, d, false) }
+        }
+    }
     // A dónde lleva «atrás» (y cerrar) desde [p]: elegir la app o el dato, a quien lo pidió; lo demás, al inicio.
     fun backOf(p: Panel?): Panel? = when (p) {
         is Panel.PickApp -> p.back
@@ -626,17 +677,56 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     // leen dentro del efecto (no al armar la pantalla): tocar no vuelve a armar el inicio.
     var touched by remember { mutableIntStateOf(0) }
     var parked by remember { mutableStateOf(false) }
+    // El inicio se ve (también con la pantalla dividida): con otra app encima no se cuenta y al volver empieza de cero.
+    var started by remember { mutableStateOf(false) }
+    LifecycleStartEffect(Unit) {
+        started = true
+        onStopOrDispose { started = false }
+    }
+    val parkedTimer = remember { ParkedTimer(PARK_AFTER_MS) }
     LaunchedEffect(Unit) {
-        snapshotFlow { listOf(touched, d.wheel.presses, panel, editing, expanded, carLayer.open, tiresLayer.open, d.prefs.parkedMode, Driving.session) }
+        snapshotFlow { listOf(started, touched, d.wheel.presses, panel, editing, expanded, carLayer.open, tiresLayer.open, d.prefs.parkedMode, Driving.session) }
             .collectLatest {
                 parked = false
                 // Con la guía no: manejar minutos sin tocar la pantalla es lo normal.
-                if (!d.prefs.parkedMode || panel != null || editing || expanded != null || carLayer.open || tiresLayer.open || Driving.session != null) return@collectLatest
-                delay(PARK_AFTER_MS)
-                // Manejando no: espera a que se detenga (velocidad del OBD o del GPS, la que haya).
-                snapshotFlow { (d.bus.value(Signal.SPEED) ?: 0f) > MOVING_KMH }.first { !it }
-                parked = true
+                if (!started || !d.prefs.parkedMode || panel != null || editing || expanded != null || carLayer.open || tiresLayer.open || Driving.session != null) return@collectLatest
+                parkedTimer.restart(SystemClock.elapsedRealtime())
+                // Solo tras un rato quieto sin interrupción y se quita al avanzar (#132), con la velocidad del OBD o del GPS.
+                // Se pide toda la cuenta: si no, el OBD dejaría de preguntarla y quedaría la última lectura.
+                d.bus.want(Signal.SPEED)
+                try {
+                    snapshotFlow { d.bus.value(Signal.SPEED) }.collectLatest { kmh ->
+                        parkedTimer.speed(kmh, SystemClock.elapsedRealtime())
+                        while (true) {
+                            val now = SystemClock.elapsedRealtime()
+                            parked = parkedTimer.parked(now)
+                            delay(parkedTimer.next(now) ?: break)
+                        }
+                    }
+                } finally {
+                    d.bus.unwant(Signal.SPEED)
+                }
             }
+    }
+    // «Volver al inicio si no tocas la pantalla» (2B67D7): con «Nunca» no corre nada. Los mismos toques y botones del
+    // volante reinician la cuenta; con el teclado abierto se espera (sus teclas no pasan por aquí). Tampoco cuenta con
+    // otra pantalla encima (el selector de fotos, guardar un archivo, un permiso) ni con una confirmación abierta: sus
+    // toques no llegan aquí. Al volver, la cuenta empieza de cero.
+    val homeAfterIdle = d.prefs.homeAfterIdle
+    if (homeAfterIdle > 0) {
+        val ime = WindowInsets.ime
+        val density = LocalDensity.current
+        val alerts = LocalAlerts.current
+        LaunchedEffect(homeAfterIdle) {
+            snapshotFlow {
+                Triple(touched, d.wheel.presses, returnsHomeWhenIdle(homeAfterIdle, panel, editing, ime.getBottom(density) > 0, inFront, alerts.showing, settingsSection))
+            }
+                .collectLatest { (_, _, counts) ->
+                    if (!counts) return@collectLatest
+                    delay(homeAfterIdle * 60_000L)
+                    backToDashboard()
+                }
+        }
     }
     // Algo opaco tapa todo el inicio (estacionado, que puede durar horas, o el auto o las llantas ya en grande): lo
     // de abajo sigue compuesto y medido (al destaparse se ve al instante y lo que crece sabe de dónde), pero no se
@@ -654,7 +744,11 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     // los avisos del motor y de las llantas (si no, abrir Ajustes cortaría el viaje y "Entendido" se olvidaría).
     val engineAlert = remember { EngineAlertState() }
     val tiresAlert = remember { TiresAlertState() }
-    if (d.prefs.welcomeSeen) TripRecorderEffect(d)
+    if (d.prefs.welcomeSeen) {
+        TripRecorderEffect(d)
+        TripAverageEffect(d)
+        EngineHoursEffect(d)
+    }
 
     BackHandler(enabled = (panel != null || editing || expanded != null || carLayer.open || tiresLayer.open) && d.prefs.welcomeSeen) {
         when {
@@ -727,6 +821,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
             onProjection = { openProjection() },
             onPhone = { openPhone(context, d, currentApps) },
             onVoice = onVoice,
+            onScreenOff = { context.startActivity(Intent(context, ScreenOffActivity::class.java)) },
             onSettings = { panel = Panel.Settings },
             onBarSettings = { panel = Panel.BarSettings },
             onEdit = { expanded = null; editing = true },
@@ -817,6 +912,17 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
         // El fondo de un Diseño que espera internet: se baja cuando haya red (también con Ajustes o un panel abierto).
         PendingDesignWallpaper(d.prefs)
         ThemedDesignWallpaper(wallpaper)
+        // Las luces navideñas (solo en su temporada, prendidas y en algún lugar): un solo turno para todas sus series.
+        // Solo corre mientras alguna se dibuja: el inicio a la vista y, arriba o en los widgets, sin acomodar ni nada
+        // en grande encima; en la barra, con ella visible y sin acomodar (la barra editable no las dibuja; asomada, la
+        // serie se ve quieta).
+        val lightsHome = d.prefs.holidayLightsTop || d.prefs.holidayLightsWidgets
+        val twinkle = if (d.prefs.holidayLights && rememberHolidaySeason() && (lightsHome || d.prefs.holidayLightsBar)) {
+            rememberTwinkle(
+                panel == null && !homeCovered &&
+                    (lightsHome && !editing && !expandedCovers || d.prefs.holidayLightsBar && !editing && !d.prefs.barHidden),
+            )
+        } else null
         if (panel == null) CompositionLocalProvider(LocalHomeCovered provides homeCovered, LocalCardLook provides homeLook) {
             Box(Modifier.fillMaxSize().hiddenWhen { homeCovered }) {
                 // Detrás de todo, el fondo de esta página: tu imagen (Inicio y apariencia → Inicio → Fondo de pantalla) o
@@ -839,7 +945,9 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                         BarPosition.BOTTOM -> false
                         BarPosition.AUTO -> maxWidth > maxHeight && !isShortScreen()
                     }
-                    val favorites = rememberFavorites(d, apps)
+                    // Cargando: las favoritas guardadas en su lugar (sin quitarlas ni reordenarlas); las sugeridas esperan la lista.
+                    val favorites = if (loaded == null) remember(d.prefs.dock) { d.prefs.dock.orEmpty().mapNotNull(::appOfKey) }
+                    else rememberFavorites(d, apps)
                     val railRight = rail && d.prefs.barPosition == BarPosition.RIGHT
                     // Oculta (Inicio y apariencia → Barra) se ve al acomodar (ahí está Ajustes) y, encima del tablero,
                     // unos segundos tras tocar un hueco del inicio: cada toque en ella o en un hueco reinicia la cuenta.
@@ -858,7 +966,9 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                     // Lo que deja libre al ocultarse: el tablero lo gana, pero la cuadrícula no lo cuenta.
                     val freed = if (barShown) 0.dp else barThickness(d.prefs, rail)
                     val bar = @Composable { vertical: Boolean ->
-                        AppBar(d.apps, d.prefs, favorites, vertical, editing, musicBig, barActions, mapOpen = expanded == Expanded.MAP, guiding = session != null)
+                        AppBar(d.apps, d.prefs, favorites, vertical, editing, musicBig, barActions, mapOpen = expanded == Expanded.MAP, guiding = session != null) {
+                            if (twinkle != null && d.prefs.holidayLightsBar) BarLights(twinkle, vertical, railRight, Modifier.matchParentSize())
+                        }
                     }
                     // Oculta: un toque en cualquier lugar libre (la orilla, la barra de arriba o un hueco del tablero) la
                     // asoma. Va debajo de todo: lo que tiene su propio toque (widgets, puntitos, avisos) lo conserva.
@@ -868,7 +978,10 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             // Si ya se ve un reloj en el tablero, la barra de arriba no repite la hora.
                             val showTime = d.dashboard.shown.none { it.type == TileTypes.CLOCK }
-                            val barHidden = !editing && !showTime
+                            // Los datos del auto de arriba la mantienen aunque haya reloj (sin el módulo OBD o sin
+                            // adaptador guardado no hay qué mostrar: la barra no aparta lugar vacío).
+                            val carData = d.prefs.hasTopCarData() && d.obdAuto
+                            val barHidden = !editing && !showTime && !carData
                             TopBar(
                                 editing = editing,
                                 showTime = showTime,
@@ -881,6 +994,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                 onFinish = { editing = false },
                                 pages = d.dashboard,
                                 guide = guidePill,
+                                carData = if (carData) ({ TopCarData(d) { panel = Panel.Workshop } }) else null,
                             )
                             // Sin barra abajo (va al costado o está oculta) el tablero lleva su propio aire inferior
                             // (en pantallas sin barra de gestos las piezas quedaban pegadas al borde).
@@ -898,6 +1012,8 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                 val grid = remember(gridWidth, gridHeight) { Grid.forSize(gridWidth.value, gridHeight.value) }
                                 // Carga el acomodo de esta cuadrícula antes de dibujar (solo hace algo si cambió).
                                 if (inFront || d.dashboard.grid == null) d.dashboard.use(grid)
+                                // Un widget de otra app que se terminó de configurar con LiteDash cerrada se pone ya.
+                                LaunchedEffect(Unit) { HostWidgets.gridReady(d) }
                                 val cellNow = DpSize(maxWidth / grid.columns, maxHeight / grid.rows)
                                 SideEffect { cell = cellNow }
                                 // Con algo en grande encima (la música o el mapa) el tablero tampoco se dibuja.
@@ -915,10 +1031,10 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                             .graphicsLayer { translationX = pageShift.value },
                                         swipe = rememberPageSwipe(d.dashboard, pageShift, board?.width ?: 0f),
                                         onSettings = { optionsPanelOf(it.type, it.id)?.let { p -> panel = p } },
-                                        // Los que tienen opciones; el auto 3D, solo con Llantas prendido (las de las llantas).
-                                        hasSettings = { optionsPanelOf(it.type, it.id) != null && (it.type != TileTypes.CAR || d.hasTpmsSource) },
+                                        // Los que tienen opciones (el auto 3D siempre: su tarjeta de fondo).
+                                        hasSettings = { optionsPanelOf(it.type, it.id) != null },
                                         onTapEmpty = { if (!barShown) barPeek++ },
-                                    ) { p -> TileContent(d, p, apps, car, revision, actions) }
+                                    ) { p -> TileContent(d, p, loaded, car, revision, actions) }
                                 }
                                 // La guía del mapa de fondo va encima del tablero (debajo no recibía toques: «Terminar» no
                                 // servía), colocada en el hueco que dejan los widgets y deslizándose con la página.
@@ -981,9 +1097,12 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                         EngineAlertBanner(d, engineAlert)
                                         TiresAlertBanner(d, actions.onTires, tiresAlert)
                                         if (calm && !isShortScreen()) ReminderBanner(d.reminders)
+                                        if (calm && !isShortScreen()) EngineServiceBanner(d)
                                         if (calm) d.updates?.Banner(onOpen = { openAbout(); panel = Panel.Updates })
                                         val newModel = d.cars.outdated?.takeIf { it.id == car?.id }
-                                        if (calm && car != null && newModel != null) CarUpdateNotice(d.cars, car, newModel)
+                                        if (calm && car != null && newModel != null && carNoticeClosed != newModel.id) {
+                                            CarUpdateNotice(d.cars, car, newModel, onClose = { carNoticeClosed = newModel.id })
+                                        }
                                         if (calm) DesignAppliedNotice(d)
                                     }
                                 }
@@ -1012,6 +1131,15 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                         ) { bar(rail) }
                     }
                 }
+                // Las luces navideñas (Inicio y apariencia → Diseño), encima de todo: arriba y sobre cada widget (las de
+                // los widgets se deslizan con la página). Al acomodar no salen: taparían sus botones.
+                if (twinkle != null && lightsHome && !editing && !expandedCovers) {
+                    val onWidgets = d.prefs.holidayLightsWidgets
+                    HolidayLights(
+                        twinkle, d.prefs.holidayLightsTop, board.takeIf { onWidgets }, d.dashboard.grid,
+                        if (onWidgets) d.dashboard.shown else emptyList(), { pageShift.value }, Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
 
@@ -1019,8 +1147,8 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
             // En los paneles, la pastilla de la guía va en su encabezado.
             CompositionLocalProvider(LocalGuidePill provides guidePill) { FitShort {
                 when (p) {
-                    Panel.Drawer -> DrawerPanel(d, apps, close = { panel = null })
-                    Panel.Settings, Panel.Updates, Panel.Report, Panel.Language, Panel.Appearance, Panel.Workshop, Panel.AppsSettings, Panel.TiresSettings, Panel.PhoneSettings -> SettingsPanel(
+                    Panel.Drawer -> DrawerPanel(d, loaded, close = { panel = null })
+                    is Panel.InSettings -> SettingsPanel(
                         d,
                         revision = revision,
                         close = { panel = null },
@@ -1039,6 +1167,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                             else -> SettingsSection.CAR
                         },
                         onTires = { panel = null; tiresLayer.open = true },
+                        onSection = { settingsSection = it },
                     )
                     Panel.Templates -> TemplatesPanel(d.dashboard, close = { panel = null }, onDesigns = { panel = Panel.Designs })
                     Panel.Designs -> DesignsPanel(d, close = { panel = null }, onCustomize = {
@@ -1058,10 +1187,12 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                         d,
                         close = { panel = null },
                         onPickApp = { panel = Panel.PickApp(null) },
+                        onPickWidget = { panel = Panel.PickWidget(null) },
                         onPickGauge = { panel = Panel.PickGauge(null) },
                         onTiresSettings = { panel = Panel.TiresSettings },
                     )
                     is Panel.PickApp -> PickAppPanel(d, apps, p.tileId, close = { panel = backOf(p) })
+                    is Panel.PickWidget -> PickWidgetPanel(d, p.tileId, cell, close = { panel = null })
                     is Panel.PickGauge -> PickGaugePanel(d, p.tileId, close = { panel = backOf(p) })
                     // Las vistas previas llevan la piel de la página ([homeLook]): sobre el mapa de fondo no es la del
                     // lienzo del panel, y el widget se veía distinto ahí que al volver al inicio (#32).
@@ -1076,7 +1207,8 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                         d, p.tileId, apps, cell,
                         close = { panel = null },
                         onPickApp = { panel = Panel.PickApp(p.tileId, back = p) },
-                        preview = { t -> CompositionLocalProvider(LocalCardLook provides homeLook) { TileContent(d, t, apps, car, revision, actions) } },
+                        onPickWidget = { panel = Panel.PickWidget(p.tileId) },
+                        preview = { t -> CompositionLocalProvider(LocalCardLook provides homeLook, LocalWidgetPreview provides true) { TileContent(d, t, loaded, car, revision, actions) } },
                     )
                 }
             } }
@@ -1086,6 +1218,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
         session?.let { key(it) { GuideEngine(d, it) } }
         session?.let { key(it) { VoiceGuide(d, it) } }
         SpeedLimitEngine(d)
+        FreeCameraVoice(d)
 
         val big = bigTile
         if (carLayer.shown && panel == null && big != null) {
@@ -1109,7 +1242,10 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
             }
         }
 
-        if (parked) FitShort { Parked(d, onWake = { parked = false; touched++ }) }
+        if (parked) {
+            KeepGpsWhileParked(d)
+            FitShort { Parked(d, onWake = { parked = false; touched++ }) }
+        }
 
         // Animación de entrada con tu imagen, una vez por cada vez que se abre LiteDash (no al cambiar de idioma).
         var intro by rememberSaveable { mutableStateOf(!MainActivity.takeRestarted() && d.prefs.logoIntro && d.prefs.welcomeSeen) }
@@ -1170,7 +1306,8 @@ private fun Modifier.hiddenWhen(hidden: () -> Boolean) = drawWithContent { if (!
 
 /**
  * Estacionado: reloj grande, saludo, clima y lo que suena (o tu imagen, si la elegiste) sobre fondo oscuro.
- * Sale tras [PARK_AFTER_MS] sin tocar el inicio (y sin ir en movimiento); un toque lo quita.
+ * Sale tras [PARK_AFTER_MS] sin tocar el inicio y con el auto quieto todo ese rato ([ParkedTimer]); un toque o avanzar
+ * lo quita.
  */
 @Composable
 private fun Parked(d: Dependencies, onWake: () -> Unit) {
@@ -1199,15 +1336,33 @@ private fun Parked(d: Dependencies, onWake: () -> Unit) {
 
 internal const val PARK_AFTER_MS = 5 * 60_000L
 
+/** Lo que se ofrece en «Volver al inicio si no tocas la pantalla» (minutos; 0 = nunca). */
+internal val HOME_AFTER_IDLE_MINUTES = listOf(0, 1, 2, 5)
+
+/**
+ * ¿Cuenta el tiempo sin tocar para volver solo al inicio? (reporte 2B67D7). Solo con la opción prendida
+ * ([minutes] > 0) y en el cajón o en Ajustes; nunca acomodando el inicio, con el teclado abierto, con LiteDash
+ * detrás de otra pantalla (![inFront]) ni con una confirmación abierta ([alert]). En Ajustes, la [section] Taller o Llantas
+ * tampoco: ahí se dejan abiertos para ver sensores, gráficas o el diagnóstico sin tocar (auditoría 1.12.1, 15-A1).
+ */
+internal fun returnsHomeWhenIdle(
+    minutes: Int,
+    panel: Panel?,
+    editing: Boolean,
+    keyboard: Boolean,
+    inFront: Boolean = true,
+    alert: Boolean = false,
+    section: SettingsSection? = null,
+): Boolean =
+    minutes > 0 && inFront && !alert && !editing && !keyboard &&
+        (panel == Panel.Drawer || panel is Panel.InSettings && section != SettingsSection.WORKSHOP && section != SettingsSection.TIRES)
+
 /** Lo que se asoma la barra oculta tras un toque en un hueco del inicio, y lo que tarda en aparecer o irse. */
 private const val BAR_PEEK_MS = 5_000L
 private const val BAR_FADE_MS = 180
 
 /** Lo más ancho de los avisos que flotan encima del tablero. */
 private val PROMPTS_MAX_WIDTH = 720.dp
-
-/** Más rápido que esto, va manejando (el modo estacionado espera). */
-private const val MOVING_KMH = 8f
 
 /** Tus apps favoritas de la barra ([dockFavorites]), al día con lo que cambie. */
 @Composable
@@ -1254,10 +1409,12 @@ private fun TopBar(
     pages: DashboardState,
     /** La pastilla de la guía, en lugar de la fecha (null = la fecha). */
     guide: (@Composable () -> Unit)?,
+    /** Los datos del auto, antes del clima (null = ninguno). Con la hora en una pieza la barra lleva solo esto. */
+    carData: (@Composable () -> Unit)?,
 ) {
     val c = LocalColors.current
     // Sin nada que mostrar (la hora ya está en una pieza), la barra no aparta espacio: el tablero sube.
-    if (!editing && !showTime) return Spacer(Modifier.height(TOP_BAR_HIDDEN))
+    if (!editing && !showTime && carData == null) return Spacer(Modifier.height(TOP_BAR_HIDDEN))
     Row(
         Modifier.fillMaxWidth().height(topBarHeight()).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1302,11 +1459,19 @@ private fun TopBar(
             val clock = rememberClock()
             // Con nombre: el saludo primero y la fecha después, más tenue.
             val hello = greeting(driverName)
+            // Con peso: se mide después de lo de la derecha (clima, íconos y hora), que nunca se corta.
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (hello != null) Label(hello, Typography.subtitle, maxLines = 1)
-                if (guide != null) Box(Modifier.weight(1f, fill = false)) { guide() }
-                else Label(clock.date, Typography.body, c.textMuted, maxLines = 1)
+                // El saludo y la fecha ceden su lugar a los datos del auto (que van pegados a lo de la derecha).
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (!showTime) return@Row
+                    if (hello != null) Label(hello, Typography.subtitle, maxLines = 1)
+                    if (guide != null) Box(Modifier.weight(1f, fill = false)) { guide() }
+                    else Label(clock.date, Typography.body, c.textMuted, maxLines = 1)
+                }
+                carData?.invoke()
             }
+            // Con la hora en una pieza, el reloj ya trae lo demás: aquí solo van los datos del auto.
+            if (!showTime) return@Row
             WeatherChip(weather)
             StatusIcons()
             Label(clock.full, Typography.subtitle, maxLines = 1)
@@ -1407,3 +1572,6 @@ private fun ExpandedLayer(from: Rect?, progress: () -> Float, content: @Composab
             .blockTouches(),
     ) { CompositionLocalProvider(LocalCardLook provides globalLook(LocalCardLook.current)) { FitShort(SHORT_EXPANDED_HEIGHT, content) } }
 }
+
+/** El modelo nuevo cuyo aviso cerraste con ✕ en el inicio: no vuelve a salir hasta que se reinicie LiteDash. */
+private var carNoticeClosed by mutableStateOf<String?>(null)

@@ -3,6 +3,11 @@
     <string name="tile_map">Peta</string>
     <string name="tile_map_help">OpenStreetMap dengan posisi Anda · GPS hanya dipakai saat tampil di layar</string>
     <string name="map_waiting">Mencari lokasi Anda…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="other">Mencari lokasi Anda… (%1$d satelit)</item>
+    </plurals>
+    <string name="map_location_off">Lokasi Android mati: nyalakan agar peta bisa menemukan Anda.</string>
+    <string name="map_precise_missing">Lokasi akurat tidak ada: dengan perkiraan lokasi, peta mungkin tidak bisa menemukan Anda.</string>
     <string name="map_customize">Sesuaikan peta</string>
     <string name="map_orientation">Orientasi</string>
     <string name="map_north">Otomatis</string>
@@ -23,6 +28,8 @@
     <string name="map_palette_custom">Warna sendiri</string>
     <string name="map_route_flow">Animasikan rute</string>
     <string name="map_route_flow_help">Panah pada rute mengalir ke arah tujuan Anda. Di layar dengan memori kecil, panah tetap diam.</string>
+    <string name="map_cross">Jalan yang dilintasi</string>
+    <string name="map_cross_help">Nama jalan yang akan kamu lintasi, di peta saat mengemudi. Diambil dari peta offline-mu.</string>
     <string name="map_offline">Offline</string>
     <string name="map_offline_help">Simpan peta suatu zona agar bisa dilihat tanpa internet. Untuk mencari dan membuat rute, unduh provinsi Anda.</string>
     <string name="map_offline_here">Zona Anda</string>
@@ -67,6 +74,9 @@
     <string name="map_offline_by_state">Per provinsi</string>
     <string name="map_offline_by_zone">Per zona</string>
     <string name="map_request_country">Negaramu tidak ada? Minta di sini</string>
+    <string name="map_pack_no_match">Kami tidak menemukan “%1$s”. Coba nama provinsi atau negara Anda.</string>
+    <string name="map_request_found">Sudah ada di LiteDash, tidak perlu diminta:</string>
+    <string name="map_request_see_states">Lihat provinsinya</string>
     <string name="search_hint">Mau ke mana?</string>
     <string name="search_clear">Hapus</string>
     <string name="search_recent">Terbaru</string>
@@ -197,6 +207,7 @@
     <string name="guide_view_car">Tampilan mobil</string>
     <string name="guide_roundabout">Di bundaran, ambil jalan keluar ke-%1$d</string>
     <string name="guide_roundabout_onto">Di bundaran, ambil jalan keluar ke-%1$d menuju %2$s</string>
+    <string name="guide_roundabout_enter">Masuk ke bundaran</string>
     <string name="map_you">Posisi Anda</string>
     <string name="map_you_arrow">Panah</string>
     <string name="map_you_car">Mobil Anda</string>
@@ -210,20 +221,36 @@
     <string name="speed_alert_off">Tidak pernah</string>
     <string name="speed_alert_at">Di batas</string>
     <string name="speed_beep">Bunyi saat melebihi batas</string>
-    <string name="speed_beep_help">Satu bunyi saat rambu menjadi merah, dan lagi setiap 5 detik jika kamu melaju %1$s di atasnya.</string>
+    <string name="speed_beep_help">Satu bunyi saat rambu menjadi merah, dan lagi setiap 5 detik jika kamu melaju %1$s lebih cepat lagi.</string>
+    <string name="speed_beep_test">Coba bunyi bip</string>
+    <string name="speed_beep_path">Bunyi bip lewat</string>
+    <string name="speed_beep_path_help">Jika tidak terdengar saat radio bawaan menyala, coba Navigasi.</string>
+    <string name="speed_beep_quiet">Bisukan bip berulang setelah</string>
+    <string name="speed_beep_keep">Terus berbunyi</string>
     <string name="speed_limit_sign">Batas kecepatan: %1$s</string>
     <string name="road_alerts_title">Peringatan di jalan</string>
     <string name="road_alerts_help">Saat navigasi, memberi tahu apa yang ada di depan rute Anda dari peta yang Anda unduh.</string>
     <string name="road_alert_stop">Rambu stop</string>
     <string name="road_alert_bump">Polisi tidur</string>
     <string name="road_alert_camera">Kamera kecepatan</string>
-    <string name="road_alert_camera_help">Peringatan kamera kecepatan tidak diizinkan di beberapa negara: periksa sebelum menyalakannya.</string>
+    <string name="road_alert_camera_help">Kamera juga tampil di peta dan, dengan panduan suara menyala, diumumkan meski tanpa rute. Peringatan kamera kecepatan tidak diizinkan di beberapa negara: periksa sebelum menyalakannya.</string>
     <string name="road_alert_toll">Gerbang tol</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">TOL</string>
     <string name="voice_guide">Panduan suara</string>
     <string name="voice_guide_help">Menyebutkan belokan, kedatangan, dan peringatan jalan dengan suara layarmu, sambil mengecilkan musik saat berbicara.</string>
     <string name="voice_guide_on">Bicara saat memandu</string>
+    <string name="guide_lanes">Lajur</string>
+    <string name="guide_lanes_help">Sebelum setiap belokan, menunjukkan lajur yang harus dipakai dan papan pintu keluar. Datanya dari peta yang kamu unduh dan rute online; jika peta tidak punya panah, lajur ditebak dari belokannya.</string>
+    <string name="guide_lanes_on">Tampilkan lajur</string>
+    <string name="guide_exit_number">Keluar %1$s</string>
+    <string name="guide_lanes_keep_right">gunakan lajur kanan</string>
+    <string name="guide_lanes_keep_left">gunakan lajur kiri</string>
+    <string name="guide_lanes_keep_right_n">gunakan %1$d lajur kanan</string>
+    <string name="guide_lanes_keep_left_n">gunakan %1$d lajur kiri</string>
+    <string name="voice_guide_no_engine">Layarmu belum memiliki mesin teks-ke-ucapan, jadi panduan tidak bisa bersuara. Pasang satu (misalnya Speech Services by Google) lalu pilih di Android.</string>
+    <string name="voice_guide_engine_settings">Pengaturan suara Android</string>
+    <string name="voice_guide_test">Coba suara</string>
     <string name="voice_in_m">Dalam %1$d meter</string>
     <string name="voice_in_km">Dalam %1$s kilometer</string>
     <string name="voice_in_ft">Dalam %1$d kaki</string>
@@ -232,4 +259,5 @@
     <string name="voice_alert_bump">Ada polisi tidur di depan</string>
     <string name="voice_alert_camera">Ada kamera kecepatan di depan</string>
     <string name="voice_alert_toll">Ada gerbang tol di depan</string>
+    <string name="offline_delete_failed">Tidak bisa dihapus. Kosongkan ruang di layar, lalu coba lagi.</string>
 </resources>

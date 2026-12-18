@@ -33,8 +33,10 @@ class BroadcastMetaGoldenTest {
             trackEvent + "extra.PLAYBACK" to PlaybackState.STATE_PLAYING,
         ),
         "track-event-pausa" to mapOf(trackEvent + "extra.PLAYBACK" to PlaybackState.STATE_PAUSED),
-        // NWD `com.bt.bc03` (CleanLauncher), desde la 1.8.4.
+        // NWD `com.bt.bc03`, desde la 1.8.4.
         "nwd-id3" to mapOf("extra_avrcp_id3_title" to "Nwd", "extra_avrcp_id3_artist" to "NwdA"),
+        // QF `com.qf.bluetooth`, desde la 1.9.2.
+        "qf-info" to mapOf("songName" to "Qf", "songSinger" to "QfA"),
     )
 
     private fun render(): String = buildString {

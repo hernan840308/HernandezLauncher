@@ -12,6 +12,19 @@ class DashboardStore(context: Context) {
 
     init {
         toFineGrid()
+        keepClockAndVolumeBare()
+    }
+
+    /**
+     * Hasta la 1.10.2 el Reloj y el Volumen nunca dibujaban tarjeta, aunque el botón dijera que sí: los que ya están
+     * puestos se marcan una vez «sin tarjeta» para que se vean igual que antes; desde ahora el botón sí la pone.
+     * Quitar cuando < 5 % de las pantallas esté en la 1.10.2 o antes según docs/usuarios.py.
+     */
+    private fun keepClockAndVolumeBare() {
+        if (prefs.getBoolean(BARE_CLOCK_VOLUME, false)) return
+        val edit = prefs.edit()
+        for ((key, text) in rewriteTiles(prefs.all) { t -> t.copy(plain = true).takeIf { t.type in BARE_BY_DEFAULT && !t.plain } }) edit.putString(key, text)
+        edit.putBoolean(BARE_CLOCK_VOLUME, true).apply()
     }
 
     /**
@@ -106,12 +119,51 @@ class DashboardStore(context: Context) {
         edit.putInt(PAGES, count - 1).apply()
     }
 
+    /** Los números de widgets de otras apps en uso ([hostWidgetIdsInUse]), con los de [extra]. */
+    fun hostWidgetIdsInUse(extra: List<String> = emptyList(), exceptPage: Int? = null): Set<Int> = hostWidgetIdsInUse(prefs.all, extra, exceptPage)
+
+    /** ¿Hay algún widget de otra app (con número o pendiente) en algún acomodo? */
+    fun hasHostWidgets(): Boolean = prefs.all.any { (key, value) ->
+        pageOfKey(key) != null && value is String && value.contains("\t${TileTypes.HOST_WIDGET}\t")
+    }
+
+    /** Aplica [hostWidgetFixes]; true si algo cambió. No mueve la hora de guardado. */
+    fun fixHostWidgets(owned: Set<Int>?): Boolean = write(hostWidgetFixes(prefs.all, owned))
+
+    /** Todos los widgets de otras apps con número pasan a lugar pendiente (llegaron de un respaldo); true si algo cambió. */
+    fun hostWidgetsToPending(): Boolean = write(hostWidgetFixes(prefs.all, owned = emptySet()))
+
+    /**
+     * Tras quitar, cambiar o poner widgets de otras apps en la cuadrícula [except] de [page] ([changes]), lo mismo en
+     * las demás cuadrículas de esa página.
+     */
+    internal fun syncHostWidgets(page: Int, except: Grid, changes: HostChanges) {
+        val prefix = layoutPrefix(page)
+        val changes = prefs.all.mapNotNull { (key, value) ->
+            if (!key.startsWith(prefix) || key == layoutKey(page, except) || value !is String) return@mapNotNull null
+            // La página 0 no debe confundirse con otra: sus llaves son "fine_layout_<cuadrícula>".
+            if (parseGrid(key.removePrefix(prefix)) == null) return@mapNotNull null
+            syncedHostWidgets(value, changes)?.let { key to it }
+        }.toMap()
+        write(changes)
+    }
+
+    private fun write(changes: Map<String, String>): Boolean {
+        if (changes.isEmpty()) return false
+        val edit = prefs.edit()
+        for ((key, text) in changes) edit.putString(key, text)
+        edit.apply()
+        return true
+    }
+
     /** La pieza grande de las plantillas (tipo y datos): el auto 3D si nunca se eligió otra. */
     fun hero(): Pair<String, String> =
         (prefs.getString(HERO_TYPE, null) ?: TileTypes.CAR) to (prefs.getString(HERO_DATA, null) ?: "")
 
     /** Elige la pieza grande de las plantillas; sus datos quedan vacíos (los de fábrica). */
     fun saveHero(type: String) {
+        // Un widget de otra app nunca es la pieza grande: su número no se puede repetir en otras cuadrículas.
+        if (type == TileTypes.HOST_WIDGET) return
         prefs.edit().putString(HERO_TYPE, type).putString(HERO_DATA, "").apply()
     }
 }
@@ -128,10 +180,6 @@ internal fun parseGrid(size: String): Grid? {
     return Grid(parts[0].toIntOrNull() ?: return null, parts[1].toIntOrNull() ?: return null)
 }
 
-/**
- * Lo que [DashboardStore.toFineGrid] escribe, con todo lo guardado ([all]): por cada acomodo de 96 dp sin copia en
- * la fina (o guardado después de ella), la llave de la fina ("20x10") → (su texto ×[FINE], hora del de 96 dp).
- */
 /**
  * Lo que cambia en [all] (las llaves guardadas) al quitar la página [page] de [count]: cada llave con su valor nuevo, o
  * null si se suelta. Lo de cada página de después pasa a la de antes (acomodos, horas y fondo); lo de la última se suelta.
@@ -160,6 +208,10 @@ internal fun withoutPage(all: Map<String, *>, page: Int, count: Int): Map<String
     return out
 }
 
+/**
+ * Lo que [DashboardStore.toFineGrid] escribe, con todo lo guardado ([all]): por cada acomodo de 96 dp sin copia en
+ * la fina (o guardado después de ella), la llave de la fina ("20x10") → (su texto ×[FINE], hora del de 96 dp).
+ */
 internal fun fineCopies(all: Map<String, *>): Map<String, Pair<String, Long>> {
     val out = HashMap<String, Pair<String, Long>>()
     for ((key, value) in all) {
@@ -178,7 +230,11 @@ internal fun fineCopies(all: Map<String, *>): Map<String, Pair<String, Long>> {
  * Lo que [DashboardStore.changeDataEverywhere] escribe, con todo lo guardado ([all]): llave del acomodo → su texto nuevo,
  * solo los que cambian. Recorre los de la cuadrícula fina de todas las páginas, del guardado más nuevo al más viejo.
  */
-internal fun rewriteLayouts(all: Map<String, *>, update: (Tile) -> String?): Map<String, String> {
+internal fun rewriteLayouts(all: Map<String, *>, update: (Tile) -> String?): Map<String, String> =
+    rewriteTiles(all) { t -> update(t)?.let { t.copy(data = it) } }
+
+/** Como [rewriteLayouts], pero [update] da la pieza entera (null = igual). */
+internal fun rewriteTiles(all: Map<String, *>, update: (Tile) -> Tile?): Map<String, String> {
     val layouts = all.entries.mapNotNull { (key, value) ->
         val savedAt = when {
             key.startsWith(LAYOUT_KEY_PREFIX) -> SAVED_AT_PREFIX + key.removePrefix(LAYOUT_KEY_PREFIX)
@@ -190,10 +246,17 @@ internal fun rewriteLayouts(all: Map<String, *>, update: (Tile) -> String?): Map
     val out = LinkedHashMap<String, String>()
     for ((key, text, _) in layouts) {
         val before = parseLayout(text)
-        val after = before.mapData(update)
+        val after = before.map { update(it) ?: it }
         if (after != before) out[key] = formatLayout(after)
     }
     return out
+}
+
+/** [layout] (texto de [formatLayout], como lo guardan los Diseños y «Deshacer») con el Reloj y el Volumen sin tarjeta. */
+fun bareClockAndVolume(layout: String): String {
+    val tiles = parseLayout(layout)
+    val bare = tiles.map { if (it.type in BARE_BY_DEFAULT) it.copy(plain = true) else it }
+    return if (bare == tiles) layout else formatLayout(bare)
 }
 
 /** Las piezas con los datos que da [update] (null = igual). */
@@ -230,8 +293,10 @@ internal fun scaleLines(text: String, k: Int) = text.lineSequence().joinToString
 
 // Nombres guardados en el dispositivo (en inglés desde la 1.4.47).
 private const val PREFS_FILE = "dashboard"
+/** Marca de [DashboardStore.keepClockAndVolumeBare] (ya se hizo). */
+private const val BARE_CLOCK_VOLUME = "bare_clock_volume"
 /** Los acomodos en la cuadrícula fina (de 48 dp); los de 96 dp siguen con [OLD_LAYOUT_PREFIX]. */
-private const val LAYOUT_KEY_PREFIX = "fine_layout_"
+internal const val LAYOUT_KEY_PREFIX = "fine_layout_"
 /** Hora en que se guardó cada acomodo (no empieza con el prefijo de ellos para no confundirse). */
 private const val SAVED_AT_PREFIX = "fine_saved_at_"
 private const val OLD_LAYOUT_PREFIX = "layout_"
@@ -243,7 +308,7 @@ private const val HERO_TYPE = "hero_type"
 private const val HERO_DATA = "hero_data"
 private const val PAGES = "pages"
 /** Las páginas de después de la primera: no empiezan con [LAYOUT_KEY_PREFIX] (no se confunden con la primera). */
-private const val PAGE_LAYOUT_PREFIX = "page_layout_"
+internal const val PAGE_LAYOUT_PREFIX = "page_layout_"
 private const val PAGE_SAVED_AT_PREFIX = "page_saved_at_"
 private const val BACKGROUND_PREFIX = "page_background_"
 /** La plantilla puesta en cada página ([Template.name]). */

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.IntSize
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** El azul de la ruta a escala real (la franja bajo tu auto, como Tesla) y de la barra de avance de la guía. */
 val ROUTE_BLUE = Color(0xFF3D8BFF)
@@ -57,6 +58,14 @@ private const val ROUTE_NEAR = 0.3f
 /** La franja de la ruta empieza este múltiplo del ancho del auto atrás de donde vas: queda debajo de todo el auto. */
 private const val UNDER_CAR = 3.6f
 
+/** Carriles a escala real, en anchos de la ruta (≈ tu auto con su aire): ancho del carril (~3.5 m), raya y hueco. */
+private const val LANE_WIDTH = 1.75f
+private const val LANE_LINE = 0.07f
+private const val LANE_DASH = 1.6f
+private const val LANE_GAP = 2.8f
+private const val LANE_NIGHT = 0xCCFFFFFF.toInt()
+private const val LANE_DAY = 0xE6FFFFFF.toInt()
+
 /** A lo más tantos nombres de calles a la vez (más, es ruido). */
 private const val MAX_LABELS = 14
 
@@ -87,6 +96,45 @@ internal class MapFrame : ScreenPoint {
     /** Las teselas que hay que pedir (cambia solo cuando cambian): el mapa las pasa al almacén fuera del dibujo. */
     var wanted by mutableStateOf<Set<Long>>(emptySet())
         private set
+
+    /** La caja que se ve (cambia solo cuando cambian las teselas de su zoom): con ella se piden las marcas del camino. */
+    var view by mutableStateOf<ViewBox?>(null)
+        private set
+
+    /** ¿Alguien pide marcas del camino? Solo entonces se arma [view] (con «Radares» apagado, ni eso; auditoría 1.12.1). */
+    var wantsView = false
+        set(value) {
+            if (field == value) return
+            field = value
+            view = if (value) viewBox() else null
+        }
+
+    /** Las marcas del camino (radares) en el mundo (zoom 0: x, y) y dónde van en la pantalla las que se ven. */
+    private var marksSource: List<RoadMark> = emptyList()
+    private var marksWorld = DoubleArray(0)
+    private var marksAt = FloatArray(0)
+    private var marksShown = 0
+    private val markAt = FloatArray(3)
+
+    /** Las calles que vas a cruzar: sus globitos en el mundo (zoom 0) y dónde van en la pantalla los que se ven. */
+    private var crossSource: List<CrossStreet> = emptyList()
+    private var crossWorld = DoubleArray(0)
+    private var crossAt = FloatArray(0)
+    private var crossIndex = IntArray(0)
+    private var crossShown = 0
+    private val crossText = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        textAlign = android.graphics.Paint.Align.CENTER
+    }
+    private val crossFill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = CROSS_FILL }
+    private val crossBoxes = Array(MAX_CROSS_BOXES) { android.graphics.RectF() }
+    /** Lo que ocupa tu flecha (o tu auto) en este cuadro: ningún globito se pone encima. */
+    private val youBox = android.graphics.RectF()
+    private val crossMetrics = android.graphics.Paint.FontMetrics()
+    private var crossMeasured: List<CrossStreet>? = null
+    private var crossNames: Array<String> = emptyArray()
+    private var crossWidths = FloatArray(0)
     private var sorted = LongArray(0)
     private var requested = LongArray(0)
     private var requestedCount = -1
@@ -140,6 +188,28 @@ internal class MapFrame : ScreenPoint {
     private var routeWide = 0f
 
     /**
+     * Los carriles a escala real (vista Auto): [laneLayout] dice cuántos hay y en cuál vas en cada punto; los tramos del
+     * listón se guardan con ese dato ([laneSegs]: x0, y0, x1, y1 en el plano; [lanePacks]; [laneJoined] = sigue al
+     * anterior) y de ellos salen las rayas entre carriles ([laneDash], punteadas) y las orillas ([laneEdge]).
+     */
+    private var laneLayout: LaneLayout? = null
+    private var laneSegs = FloatArray(4 * 64)
+    private var lanePacks = IntArray(64)
+    private var laneJoined = BooleanArray(64)
+    private var laneN = 0
+    private var lanePoint = 0
+    private val laneDash = android.graphics.Path()
+    private val laneEdge = android.graphics.Path()
+    /** Las rayas ya rellenas y pasadas a la pantalla (como la franja: Android ≤ 8.1 no dibuja trazos grandes). */
+    private val laneFill = android.graphics.Path()
+    private val laneScratch = android.graphics.Path()
+    private val lanePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+    }
+    private var laneEffect: android.graphics.PathEffect? = null
+    private var laneEffectFor = Float.NaN
+
+    /**
      * Arma la ruta ([world] = sus puntos en el mundo, zoom 0) desde donde vas ([done] = punto + fracción al siguiente).
      * A escala real ([routeWide] > 0) queda en el plano del mapa y empieza debajo de tu auto; si no, en pantalla, con lo
      * recién recorrido aparte. Solo lo de cerca, recortado tramo por tramo.
@@ -153,7 +223,8 @@ internal class MapFrame : ScreenPoint {
         if (world == null || world.size < 4) return
         val count = world.size / 2
         // Lo que se sale de la vista por este margen (el grosor de la línea o de la franja) ya no se traza.
-        routeMargin = if (routeWide > 0f) routeWide else 12 * unit
+        // Con carriles las rayas llegan varios carriles a los lados: si el tramo se recortara antes, desaparecerían de golpe.
+        routeMargin = if (routeWide <= 0f) 12 * unit else if (laneLayout != null) routeWide * LANE_WIDTH * (MAX_LANES + 1) else routeWide
         if (done <= 0f) {
             traceRun(world, n, 1, count - 1, planeX(world, n, 0), planeY(world, n, 0), routeAhead)
             outlineRibbon()
@@ -193,6 +264,75 @@ internal class MapFrame : ScreenPoint {
         }
         traceRun(world, n, (i + 1).coerceIn(1, count - 1), count - 1, fromX, fromY, routeAhead)
         outlineRibbon()
+    }
+
+    /** Guarda un tramo del listón con sus carriles (crece de a doble: casi nunca, nada por cuadro). */
+    private fun addLaneSeg(seg: FloatArray, pack: Int, joined: Boolean) {
+        if (laneN == lanePacks.size) {
+            laneSegs = laneSegs.copyOf(laneSegs.size * 2)
+            lanePacks = lanePacks.copyOf(lanePacks.size * 2)
+            laneJoined = laneJoined.copyOf(laneJoined.size * 2)
+        }
+        System.arraycopy(seg, 0, laneSegs, 4 * laneN, 4)
+        lanePacks[laneN] = pack
+        laneJoined[laneN] = joined
+        laneN++
+    }
+
+    /**
+     * Las rayas de los carriles, en el plano: por cada raya posible (de la orilla izquierda a la derecha, contando desde
+     * tu carril) un trazo que sigue los tramos y salta donde cambia el número de carriles. La raya entre los carriles
+     * k−1 y k va a (k − tuyo − ½) anchos de carril de tu centro; las de los extremos son las orillas, lisas.
+     */
+    private fun traceLanes() {
+        laneDash.rewind()
+        laneEdge.rewind()
+        laneFill.rewind()
+        if (laneN == 0 || routeWide <= 0f) return
+        val w = routeWide * LANE_WIDTH
+        for (r in -MAX_LANES..MAX_LANES + 1) {
+            // 0 = nada, 1 = raya, 2 = orilla, en el tramo anterior (para seguir el trazo o empezar otro).
+            var before = 0
+            for (k in 0 until laneN) {
+                val pack = lanePacks[k]
+                val count = pack shr 8
+                val at = (pack and 0xFF) + r
+                val kind = when {
+                    count < 2 || at < 0 || at > count -> 0
+                    at == 0 || at == count -> 2
+                    else -> 1
+                }
+                if (kind == 0) { before = 0; continue }
+                val o = 4 * k
+                val x0 = laneSegs[o]; val y0 = laneSegs[o + 1]; val x1 = laneSegs[o + 2]; val y1 = laneSegs[o + 3]
+                val len = kotlin.math.hypot(x1 - x0, y1 - y0)
+                if (len < 0.01f) continue
+                val off = (r - 0.5f) * w
+                val nx = -(y1 - y0) / len * off
+                val ny = (x1 - x0) / len * off
+                val path = if (kind == 1) laneDash else laneEdge
+                if (before != kind || !laneJoined[k]) path.moveTo(x0 + nx, y0 + ny) else path.lineTo(x0 + nx, y0 + ny)
+                path.lineTo(x1 + nx, y1 + ny)
+                before = kind
+            }
+        }
+        // Del plano a la pantalla como relleno (igual que la franja): un trazo con perspectiva más grande que la textura
+        // de la GPU no se dibuja en Android ≤ 8.1.
+        if (laneEffectFor != routeWide) {
+            laneEffectFor = routeWide
+            laneEffect = android.graphics.DashPathEffect(floatArrayOf(routeWide * LANE_DASH, routeWide * LANE_GAP), 0f)
+        }
+        lanePaint.style = android.graphics.Paint.Style.STROKE
+        lanePaint.strokeWidth = routeWide * LANE_LINE
+        lanePaint.pathEffect = laneEffect
+        if (!laneDash.isEmpty) lanePaint.getFillPath(laneDash, laneFill)
+        lanePaint.pathEffect = null
+        if (!laneEdge.isEmpty) {
+            laneScratch.rewind()
+            lanePaint.getFillPath(laneEdge, laneScratch)
+            laneFill.addPath(laneScratch)
+        }
+        laneFill.transform(matrix)
     }
 
     /** Une los tramos de lo que falta en un trazo: los que siguen al anterior van de corrido. */
@@ -236,6 +376,7 @@ internal class MapFrame : ScreenPoint {
         var lastY = startY
         var outside = 0
         val step = 2 * unit
+        lanePoint = from - 1
         for (i in from..to) {
             val x = planeX(world, n, i)
             val y = planeY(world, n, i)
@@ -245,6 +386,7 @@ internal class MapFrame : ScreenPoint {
             else if ((out.size > 0 || !ribbonX.isNaN()) && ++outside > ROUTE_OUT_POINTS) return
             lastX = x
             lastY = y
+            lanePoint = i
         }
         if (!endX.isNaN()) traceSegment(lastX, lastY, endX, endY, out)
     }
@@ -255,8 +397,9 @@ internal class MapFrame : ScreenPoint {
      */
     private fun traceSegment(x0: Float, y0: Float, x1: Float, y1: Float, out: Segments): Boolean {
         val seg = routeSeg
-        if (!clipToView(x0, y0, x1, y1, seg)) return false
+        if (!clipToView(projection.values, width, height, routeMargin, x0, y0, x1, y1, seg)) return false
         if (routeWide > 0f) {
+            laneLayout?.let { addLaneSeg(seg, it.pack(lanePoint), seg[0] == ribbonX && seg[1] == ribbonY) }
             if (seg[0] != ribbonX || seg[1] != ribbonY) ribbonLine.moveTo(seg[0], seg[1])
             ribbonLine.lineTo(seg[2], seg[3])
             ribbonX = seg[2]
@@ -268,36 +411,6 @@ internal class MapFrame : ScreenPoint {
         val ay = routeAt[1]
         projection.toScreen(seg[2], seg[3], routeAt)
         out.add(ax, ay, routeAt[0], routeAt[1])
-        return true
-    }
-
-    /**
-     * El tramo ([x0], [y0])–([x1], [y1]) del plano recortado a lo que cae dentro de la vista (más [routeMargin]) y delante
-     * de la cámara, en [out] (sigue en el plano); false si nada. Se recorta antes de dividir por la perspectiva: cada
-     * orilla de la vista es una recta también en el plano.
-     */
-    private fun clipToView(x0: Float, y0: Float, x1: Float, y1: Float, out: FloatArray): Boolean {
-        val m = projection.values
-        val ax = m[0] * x0 + m[1] * y0 + m[2]
-        val ay = m[3] * x0 + m[4] * y0 + m[5]
-        val aw = m[6] * x0 + m[7] * y0 + m[8]
-        val bx = m[0] * x1 + m[1] * y1 + m[2]
-        val by = m[3] * x1 + m[4] * y1 + m[5]
-        val bw = m[6] * x1 + m[7] * y1 + m[8]
-        var t0 = 0f
-        var t1 = 1f
-        for (k in 0 until 5) {
-            // Cuánto queda adentro cada punta (≥ 0): de la cámara, y de la orilla izquierda, derecha, de arriba y de abajo.
-            val a = when (k) { 0 -> aw - ROUTE_NEAR; 1 -> ax + routeMargin * aw; 2 -> (width + routeMargin) * aw - ax; 3 -> ay + routeMargin * aw; else -> (height + routeMargin) * aw - ay }
-            val b = when (k) { 0 -> bw - ROUTE_NEAR; 1 -> bx + routeMargin * bw; 2 -> (width + routeMargin) * bw - bx; 3 -> by + routeMargin * bw; else -> (height + routeMargin) * bw - by }
-            if (a < 0f && b < 0f) return false
-            if (a < 0f) t0 = maxOf(t0, a / (a - b)) else if (b < 0f) t1 = minOf(t1, a / (a - b))
-        }
-        if (t1 - t0 < 1e-6f) return false
-        out[0] = x0 + (x1 - x0) * t0
-        out[1] = y0 + (y1 - y0) * t0
-        out[2] = x0 + (x1 - x0) * t1
-        out[3] = y0 + (y1 - y0) * t1
         return true
     }
 
@@ -353,6 +466,9 @@ internal class MapFrame : ScreenPoint {
         routeDone: Float = 0f,
         routePlaneWidth: Float = 0f,
         routeArrows: Boolean = false,
+        lanes: LaneLayout? = null,
+        marks: List<RoadMark> = emptyList(),
+        crossings: List<CrossStreet> = emptyList(),
     ) {
         if (density != arrowFor) {
             arrowFor = density
@@ -375,16 +491,24 @@ internal class MapFrame : ScreenPoint {
             this.fx = fx; this.fy = fy; this.zoom = zoom; this.ts = ts
             this.atX = atX; this.atY = atY; this.width = width; this.height = height
             plan.fill(projection, fx, fy, zoom, atX, atY, ts)
-            if (keysChanged()) wanted = plan.orderedKeys()
+            if (keysChanged()) {
+                wanted = plan.orderedKeys()
+                if (wantsView) view = viewBox()
+            }
         }
         val n = (1 shl zoom).toDouble()
         worldPx = ts * n
         youShown = projection.toScreen(atX - (panX * n * ts).toFloat(), atY - (panY * n * ts).toFloat(), you)
         arrowDegrees = arrowBearing
         pinShown = !pinX.isNaN() && toScreen(pinX, pinY, pinAt)
+        placeMarks(marks, n)
+        placeCrossings(crossings, n)
         routeWide = routePlaneWidth
+        laneLayout = lanes
+        laneN = 0
         river = if (names != null && zoom >= names.maxZoom) (ts / labelTs).coerceIn(1f, 2f) else 1f
         traceRoute(routeWorld, n, routeDone)
+        traceLanes()
         // Las flechitas solo donde la pantalla da para ellas; si no, la ruta va sola en sus tres capas.
         if (routeWide <= 0f && routeArrows) joinFlow() else flowLine.rewind()
         squash = 1f - 0.3f * tilt
@@ -456,6 +580,12 @@ internal class MapFrame : ScreenPoint {
                 routePaint.color = ROUTE_ARGB
                 canvas.nativeCanvas.drawPath(ribbon, routePaint)
             }
+            // Los carriles, pintados en el plano (con la perspectiva del mapa): rayas punteadas y orillas lisas.
+            if (routeWide > 0f && !laneFill.isEmpty) {
+                lanePaint.style = android.graphics.Paint.Style.FILL
+                lanePaint.color = if (dark) LANE_NIGHT else LANE_DAY
+                canvas.nativeCanvas.drawPath(laneFill, lanePaint)
+            }
         }
         fade?.let { drawRect(it) }
         if (ring > 0f) {
@@ -486,8 +616,143 @@ internal class MapFrame : ScreenPoint {
         // De fondo del inicio, los nombres solo en el hueco libre: bajo las tarjetas de vidrio se veían cruzándolas.
         val within = focus?.let { Rect(it.left * size.width, it.top * size.height, it.right * size.width, it.bottom * size.height) }
         labelPaint?.let { paint -> drawIntoCanvas { drawLabels(it.nativeCanvas, layout.placed, paint, within) } }
+        drawMarks(within)
+        if (crossShown > 0) {
+            youBox(marker, focus)
+            drawIntoCanvas { drawCrossings(it.nativeCanvas, within, layout.placed, labelPaint?.textSize ?: 0f) }
+        }
         if (pinShown) drawPin(accent)
         if (youShown) drawArrow(marker, focus)
+    }
+
+    /** La caja de las teselas del zoom del mapa (lo lejano de la vista inclinada, de menos zoom, no cuenta). */
+    private fun viewBox(): ViewBox? {
+        var x0 = Int.MAX_VALUE; var x1 = Int.MIN_VALUE; var y0 = Int.MAX_VALUE; var y1 = Int.MIN_VALUE
+        for (i in 0 until plan.count) {
+            if (plan.z[i] != zoom) continue
+            x0 = minOf(x0, plan.x[i]); x1 = maxOf(x1, plan.x[i]); y0 = minOf(y0, plan.y[i]); y1 = maxOf(y1, plan.y[i])
+        }
+        if (x0 > x1) return null
+        return ViewBox(tileLat(y1 + 1.0, zoom), tileLat(y0.toDouble(), zoom), tileLon(x0.toDouble(), zoom), tileLon(x1 + 1.0, zoom))
+    }
+
+    /** Dónde van en la pantalla las marcas (sus coordenadas del mundo se sacan una vez por lista). */
+    private fun placeMarks(marks: List<RoadMark>, n: Double) {
+        if (marks !== marksSource) {
+            marksSource = marks
+            marksWorld = DoubleArray(marks.size * 2) { i -> marks[i / 2].let { if (i % 2 == 0) tileX(it.lon, 0) else tileY(it.lat, 0) } }
+            marksAt = FloatArray(marks.size * 2)
+        }
+        marksShown = 0
+        for (i in marks.indices) {
+            if (!toScreen(marksWorld[2 * i] * n, marksWorld[2 * i + 1] * n, markAt)) continue
+            // Arriba de la orilla del mapa inclinado (el cielo) no va.
+            if (markAt[1] < projection.edge) continue
+            marksAt[2 * marksShown] = markAt[0]
+            marksAt[2 * marksShown + 1] = markAt[1]
+            marksShown++
+        }
+    }
+
+    /** Dónde van en la pantalla los globitos de las calles que cruzas (sus coordenadas del mundo se sacan una vez por lista). */
+    private fun placeCrossings(crossings: List<CrossStreet>, n: Double) {
+        if (crossings !== crossSource) {
+            crossSource = crossings
+            crossWorld = DoubleArray(crossings.size * 2) { i -> crossings[i / 2].let { if (i % 2 == 0) tileX(it.labelLon, 0) else tileY(it.labelLat, 0) } }
+            crossAt = FloatArray(crossings.size * 2)
+            crossIndex = IntArray(crossings.size)
+        }
+        crossShown = 0
+        for (i in crossings.indices) {
+            if (!toScreen(crossWorld[2 * i] * n, crossWorld[2 * i + 1] * n, markAt)) continue
+            if (markAt[1] < projection.edge) continue
+            crossAt[2 * crossShown] = markAt[0]
+            crossAt[2 * crossShown + 1] = markAt[1]
+            crossIndex[crossShown] = i
+            crossShown++
+        }
+    }
+
+    /**
+     * Los globitos de las calles que cruzas: pastilla oscura con el nombre en blanco, la más cercana primero; uno que
+     * choca con otro ya puesto o con un nombre de calle del mapa ([labels], letra de [labelSize] px) no se dibuja: ahí el
+     * nombre ya se lee. De fondo del inicio, solo en el hueco libre ([within]).
+     */
+    private fun drawCrossings(canvas: android.graphics.Canvas, within: Rect?, labels: List<PlacedLabel>, labelSize: Float) {
+        val size = CROSS_TEXT_DP * unit
+        if (crossText.textSize != size) {
+            crossText.textSize = size
+            crossMeasured = null
+        }
+        // Nombres recortados y anchos: una vez por lista (o por tamaño de letra), no en cada cuadro.
+        if (crossMeasured !== crossSource) {
+            crossMeasured = crossSource
+            crossNames = Array(crossSource.size) { i ->
+                crossSource[i].name.let { if (it.length > CROSS_MAX_CHARS) it.take(CROSS_MAX_CHARS - 1) + "…" else it }
+            }
+            crossWidths = FloatArray(crossSource.size) { crossText.measureText(crossNames[it]) }
+            crossText.getFontMetrics(crossMetrics)
+        }
+        val padX = 8 * unit
+        val padY = 4 * unit
+        val fm = crossMetrics
+        val h = fm.descent - fm.ascent + 2 * padY
+        var placed = 0
+        for (k in 0 until crossShown) {
+            val x = crossAt[2 * k]
+            val y = crossAt[2 * k + 1]
+            if (within != null && !within.contains(Offset(x, y))) continue
+            if (placed == crossBoxes.size) break
+            val i = crossIndex[k]
+            val w = crossWidths[i] + 2 * padX
+            val box = crossBoxes[placed]
+            box.set(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+            // Entero en la vista y fuera de la columna de botones de la derecha (lupa, brújula, + y −).
+            if (box.left < CROSS_EDGE_DP * unit || box.right > width - CROSS_BUTTONS_DP * unit || box.bottom > height - CROSS_EDGE_DP * unit) continue
+            var hit = false
+            for (j in 0 until placed) if (android.graphics.RectF.intersects(crossBoxes[j], box)) { hit = true; break }
+            if (hit) continue
+            if (android.graphics.RectF.intersects(youBox, box)) continue
+            for (label in labels) if (hitsLabel(label, box, labelSize)) { hit = true; break }
+            if (hit) continue
+            placed++
+            canvas.drawRoundRect(box, h / 2, h / 2, crossFill)
+            canvas.drawText(crossNames[i], x, y - (fm.ascent + fm.descent) / 2, crossText)
+        }
+    }
+
+    /** ¿El globito [box] se encima con el nombre [label] (un renglón girado de alto ~[size])? Se mide a lo largo de su línea. */
+    private fun hitsLabel(label: PlacedLabel, box: android.graphics.RectF, size: Float): Boolean {
+        val r = Math.toRadians(label.degrees.toDouble())
+        val dx = (cos(r) * label.width / 2).toFloat()
+        val dy = (sin(r) * label.width / 2).toFloat()
+        // El renglón como segmento engordado: choca si alguna de sus puntas o su centro cae en la caja agrandada.
+        val pad = size * 0.6f
+        val left = box.left - pad; val right = box.right + pad; val top = box.top - pad; val bottom = box.bottom + pad
+        for (k in 0..4) {
+            val t = k / 2f - 1f
+            val x = label.x + dx * t
+            val y = label.y + dy * t
+            if (x in left..right && y in top..bottom) return true
+        }
+        return false
+    }
+
+    /** Los radares: el mismo letrero de la guía, chico; de fondo del inicio, solo en el hueco libre ([within]). */
+    private fun DrawScope.drawMarks(within: Rect?) {
+        if (marksShown == 0) return
+        val w = MARK_SIGN_DP * unit
+        val half = w / 2
+        for (i in 0 until marksShown) {
+            val x = marksAt[2 * i]
+            val y = marksAt[2 * i + 1]
+            if (x < -half || y < -half || x > size.width + half || y > size.height + half) continue
+            if (within != null && !within.contains(Offset(x, y))) continue
+            translate(x - half, y - half) {
+                drawRoundRect(Color.White, Offset(-unit, -unit), Size(w + 2 * unit, w + 2 * unit), androidx.compose.ui.geometry.CornerRadius(w * 0.2f))
+                cameraSign(w)
+            }
+        }
     }
 
     /** Los tramos de [segments] de [width] px, con las puntas redondas (así se unen sin huecos en las vueltas). */
@@ -514,6 +779,24 @@ internal class MapFrame : ScreenPoint {
             drawOval(Color.Black.copy(alpha = 0.3f), Offset(-7 * u, -3 * u), Size(14 * u, 6 * u))
             drawPath(pin, accent)
             drawCircle(Color.White, 5 * u, Offset(0f, -27 * u))
+        }
+    }
+
+    /**
+     * [youBox] = lo que dibuja [drawArrow] (con un margen de 4 dp), o vacío si no se ve tu posición. Así un globito no
+     * roza la flecha, sobre todo en mapas angostos como la vista previa de Aspecto del mapa.
+     */
+    private fun DrawScope.youBox(marker: ImageBitmap?, focus: Rect?) {
+        if (!youShown) return youBox.setEmpty()
+        val pad = 4 * unit
+        if (marker != null) {
+            val side = if (focus == null) minOf(size.width, size.height) else minOf(size.width * focus.width, size.height * focus.height)
+            val w = markerWidthDp(side / unit) * unit
+            val h = w * marker.height / marker.width
+            youBox.set(you[0] - w * 0.55f - pad, you[1] - h * 0.6f - pad, you[0] + w * 0.55f + pad, you[1] + h * 0.58f + pad)
+        } else {
+            val r = ARROW_DISC_DP * unit + pad
+            youBox.set(you[0] - r, you[1] - r * squash, you[0] + r, you[1] + r * squash)
         }
     }
 
@@ -578,6 +861,9 @@ private class Segments {
 
 /** Cuántos puntos de lo recorrido se revisan hacia atrás (lo demás ya no se ve). */
 private const val ROUTE_BACK_POINTS = 400
+
+/** Lo que mide de lado un radar en el mapa (dp). */
+private const val MARK_SIGN_DP = 22f
 
 /** El pin con la punta en (0, 0): círculo de 12 dp arriba y punta abajo; [u] = 1 dp. */
 private fun pinPath(u: Float) = Path().apply {
@@ -807,7 +1093,7 @@ internal class LabelCache {
     private var fill: android.graphics.Paint? = null
     private var halo = 0
 
-    /** Lo que mide cada nombre con el pincel (medir texto cuesta). */
+    /** Lo que mide cada nombre con el pincel (medir texto cuesta); se vacía al pasar de [WIDTHS_KEPT] en un viaje largo. */
     private val widths = HashMap<String, Float>()
 
     /** El pincel de los nombres: se rehace (y se vuelven a medir) solo si cambia el tamaño o un color. */
@@ -848,6 +1134,7 @@ internal class LabelCache {
         lastPaint = measure
         val names = HashMap<Long, TileNames>()
         for (i in 0 until lastCount) source.names(last[i])?.let { names[last[i]] = it }
+        if (widths.size > WIDTHS_KEPT) widths.clear()
         cached = labelRuns(names, z, ts, dp) { name -> widths.getOrPut(name) { measure.measureText(name) } }
         return cached
     }
@@ -862,4 +1149,59 @@ internal class LabelCache {
         for (i in 0 until count) if (origins[i] != last[i]) return false
         return true
     }
+
+    private companion object {
+        /** Tope generoso de anchos medidos: muchos más que los nombres de las teselas a la vista. */
+        const val WIDTHS_KEPT = 4000
+    }
 }
+
+/**
+ * El tramo ([x0], [y0])–([x1], [y1]) del plano recortado a lo que cae dentro de la vista de [width] × [height] (más
+ * [margin]) y delante de la cámara, en [out] (sigue en el plano); false si nada. [m] es la matriz de la proyección
+ * ([MapProjection.values]). Se recorta antes de dividir por la perspectiva: cada orilla de la vista es una recta también
+ * en el plano (Android ≤ 8.1 no dibuja trazos más grandes que la textura).
+ */
+internal fun clipToView(
+    m: FloatArray, width: Float, height: Float, margin: Float, x0: Float, y0: Float, x1: Float, y1: Float, out: FloatArray,
+): Boolean {
+    val ax = m[0] * x0 + m[1] * y0 + m[2]
+    val ay = m[3] * x0 + m[4] * y0 + m[5]
+    val aw = m[6] * x0 + m[7] * y0 + m[8]
+    val bx = m[0] * x1 + m[1] * y1 + m[2]
+    val by = m[3] * x1 + m[4] * y1 + m[5]
+    val bw = m[6] * x1 + m[7] * y1 + m[8]
+    var t0 = 0f
+    var t1 = 1f
+    for (k in 0 until 5) {
+        // Cuánto queda adentro cada punta (≥ 0): de la cámara, y de la orilla izquierda, derecha, de arriba y de abajo.
+        val a = when (k) { 0 -> aw - ROUTE_NEAR; 1 -> ax + margin * aw; 2 -> (width + margin) * aw - ax; 3 -> ay + margin * aw; else -> (height + margin) * aw - ay }
+        val b = when (k) { 0 -> bw - ROUTE_NEAR; 1 -> bx + margin * bw; 2 -> (width + margin) * bw - bx; 3 -> by + margin * bw; else -> (height + margin) * bw - by }
+        if (a < 0f && b < 0f) return false
+        if (a < 0f) t0 = maxOf(t0, a / (a - b)) else if (b < 0f) t1 = minOf(t1, a / (a - b))
+    }
+    if (t1 - t0 < 1e-6f) return false
+    out[0] = x0 + (x1 - x0) * t0
+    out[1] = y0 + (y1 - y0) * t0
+    out[2] = x0 + (x1 - x0) * t1
+    out[3] = y0 + (y1 - y0) * t1
+    return true
+}
+
+/** El globito de las calles que cruzas: grafito casi opaco (se lee igual de día y de noche). */
+private const val CROSS_FILL = 0xE61A1D22.toInt()
+
+/** El tamaño del nombre en los globitos (dp). */
+private const val CROSS_TEXT_DP = 12f
+
+/** Lo más largo que se escribe un nombre en un globito (luego «…»). */
+private const val CROSS_MAX_CHARS = 24
+
+/** Lo menos que se separa un globito de las orillas del mapa (dp)… */
+private const val CROSS_EDGE_DP = 8f
+
+/** …y de la orilla derecha, donde van los botones del mapa (dp). */
+private const val CROSS_BUTTONS_DP = 72f
+
+/** Cuántos globitos caben a la vez (las calles que cruzan son 4 a lo más). */
+private const val MAX_CROSS_BOXES = 8

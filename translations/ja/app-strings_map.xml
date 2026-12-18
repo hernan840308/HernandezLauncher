@@ -3,6 +3,11 @@
     <string name="tile_map">地図</string>
     <string name="tile_map_help">現在地付きの OpenStreetMap · 画面に表示中のみ GPS を使用</string>
     <string name="map_waiting">現在地を探しています…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="other">現在地を探しています… (衛星 %1$d 基)</item>
+    </plurals>
+    <string name="map_location_off">Android の位置情報がオフです。地図が現在地を見つけられるようにオンにしてください。</string>
+    <string name="map_precise_missing">正確な位置情報がありません。おおよその位置情報では、地図が現在地を見つけられないことがあります。</string>
     <string name="map_customize">地図をカスタマイズ</string>
     <string name="map_orientation">向き</string>
     <string name="map_north">自動</string>
@@ -23,6 +28,8 @@
     <string name="map_palette_custom">自分の色</string>
     <string name="map_route_flow">ルートをアニメーション</string>
     <string name="map_route_flow_help">ルート上の矢印が進む方向へ流れます。メモリの少ない画面では止まったままです。</string>
+    <string name="map_cross">交差する道路</string>
+    <string name="map_cross_help">これから横切る道路の名前を、運転中の地図に表示します。オフライン地図から取得します。</string>
     <string name="map_offline">オフライン</string>
     <string name="map_offline_help">エリアの地図を保存して、インターネットなしで表示できます。検索やルートには、都道府県をダウンロードしてください。</string>
     <string name="map_offline_here">現在のエリア</string>
@@ -67,6 +74,9 @@
     <string name="map_offline_by_state">都道府県で</string>
     <string name="map_offline_by_zone">エリアで</string>
     <string name="map_request_country">あなたの国がない？リクエストする</string>
+    <string name="map_pack_no_match">「%1$s」が見つかりませんでした。都道府県名か国名で探してみてください。</string>
+    <string name="map_request_found">すでにLiteDashにあります。リクエストは不要です：</string>
+    <string name="map_request_see_states">都道府県を見る</string>
     <string name="search_hint">目的地を検索</string>
     <string name="search_clear">クリア</string>
     <string name="search_recent">最近</string>
@@ -197,6 +207,7 @@
     <string name="guide_view_car">車ビュー</string>
     <string name="guide_roundabout">ロータリーで %1$d 番目の出口へ</string>
     <string name="guide_roundabout_onto">ロータリーで %1$d 番目の出口から %2$s へ</string>
+    <string name="guide_roundabout_enter">ロータリーに入ります</string>
     <string name="map_you">現在地の表示</string>
     <string name="map_you_arrow">矢印</string>
     <string name="map_you_car">あなたの車</string>
@@ -210,20 +221,36 @@
     <string name="speed_alert_off">しない</string>
     <string name="speed_alert_at">制限速度で</string>
     <string name="speed_beep">超えたらビープ音</string>
-    <string name="speed_beep_help">標識が赤くなったときに1回、さらに%1$s超えると5秒ごとに鳴ります。</string>
+    <string name="speed_beep_help">標識が赤くなったときに1回、そこからさらに%1$s速く走ると5秒ごとに鳴ります。</string>
+    <string name="speed_beep_test">ビープ音を試す</string>
+    <string name="speed_beep_path">ビープ音の出力先</string>
+    <string name="speed_beep_path_help">純正ラジオで聞こえない場合は「ナビ」を試してください。</string>
+    <string name="speed_beep_quiet">繰り返しのビープ音を止めるまで</string>
+    <string name="speed_beep_keep">鳴らし続ける</string>
     <string name="speed_limit_sign">制限速度: %1$s</string>
     <string name="road_alerts_title">道路の注意</string>
     <string name="road_alerts_help">案内中、ダウンロードした地図をもとにルートの先にあるものを知らせます。</string>
     <string name="road_alert_stop">一時停止</string>
     <string name="road_alert_bump">減速帯</string>
     <string name="road_alert_camera">速度取締機</string>
-    <string name="road_alert_camera_help">一部の国では取締機の警告が禁止されています。オンにする前に確認してください。</string>
+    <string name="road_alert_camera_help">取締機は地図にも表示され、音声案内がオンならルートがなくても読み上げます。一部の国では取締機の警告が禁止されています。オンにする前に確認してください。</string>
     <string name="road_alert_toll">料金所</string>
     <string name="road_alert_stop_word">止まれ</string>
     <string name="road_alert_toll_word">料金所</string>
     <string name="voice_guide">音声案内</string>
     <string name="voice_guide_help">画面の音声で曲がり角、到着、道路の注意を読み上げ、話している間は音楽の音量を下げます。</string>
     <string name="voice_guide_on">案内中に読み上げる</string>
+    <string name="guide_lanes">車線</string>
+    <string name="guide_lanes_help">曲がる前に、どの車線を走ればよいかと出口の標識を表示します。ダウンロードした地図とオンラインのルートから取得し、地図に矢印がない場所では曲がる方向から推測します。</string>
+    <string name="guide_lanes_on">車線を表示</string>
+    <string name="guide_exit_number">出口 %1$s</string>
+    <string name="guide_lanes_keep_right">右側の車線を走行してください</string>
+    <string name="guide_lanes_keep_left">左側の車線を走行してください</string>
+    <string name="guide_lanes_keep_right_n">右側の%1$d車線を走行してください</string>
+    <string name="guide_lanes_keep_left_n">左側の%1$d車線を走行してください</string>
+    <string name="voice_guide_no_engine">画面に音声読み上げエンジンが入っていないため、案内を読み上げられません。エンジン（例：Speech Services by Google）をインストールし、Android で選択してください。</string>
+    <string name="voice_guide_engine_settings">Android の音声設定</string>
+    <string name="voice_guide_test">音声を試す</string>
     <string name="voice_in_m">%1$dメートル先</string>
     <string name="voice_in_km">%1$sキロ先</string>
     <string name="voice_in_ft">%1$dフィート先</string>
@@ -232,4 +259,5 @@
     <string name="voice_alert_bump">この先、減速帯があります</string>
     <string name="voice_alert_camera">この先、速度取締機があります</string>
     <string name="voice_alert_toll">この先、料金所があります</string>
+    <string name="offline_delete_failed">削除できませんでした。画面の空き容量を増やして、もう一度お試しください。</string>
 </resources>

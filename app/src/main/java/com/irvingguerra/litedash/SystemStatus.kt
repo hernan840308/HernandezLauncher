@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.irvingguerra.litedash.core.ui.CardOrBare
 import com.irvingguerra.litedash.core.ui.Radius
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -86,6 +87,7 @@ import com.irvingguerra.litedash.core.ui.Icon
 import com.irvingguerra.litedash.core.ui.IconButton
 import com.irvingguerra.litedash.core.ui.Icons
 import com.irvingguerra.litedash.core.ui.Label
+import com.irvingguerra.litedash.core.ui.OnSolid
 import com.irvingguerra.litedash.core.ui.LocalColors
 import com.irvingguerra.litedash.core.ui.TilePadding
 import com.irvingguerra.litedash.core.ui.Typography
@@ -94,6 +96,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Avisos del sistema para LiteDash: escucha solo mientras se ve (con otra app al frente, nada). */
@@ -200,7 +203,7 @@ fun Volume(buttonSize: Dp, vertical: Boolean = false) {
                         level.toFloat() / max, ::set, horizontal = false, thickness = 14.dp, label = label,
                         modifier = Modifier.width(48.dp).height(VOLUME_BAR_LENGTH), enabled = !fixed,
                     )
-                    Label(level.toString(), Typography.subtitle, maxLines = 1, modifier = Modifier.padding(vertical = 4.dp))
+                    OnSolid { Label(level.toString(), Typography.subtitle, maxLines = 1, modifier = Modifier.padding(vertical = 4.dp)) }
                 }
                 IconButton(Icons.minus, { adjust(AudioManager.ADJUST_LOWER) }, size = 48.dp)
             }
@@ -209,8 +212,9 @@ fun Volume(buttonSize: Dp, vertical: Boolean = false) {
 }
 
 /**
- * El nivel de la música que comparten la barra y el widget. Escucha los cambios del sistema solo mientras el
- * inicio se ve; con el volumen por tecla ([SystemVolume.byKey]) no hay barra.
+ * El nivel de la música, con el mismo cálculo para la barra y el widget (cada uno tiene el suyo y escucha por su
+ * cuenta). Escucha los cambios del sistema solo mientras el inicio se ve; con el volumen por tecla
+ * ([SystemVolume.byKey]) no hay barra.
  */
 @Stable
 private class VolumeLevel(context: Context) {
@@ -239,7 +243,7 @@ private class VolumeLevel(context: Context) {
 
     fun adjust(direction: Int) {
         SystemVolume.adjust(app, direction)
-        // La tecla va en otro hilo y el MCU tarda en anotar el nivel: se vuelve a leer (como CleanLauncher).
+        // La tecla va en otro hilo y el MCU tarda en anotar el nivel: se vuelve a leer.
         if (nwd) for (ms in MCU_REREAD_MS) main.postDelayed(reread, ms)
     }
 
@@ -263,7 +267,8 @@ private fun rememberVolumeLevel(): VolumeLevel {
             override fun onReceive(c: Context, i: Intent) = volume.refresh()
         }
         context.listen(receiver, VOLUME_CHANGED)
-        // NWD: su MCU avisa por sus propios avisos (de otras apps) y anota el nivel en los ajustes del sistema.
+        // NWD: su MCU avisa por sus propios avisos (de otras apps: por eso este registro va exportado) y anota el nivel
+        // en los ajustes del sistema.
         val nwd = volume.nwd
         val observer = if (!nwd) null else object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) = volume.refresh()
@@ -311,50 +316,52 @@ fun VolumeTile(data: String, editing: Boolean) {
         WidgetFlags.BAR_THICK -> 22.dp
         else -> 14.dp
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        // En una fila o una columna el aire de siempre se come la barra: ahí va más pegada a la orilla.
-        val pad = if (minOf(maxWidth, maxHeight) < 48.dp) 2.dp else TilePadding
-        val horizontal = maxWidth >= maxHeight
-        val innerW = maxWidth - pad * 2
-        val innerH = maxHeight - pad * 2
-        val barThickness = minOf(thickness, (if (horizontal) innerH else innerW) - 2.dp).coerceAtLeast(4.dp)
-        val buttonsFit = if (horizontal) innerW >= 96.dp else innerH >= 112.dp
-        val numberFit = if (horizontal) innerW >= 64.dp else innerH >= 64.dp
-        val showButtons = (buttons || volume.fixed) && buttonsFit
-        // Con el volumen por tecla y sin lugar para botones, el número es lo único que puede quedar (sin nivel del MCU,
-        // ni eso: no hay qué enseñar).
-        val showNumber = numberFit && (if (!volume.known) false else if (volume.fixed && !showButtons) true else number != WidgetFlags.NUMBER_OFF)
-        val showBar = volume.known
-        // El del MCU solo se ve: no se arrastra.
-        val drag = !editing && !volume.fixed
-        val buttonSize = minOf(44.dp, if (horizontal) innerH else innerW)
-        Box(Modifier.fillMaxSize().padding(pad)) {
-            if (horizontal) Row(
-                Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-            ) {
-                if (showButtons) IconButton(Icons.minus, { volume.adjust(AudioManager.ADJUST_LOWER) }, size = buttonSize, label = down)
-                if (showNumber && number == WidgetFlags.NUMBER_START) Label(level.toString(), Typography.subtitle, maxLines = 1)
-                if (showBar) VolumeBar(
-                    level.toFloat() / max, volume::set, horizontal = true, thickness = barThickness, label = label,
-                    modifier = Modifier.weight(1f).fillMaxHeight(), enabled = drag,
-                )
-                if (showNumber && number != WidgetFlags.NUMBER_START) Label(level.toString(), Typography.subtitle, maxLines = 1)
-                if (showButtons) IconButton(Icons.plus, { volume.adjust(AudioManager.ADJUST_RAISE) }, size = buttonSize, label = up)
-            } else Column(
-                Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-            ) {
-                if (showButtons) IconButton(Icons.plus, { volume.adjust(AudioManager.ADJUST_RAISE) }, size = buttonSize, label = up)
-                if (showNumber && number != WidgetFlags.NUMBER_START) Label(level.toString(), Typography.subtitle, maxLines = 1)
-                if (showBar) VolumeBar(
-                    level.toFloat() / max, volume::set, horizontal = false, thickness = barThickness, label = label,
-                    modifier = Modifier.weight(1f).fillMaxWidth(), enabled = drag,
-                )
-                if (showNumber && number == WidgetFlags.NUMBER_START) Label(level.toString(), Typography.subtitle, maxLines = 1)
-                if (showButtons) IconButton(Icons.minus, { volume.adjust(AudioManager.ADJUST_LOWER) }, size = buttonSize, label = down)
+    CardOrBare(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // En una fila o una columna el aire de siempre se come la barra: ahí va más pegada a la orilla.
+            val pad = if (minOf(maxWidth, maxHeight) < 48.dp) 2.dp else TilePadding
+            val horizontal = maxWidth >= maxHeight
+            val innerW = maxWidth - pad * 2
+            val innerH = maxHeight - pad * 2
+            val barThickness = minOf(thickness, (if (horizontal) innerH else innerW) - 2.dp).coerceAtLeast(4.dp)
+            val buttonsFit = if (horizontal) innerW >= 96.dp else innerH >= 112.dp
+            val numberFit = if (horizontal) innerW >= 64.dp else innerH >= 64.dp
+            val showButtons = (buttons || volume.fixed) && buttonsFit
+            // Con el volumen por tecla y sin lugar para botones, el número es lo único que puede quedar (sin nivel del MCU,
+            // ni eso: no hay qué enseñar).
+            val showNumber = numberFit && (if (!volume.known) false else if (volume.fixed && !showButtons) true else number != WidgetFlags.NUMBER_OFF)
+            val showBar = volume.known
+            // El del MCU solo se ve: no se arrastra.
+            val drag = !editing && !volume.fixed
+            val buttonSize = minOf(44.dp, if (horizontal) innerH else innerW)
+            Box(Modifier.fillMaxSize().padding(pad)) {
+                if (horizontal) Row(
+                    Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                ) {
+                    if (showButtons) IconButton(Icons.minus, { volume.adjust(AudioManager.ADJUST_LOWER) }, size = buttonSize, label = down)
+                    if (showNumber && number == WidgetFlags.NUMBER_START) Label(level.toString(), Typography.subtitle, maxLines = 1)
+                    if (showBar) VolumeBar(
+                        level.toFloat() / max, volume::set, horizontal = true, thickness = barThickness, label = label,
+                        modifier = Modifier.weight(1f).fillMaxHeight(), enabled = drag,
+                    )
+                    if (showNumber && number != WidgetFlags.NUMBER_START) Label(level.toString(), Typography.subtitle, maxLines = 1)
+                    if (showButtons) IconButton(Icons.plus, { volume.adjust(AudioManager.ADJUST_RAISE) }, size = buttonSize, label = up)
+                } else Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                ) {
+                    if (showButtons) IconButton(Icons.plus, { volume.adjust(AudioManager.ADJUST_RAISE) }, size = buttonSize, label = up)
+                    if (showNumber && number != WidgetFlags.NUMBER_START) Label(level.toString(), Typography.subtitle, maxLines = 1)
+                    if (showBar) VolumeBar(
+                        level.toFloat() / max, volume::set, horizontal = false, thickness = barThickness, label = label,
+                        modifier = Modifier.weight(1f).fillMaxWidth(), enabled = drag,
+                    )
+                    if (showNumber && number == WidgetFlags.NUMBER_START) Label(level.toString(), Typography.subtitle, maxLines = 1)
+                    if (showButtons) IconButton(Icons.minus, { volume.adjust(AudioManager.ADJUST_LOWER) }, size = buttonSize, label = down)
+                }
             }
         }
     }
@@ -470,7 +477,7 @@ object SystemVolume {
     private val injected = ArrayDeque<Long>()
     // Todo en un solo hilo y en orden: Instrumentation no se puede usar en el principal y la familia de la pantalla
     // se busca con varias consultas al sistema.
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "volume") }
+    private val worker = Executors.newSingleThreadScheduledExecutor { Thread(it, "volume") }
     @Volatile private var nwd: Boolean? = null
     @Volatile private var mode = "-"
     @Volatile private var last = "-"
@@ -478,10 +485,13 @@ object SystemVolume {
     /** Va por tecla: volumen fijo para Android o pantalla NWD. Bloquea la primera vez (busca la familia): no en el hilo principal. */
     fun byKey(context: Context): Boolean {
         val fixed = context.getSystemService(AudioManager::class.java).isVolumeFixed
-        val family = nwd ?: (FactoryAudio.family(context) == NWD_FAMILY).also { nwd = it }
+        val family = nwd(context)
         mode = if (fixed) "tecla (fijo)" else if (family) "tecla (nwd)" else "stream"
         return fixed || family
     }
+
+    /** ¿Pantalla NWD? Se busca una vez (varias consultas al sistema): no en el hilo principal. */
+    fun nwd(context: Context): Boolean = nwd ?: (FactoryAudio.family(context) == NWD_FAMILY).also { nwd = it }
 
     /** Pantalla NWD (ya buscada por [byKey]); false si aún no se sabe. */
     fun nwdNow(): Boolean = nwd == true
@@ -500,7 +510,13 @@ object SystemVolume {
             val after = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
             val key = volumeKey(direction, byKey, before, after)
             val sign = when (direction) { AudioManager.ADJUST_RAISE -> "+"; AudioManager.ADJUST_LOWER -> "−"; else -> "silencio" }
-            last = "$sign $before→$after, tecla=${key?.let(::press) ?: "no"}"
+            val mcu = McuVolume.read(app)
+            val note = "$sign $before→$after, tecla=${key?.let(::press) ?: "no"}"
+            last = note
+            // El volumen real de las NWD es el del MCU: si la tecla no lo mueve, que el reporte lo diga (87765A).
+            if (mcu != null) worker.schedule({
+                last = "$note, mcu ${mcu.level}→${McuVolume.read(app)?.level ?: "?"} de ${mcu.max}"
+            }, MCU_CHECK_MS, TimeUnit.MILLISECONDS)
         }
     }
 
@@ -539,6 +555,8 @@ object SystemVolume {
     fun describe(): String = "Volumen: modo=$mode; último=$last"
 
     private const val NWD_FAMILY = "nwd"
+    /** Cuándo leer otra vez el volumen del MCU tras la tecla (el kernel lo anota con retraso). */
+    private const val MCU_CHECK_MS = 700L
     private const val NO_LEVEL = -1
     private const val INJECTED_KEPT = 8
 }
@@ -563,8 +581,8 @@ private val MCU_REREAD_MS = longArrayOf(60, 250, 600)
 
 /**
  * El volumen de las pantallas NWD: lo lleva su MCU, no Android, y lo anota en los ajustes del sistema
- * (`mcu_system_volume` de `mcu_max_volume`; nombres documentados por CleanLauncher, @jhontandazo008). Solo se lee: se
- * cambia con la tecla, como siempre. Sin el ajuste (otra NWD, o no lo anota) es null y todo queda como antes.
+ * (`mcu_system_volume` de `mcu_max_volume`, nombres que usa el MCU de las NWD). Solo se lee: se cambia con
+ * la tecla, como siempre. Sin el ajuste (otra NWD, o no lo anota) es null y todo queda como antes.
  */
 internal data class McuVolume(val level: Int, val max: Int) {
     companion object {

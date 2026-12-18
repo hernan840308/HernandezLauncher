@@ -3,6 +3,14 @@
     <string name="tile_map">Mapa</string>
     <string name="tile_map_help">OpenStreetMap z Twoją pozycją · używa GPS tylko, gdy jest na ekranie</string>
     <string name="map_waiting">Szukanie Twojej lokalizacji…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Szukanie Twojej lokalizacji… (%1$d satelita)</item>
+        <item quantity="few">Szukanie Twojej lokalizacji… (%1$d satelity)</item>
+        <item quantity="many">Szukanie Twojej lokalizacji… (%1$d satelitów)</item>
+        <item quantity="other">Szukanie Twojej lokalizacji… (%1$d satelity)</item>
+    </plurals>
+    <string name="map_location_off">Lokalizacja Androida jest wyłączona: włącz ją, żeby mapa mogła Cię znaleźć.</string>
+    <string name="map_precise_missing">Brak dokładnej lokalizacji: z przybliżoną mapa może Cię nie znaleźć.</string>
     <string name="map_customize">Dostosuj mapę</string>
     <string name="map_orientation">Orientacja</string>
     <string name="map_north">Automatycznie</string>
@@ -23,6 +31,8 @@
     <string name="map_palette_custom">Własny kolor</string>
     <string name="map_route_flow">Animuj trasę</string>
     <string name="map_route_flow_help">Strzałki na trasie płyną w kierunku jazdy. Na ekranach z małą ilością pamięci stoją w miejscu.</string>
+    <string name="map_cross">Ulice poprzeczne</string>
+    <string name="map_cross_help">Nazwy ulic, które zaraz przetniesz, na mapie podczas jazdy. Pochodzą z twoich map offline.</string>
     <string name="map_offline">Offline</string>
     <string name="map_offline_help">Zapisz mapę strefy, by widzieć ją bez internetu. Aby szukać i wyznaczać trasy, pobierz swoje województwo.</string>
     <string name="map_offline_here">Twoja strefa</string>
@@ -67,6 +77,9 @@
     <string name="map_offline_by_state">Według województwa</string>
     <string name="map_offline_by_zone">Według strefy</string>
     <string name="map_request_country">Brak twojego kraju? Poproś o niego</string>
+    <string name="map_pack_no_match">Nie znaleźliśmy „%1$s”. Spróbuj nazwy swojego województwa lub kraju.</string>
+    <string name="map_request_found">Jest już w LiteDash, nie musisz o to prosić:</string>
+    <string name="map_request_see_states">Zobacz jego województwa</string>
     <string name="search_hint">Dokąd?</string>
     <string name="search_clear">Wyczyść</string>
     <string name="search_recent">Ostatnie</string>
@@ -200,6 +213,7 @@
     <string name="guide_view_car">Widok auta</string>
     <string name="guide_roundabout">Na rondzie zjedź %1$d. zjazdem</string>
     <string name="guide_roundabout_onto">Na rondzie zjedź %1$d. zjazdem w %2$s</string>
+    <string name="guide_roundabout_enter">Wjedź na rondo</string>
     <string name="map_you">Twoja pozycja</string>
     <string name="map_you_arrow">Strzałka</string>
     <string name="map_you_car">Twoje auto</string>
@@ -213,20 +227,36 @@
     <string name="speed_alert_off">Nigdy</string>
     <string name="speed_alert_at">Przy limicie</string>
     <string name="speed_beep">Sygnał po przekroczeniu</string>
-    <string name="speed_beep_help">Jeden sygnał, gdy znak zmieni kolor na czerwony, i kolejny co 5 sekund, jeśli jedziesz o %1$s szybciej.</string>
+    <string name="speed_beep_help">Jeden sygnał, gdy znak zmieni kolor na czerwony, i kolejny co 5 sekund, jeśli jedziesz jeszcze o %1$s szybciej.</string>
+    <string name="speed_beep_test">Sprawdź sygnał</string>
+    <string name="speed_beep_path">Sygnał odtwarzany przez</string>
+    <string name="speed_beep_path_help">Jeśli nie słychać go przy fabrycznym radiu, wybierz Nawigację.</string>
+    <string name="speed_beep_quiet">Wycisz powtarzane sygnały po</string>
+    <string name="speed_beep_keep">Pikaj dalej</string>
     <string name="speed_limit_sign">Ograniczenie prędkości: %1$s</string>
     <string name="road_alerts_title">Ostrzeżenia na trasie</string>
     <string name="road_alerts_help">Podczas nawigacji ostrzega o tym, co czeka na trasie, na podstawie pobranych map.</string>
     <string name="road_alert_stop">Znaki STOP</string>
     <string name="road_alert_bump">Progi zwalniające</string>
     <string name="road_alert_camera">Fotoradary</string>
-    <string name="road_alert_camera_help">W niektórych krajach ostrzeżenia o fotoradarach są niedozwolone: sprawdź przed włączeniem.</string>
+    <string name="road_alert_camera_help">Fotoradary widać też na mapie, a przy włączonych wskazówkach głosowych są zapowiadane nawet bez trasy. W niektórych krajach ostrzeżenia o fotoradarach są niedozwolone: sprawdź przed włączeniem.</string>
     <string name="road_alert_toll">Bramki na autostradzie</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">OPŁATA</string>
     <string name="voice_guide">Wskazówki głosowe</string>
     <string name="voice_guide_help">Głosem twojego ekranu podaje skręty, dojazd i ostrzeżenia na drodze, ściszając muzykę, gdy mówi.</string>
     <string name="voice_guide_on">Mów podczas nawigacji</string>
+    <string name="guide_lanes">Pasy ruchu</string>
+    <string name="guide_lanes_help">Przed każdym skrętem pokazuje, którym pasem jechać, oraz tablice zjazdów. Dane pochodzą z twoich pobranych map i trasy online; gdzie mapa nie ma strzałek, pas jest wyznaczany na podstawie skrętu.</string>
+    <string name="guide_lanes_on">Pokazuj pasy ruchu</string>
+    <string name="guide_exit_number">Zjazd %1$s</string>
+    <string name="guide_lanes_keep_right">jedź prawym pasem</string>
+    <string name="guide_lanes_keep_left">jedź lewym pasem</string>
+    <string name="guide_lanes_keep_right_n">jedź jednym z %1$d prawych pasów</string>
+    <string name="guide_lanes_keep_left_n">jedź jednym z %1$d lewych pasów</string>
+    <string name="voice_guide_no_engine">Na twoim ekranie nie ma zainstalowanego mechanizmu zamiany tekstu na mowę, więc nawigacja nie może mówić. Zainstaluj go (na przykład Speech Services by Google) i wybierz w Androidzie.</string>
+    <string name="voice_guide_engine_settings">Ustawienia głosu Androida</string>
+    <string name="voice_guide_test">Sprawdź głos</string>
     <string name="voice_in_m">Za %1$d metrów</string>
     <string name="voice_in_km">Za %1$s kilometra</string>
     <string name="voice_in_ft">Za %1$d stóp</string>
@@ -235,4 +265,5 @@
     <string name="voice_alert_bump">Uwaga, próg zwalniający</string>
     <string name="voice_alert_camera">Uwaga, fotoradar</string>
     <string name="voice_alert_toll">Uwaga, bramka na autostradzie</string>
+    <string name="offline_delete_failed">Nie udało się usunąć. Zwolnij miejsce na ekranie i spróbuj ponownie.</string>
 </resources>

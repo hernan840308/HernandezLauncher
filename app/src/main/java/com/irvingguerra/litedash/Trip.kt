@@ -1,9 +1,14 @@
 package com.irvingguerra.litedash
 
 import android.Manifest
+import androidx.core.location.LocationManagerCompat
+import androidx.compose.runtime.remember
+import android.provider.Settings
+import android.content.Intent
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
@@ -11,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.annotation.RequiresApi
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -131,10 +138,11 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
     /** Los viajes guardados; al tocarlo por primera vez, lo que quedó en curso la vez pasada pasa al historial. */
     internal val past by lazy { TripHistory(context).also { it.closeLeftOpen() } }
 
-    /** ¿Se guardan los viajes? (Ajustes → Celular; lo pone la app y se pregunta en cada viaje). */
+    /** ¿Se guardan los viajes? (interruptor de Ajustes → Celular y celular vinculado; lo pone la app y se pregunta en cada viaje). */
     internal var keepsHistory: () -> Boolean = { false }
 
-    private fun history() = past.takeIf { keepsHistory() }
+    // Primero el interruptor: tocar [past] abre el historial (y su hilo) aunque esté apagado.
+    private fun history() = if (keepsHistory()) past else null
 
     /** Reloj de arranque de la última vez que se anotó el viaje en curso (para no escribir en cada punto del GPS). */
     private var keptAt = 0L
@@ -164,7 +172,10 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
     var precise by mutableStateOf(granted(Manifest.permission.ACCESS_FINE_LOCATION))
         private set
 
-    private var users = 0
+    private val users = GpsUsers()
+
+    /** ¿Alguien escucha el GPS ahora (un widget, el mapa, la guía)? Lo pregunta «Apagar pantalla» para no soltarlo. */
+    internal val inUse get() = users.count > 0
     private var listening = false
     /** Los proveedores que sí quedaron escuchando y la última falla al registrarlos (para el reporte). */
     private var registered = emptyList<String>()
@@ -183,17 +194,25 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
     private fun hasPermission() = granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
 
     fun refreshPermission() {
+        val wasPrecise = precise
         permitted = hasPermission()
         precise = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        // Ya escuchando (p. ej. la guía tiene el GPS) y cambió la precisa: se vuelve a registrar con los proveedores de ahora.
+        if (listening && precise != wasPrecise) {
+            runCatching { manager.removeUpdates(listener) }
+            unwatchSatellites()
+            listen()
+        }
     }
 
     /**
      * Con la precisa, el GPS y también la red: muchas pantallas no traen antena GPS (o no está
      * conectada) y Google Maps las ubica por Wi-Fi; sin la red, el mapa se quedaba buscando para
-     * siempre. Con la aproximada, solo la red.
+     * siempre. Con la aproximada, solo la red. Con la precisa también el pasivo: los puntos que ya pidan Waze, Android
+     * Auto u otra app llegan gratis (pasan por el mismo filtro que los nuestros, ver [fixUse]).
      */
     private fun providers(): List<String> {
-        val wanted = if (granted(Manifest.permission.ACCESS_FINE_LOCATION)) listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        val wanted = if (granted(Manifest.permission.ACCESS_FINE_LOCATION)) listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
             else listOf(LocationManager.NETWORK_PROVIDER)
         val existing = manager.allProviders
         return wanted.filter { it in existing }
@@ -204,10 +223,12 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
      * hayan pedido antes sin permiso (el que lo pidió primero no lo deja apagado para siempre).
      */
     fun acquire() {
-        users++
+        // Volvió antes del retiro: el GPS nunca se apagó, nada que olvidar ni que registrar.
+        val kept = users.acquire()
+        if (kept) main.removeCallbacks(stopLater)
         // Tras un buen rato sin escuchar (estacionado, en otra app) el último rumbo ya no es de ahora: no se sigue
         // mostrando. Un cambio de pantalla (soltar y volver a pedir enseguida) lo conserva.
-        if (users == 1 && releasedAt != 0L && SystemClock.elapsedRealtime() - releasedAt > BEARING_STALE_MS) bearing = null
+        if (!kept && users.count == 1 && releasedAt != 0L && SystemClock.elapsedRealtime() - releasedAt > BEARING_STALE_MS) bearing = null
         refreshPermission()
         if (!listening && permitted) listen()
     }
@@ -230,6 +251,7 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
                 false
             }
         }
+        if (LocationManager.GPS_PROVIDER in registered && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) watchSatellites()
         // Mientras llega el primer punto, la última conocida (el mapa no espera en blanco). Es una
         // llamada al sistema: fuera del hilo principal (el estado se puede escribir desde ahí).
         if (position == null) thread(name = "last-location") {
@@ -239,11 +261,22 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
         }
     }
 
-    fun release() {
-        users = (users - 1).coerceAtLeast(0)
-        if (users > 0) return
+    /**
+     * Alguien deja el GPS. Si ya nadie lo usa se apaga [GPS_GRACE_MS] después, no enseguida: abrir el cajón o una app
+     * y volver lo quitaba y ponía cada vez (en Android 14 hacerlo seguido puede trabar la ubicación del sistema) y al
+     * volver se perdía la posición. [now] = apagarlo ya (p. ej. 10 min quieto con la pantalla apagada).
+     */
+    fun release(now: Boolean = false) {
+        if (!users.release()) return
+        main.removeCallbacks(stopLater)
+        if (now) stopLater.run() else main.postDelayed(stopLater, GPS_GRACE_MS)
+    }
+
+    /** Apaga el GPS de verdad y olvida la velocidad y el punto del rumbo. */
+    private fun stop() {
         if (listening) {
             manager.removeUpdates(listener)
+            unwatchSatellites()
             listening = false
             registered = emptyList()
         }
@@ -260,14 +293,60 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
         last = null
     }
 
-    /** Para el reporte técnico: qué proveedores escuchan y la última falla al registrarlos. */
-    fun describe(): String =
-        "GPS: " + (if (listening) "escucha ${registered.ifEmpty { listOf("ninguno") }.joinToString()}" else "sin escuchar") +
-            (failure?.let { " · falló $it" } ?: "")
+    /**
+     * Satélites que ve el GPS ahora (null = sin dato: GPS suelto, Android 6 o la pantalla no lo da) y cuántos usa en la
+     * posición. Solo se escuchan con el GPS pedido (Android 7+).
+     */
+    var satellites by mutableStateOf<Int?>(null)
+        private set
+    private var satellitesUsed = 0
+    /** El oyente de satélites registrado (un [SatelliteWatch]; Any para no nombrar GnssStatus en Android 6). */
+    private var satelliteWatch: Any? = null
+
+    @RequiresApi(Build.VERSION_CODES.N)
+    @SuppressLint("MissingPermission") // solo con el GPS ya registrado (precisa)
+    private fun watchSatellites() {
+        val watch = SatelliteWatch { seen, used ->
+            satellitesUsed = used
+            satellites = seen
+        }
+        try {
+            @Suppress("DEPRECATION") // la versión con Executor es de Android 11; esta sirve de 7 en adelante
+            if (manager.registerGnssStatusCallback(watch, main)) satelliteWatch = watch
+        } catch (e: RuntimeException) {
+            // Algunas pantallas truenan con el estado del GNSS: sin satélites en el reporte, nada más.
+        }
+    }
+
+    private fun unwatchSatellites() {
+        val watch = satelliteWatch ?: return
+        satelliteWatch = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) runCatching { manager.unregisterGnssStatusCallback(watch as GnssStatus.Callback) }
+        satellites = null
+        satellitesUsed = 0
+    }
+
+    /** Para el reporte técnico: qué proveedores escuchan, satélites, el último punto y la última falla al registrarlos. */
+    fun describe(): String {
+        val now = SystemClock.elapsedRealtime()
+        val sky = satellites?.let { " · satélites $satellitesUsed/$it (usados/vistos)" } ?: ""
+        val lastFix = if (lastFixAt == 0L) " · sin puntos" else " · último punto $lastFixProvider hace ${(now - lastFixAt) / 1000} s"
+        return "GPS: " + (if (listening) "escucha ${registered.ifEmpty { listOf("ninguno") }.joinToString()}$sky" else "sin escuchar") +
+            lastFix + (failure?.let { " · falló $it" } ?: "")
+    }
+
+    /** De dónde llegó el último punto que se usó (gps, network, fused…) y su reloj de arranque (0 = ninguno). */
+    private var lastFixProvider: String? = null
+    private var lastFixAt = 0L
+    /** Reloj de arranque del último punto que no es de GPS (red, fused) que se aceptó. */
+    private var lastOtherAt = 0L
 
     /** Reloj de arranque del último punto del GPS: mientras llega, la red (menos precisa) no lo pisa. */
     private var lastGpsAt = 0L
     private val main = Handler(Looper.getMainLooper())
+
+    // El repositorio vive lo que la app (un solo objeto): el retiro pendiente no retiene nada que deba morir antes.
+    private val stopLater = Runnable { if (users.due()) stop() }
 
     /** Donde se midió el último rumbo calculado con el avance (para cuando el GPS no da uno confiable). */
     private var courseFrom: Location? = null
@@ -290,28 +369,35 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
      */
     private fun courseWithoutSpeed(l: Location): Float? {
         val from = courseFrom
-        if (from == null || l.accuracy > COURSE_ACCURACY) {
-            courseFrom = l.takeIf { it.accuracy <= COURSE_ACCURACY }
-            return null
+        return when (courseStep(from?.distanceTo(l), l.accuracy, from?.elapsedRealtimeNanos ?: 0L, l.elapsedRealtimeNanos)) {
+            CourseStep.START_OVER -> {
+                courseFrom = l.takeIf { it.accuracy <= COURSE_ACCURACY }
+                null
+            }
+            CourseStep.WAIT -> null
+            CourseStep.TURN -> {
+                courseFrom = l
+                (from!!.bearingTo(l) + 360f) % 360f
+            }
         }
-        val seconds = (l.elapsedRealtimeNanos - from.elapsedRealtimeNanos) / 1e9
-        if (from.elapsedRealtimeNanos != 0L && l.elapsedRealtimeNanos != 0L && seconds > COURSE_MAX_SECONDS) {
-            courseFrom = l
-            return null
-        }
-        if (from.distanceTo(l) < maxOf(COURSE_METERS, l.accuracy * 1.5f)) return null
-        courseFrom = l
-        return (from.bearingTo(l) + 360f) % 360f
     }
 
     private fun update(l: Location) {
         // Sin señal, algunas pantallas mandan 0,0 como si fuera un punto (el mapa se iba al mar): se ignora.
         if (l.latitude == 0.0 && l.longitude == 0.0) return
         val now = SystemClock.elapsedRealtime()
-        if (l.provider != LocationManager.GPS_PROVIDER) {
+        // Un punto del pasivo dice de dónde viene de verdad (gps, network, fused): pasa por el mismo filtro.
+        val gps = l.provider == LocationManager.GPS_PROVIDER
+        // Por nuestro reloj de llegada (el del punto viene mal en algunas pantallas).
+        val use = fixUse(gps, isRepeatFix(now - if (gps) lastGpsAt else lastOtherAt), now - lastGpsAt)
+        if (use == FixUse.SKIP) return
+        if (!gps) lastOtherAt = now
+        lastFixProvider = l.provider
+        lastFixAt = now
+        if (use == FixUse.MAP) {
             // La red solo mueve el punto del mapa: no trae velocidad ni rumbo y no cuenta para el viaje
             // (sin GPS, el velocímetro se queda con lo último en vez de apagarse en un túnel).
-            if (now - lastGpsAt >= GPS_FRESH_MS) position = l
+            position = l
             return
         }
         lastGpsAt = now
@@ -475,7 +561,7 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
  * velocidad y el viaje se quedan en 0. Nota con «Permitir» y, ya negada, «Permisos» (los ajustes de LiteDash).
  */
 @Composable
-internal fun PreciseLocationNote(trip: TripRepository) {
+internal fun PreciseLocationNote(trip: TripRepository, message: Int = R.string.precise_location_missing) {
     val context = LocalContext.current
     var denied by rememberSaveable { mutableStateOf(false) }
     // Se pide junto con la aproximada: en Android 12+ pedir solo la precisa se ignora.
@@ -489,12 +575,50 @@ internal fun PreciseLocationNote(trip: TripRepository) {
         onPauseOrDispose { }
     }
     if (trip.precise) return
-    Label(stringResource(R.string.precise_location_missing), Typography.small, LocalColors.current.warning)
+    Label(stringResource(message), Typography.small, LocalColors.current.warning)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(stringResource(R.string.local_network_allow), { launcher.launch(LOCATION_PERMISSIONS) }, primary = true)
         if (denied) Button(stringResource(R.string.local_network_settings), { openAppSettings(context) })
     }
 }
+
+/**
+ * «Buscando tu ubicación…» del mapa (widget y guía). Si no llega nada por algo que se puede arreglar, lo dice con su
+ * botón (reporte ABE48D, Mi Pad 4 con Android 8.1: solo la aproximada y la red de Android sin dar nada): con la ubicación
+ * de Android apagada, a sus ajustes; con solo la aproximada, pedir la precisa. Sin alto para los botones, solo el texto.
+ */
+@Composable
+internal fun MapWaiting(trip: TripRepository, modifier: Modifier) {
+    val context = LocalContext.current
+    val c = LocalColors.current
+    var locationOn by remember { mutableStateOf(true) }
+    // Al volver de los ajustes de Android ya puede estar prendida (no se escucha nada mientras tanto).
+    LifecycleResumeEffect(trip) {
+        locationOn = context.getSystemService(LocationManager::class.java)?.let(LocationManagerCompat::isLocationEnabled) ?: true
+        trip.refreshPermission()
+        onPauseOrDispose { }
+    }
+    BoxWithConstraints(modifier) {
+        val room = maxHeight >= MAP_WAITING_BUTTONS
+        Column(Modifier.align(Alignment.Center).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Con dato de satélites, cuántos ve (cambia solo cuando cambia la cuenta).
+            val seen = trip.satellites
+            val waiting = if (seen != null) pluralStringResource(R.plurals.map_waiting_satellites, seen, seen) else stringResource(R.string.map_waiting)
+            Label(waiting, Typography.body, c.textMuted, maxLines = 2)
+            when {
+                !room -> Unit
+                trip.permitted && !locationOn -> {
+                    Label(stringResource(R.string.map_location_off), Typography.small, c.warning, maxLines = 2)
+                    Button(stringResource(R.string.sys_location), { openSystemScreen(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }, primary = true)
+                }
+                trip.permitted && !trip.precise -> PreciseLocationNote(trip, R.string.map_precise_missing)
+            }
+        }
+    }
+}
+
+/** Desde este alto caben el aviso y su botón bajo «Buscando tu ubicación…». */
+private val MAP_WAITING_BUTTONS = 150.dp
 
 /** «Reiniciar» el viaje (en el widget ancho y en las opciones de Viaje y Carretera): no se deshace, se confirma. */
 @Composable
@@ -523,6 +647,70 @@ private fun TripStat(name: String, value: String) {
     }
 }
 
+/** Tras soltar el último el GPS, esto sigue prendido por si vuelve (cambio de pantalla, cajón de apps). */
+private const val GPS_GRACE_MS = 4_000L
+
+/**
+ * Quién usa el GPS, sin Android: [count] usuarios y si el retiro está pendiente (nadie lo usa, pero sigue prendido
+ * hasta que se cumpla [GPS_GRACE_MS]).
+ */
+internal class GpsUsers {
+    var count = 0
+        private set
+    private var stopPending = false
+
+    /** Alguien lo pide; true = había un retiro pendiente y se cancela (sigue prendido). */
+    fun acquire(): Boolean {
+        count++
+        return stopPending.also { stopPending = false }
+    }
+
+    /** Alguien lo suelta; true = ya nadie lo usa y hay que programar el retiro. */
+    fun release(): Boolean {
+        count = (count - 1).coerceAtLeast(0)
+        if (count > 0) return false
+        stopPending = true
+        return true
+    }
+
+    /** Llegó la hora del retiro: true = nadie volvió y se apaga. */
+    fun due(): Boolean = (stopPending && count == 0).also { stopPending = false }
+}
+
+/** Cuenta los satélites que ve el GPS y los que usa en la posición. */
+@RequiresApi(Build.VERSION_CODES.N)
+private class SatelliteWatch(private val onCount: (seen: Int, used: Int) -> Unit) : GnssStatus.Callback() {
+    override fun onSatelliteStatusChanged(status: GnssStatus) {
+        val seen = status.satelliteCount
+        var used = 0
+        for (i in 0 until seen) if (status.usedInFix(i)) used++
+        onCount(seen, used)
+    }
+}
+
+/** Dos puntos del mismo tipo que llegan a menos de esto son el mismo: el pasivo repite los nuestros. */
+private const val SAME_FIX_MS = 500L
+
+/**
+ * ¿Este punto ya se usó? Si llegó a menos de [SAME_FIX_MS] del anterior de su tipo ([sinceLastMs]): el pasivo entrega
+ * otra vez el nuestro, o una app que pide más seguido.
+ */
+internal fun isRepeatFix(sinceLastMs: Long): Boolean = sinceLastMs in 0 until SAME_FIX_MS
+
+/** Qué se hace con un punto: nada, solo mover el mapa (red, fused) o todo (GPS: velocidad, rumbo y viaje). */
+internal enum class FixUse { SKIP, MAP, FULL }
+
+/**
+ * El filtro de puntos, igual para los nuestros y los del pasivo: un repetido no cuenta; uno de [gps] cuenta todo; uno de
+ * red o fused solo mueve el mapa, y solo si el último de GPS tiene [sinceGpsMs] ≥ [GPS_FRESH_MS] (nunca pisa uno bueno reciente).
+ */
+internal fun fixUse(gps: Boolean, repeat: Boolean, sinceGpsMs: Long): FixUse = when {
+    repeat -> FixUse.SKIP
+    gps -> FixUse.FULL
+    sinceGpsMs >= GPS_FRESH_MS -> FixUse.MAP
+    else -> FixUse.SKIP
+}
+
 /** Sin escuchar más que esto, el último rumbo se olvida. */
 private const val BEARING_STALE_MS = 5 * 60_000L
 
@@ -543,3 +731,18 @@ private const val COURSE_MAX_SECONDS = 10.0
  * ahí, el del avance, y sin avance aún, ninguno (se queda el último). Ir justo al norte da casi lo mismo por el avance.
  */
 internal fun pickHeading(gps: Float?, moved: Float?): Float? = gps?.takeUnless { it == 0f } ?: moved
+
+/** Qué hacer con una lectura sin velocidad del GPS: empezar a medir desde ella, esperar más avance o girar el mapa. */
+internal enum class CourseStep { START_OVER, WAIT, TURN }
+
+/**
+ * Sin velocidad del GPS: [meters] desde la lectura de antes (null = no hay), el error de esta en metros y los relojes de
+ * las dos (nanos de arranque; 0 = la pantalla no lo da). Imprecisa o muy separada de la anterior: se vuelve a empezar;
+ * avance menor a [COURSE_METERS] o a 1.5 veces el error: se espera (estacionado, el punto «camina» solo).
+ */
+internal fun courseStep(meters: Float?, accuracy: Float, fromNanos: Long, nanos: Long): CourseStep = when {
+    meters == null || accuracy > COURSE_ACCURACY -> CourseStep.START_OVER
+    fromNanos != 0L && nanos != 0L && (nanos - fromNanos) / 1e9 > COURSE_MAX_SECONDS -> CourseStep.START_OVER
+    meters < maxOf(COURSE_METERS, accuracy * 1.5f) -> CourseStep.WAIT
+    else -> CourseStep.TURN
+}

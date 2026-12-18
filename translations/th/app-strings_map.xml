@@ -3,6 +3,11 @@
     <string name="tile_map">แผนที่</string>
     <string name="tile_map_help">OpenStreetMap พร้อมตำแหน่งของคุณ · ใช้ GPS เฉพาะตอนแสดงบนจอ</string>
     <string name="map_waiting">กำลังหาตำแหน่งของคุณ…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="other">กำลังหาตำแหน่งของคุณ… (%1$d ดาวเทียม)</item>
+    </plurals>
+    <string name="map_location_off">ตำแหน่งของ Android ปิดอยู่: เปิดเพื่อให้แผนที่หาคุณเจอ</string>
+    <string name="map_precise_missing">ไม่มีตำแหน่งที่แม่นยำ: ด้วยตำแหน่งโดยประมาณ แผนที่อาจหาคุณไม่เจอ</string>
     <string name="map_customize">ปรับแต่งแผนที่</string>
     <string name="map_orientation">การหมุน</string>
     <string name="map_north">อัตโนมัติ</string>
@@ -23,6 +28,8 @@
     <string name="map_palette_custom">สีของฉันเอง</string>
     <string name="map_route_flow">เคลื่อนไหวเส้นทาง</string>
     <string name="map_route_flow_help">ลูกศรบนเส้นทางจะไหลไปทางที่คุณกำลังไป บนหน้าจอที่มีหน่วยความจำน้อยจะหยุดนิ่ง</string>
+    <string name="map_cross">ถนนที่ตัดผ่าน</string>
+    <string name="map_cross_help">ชื่อถนนที่คุณกำลังจะข้าม บนแผนที่ขณะขับ มาจากแผนที่ออฟไลน์ของคุณ</string>
     <string name="map_offline">ออฟไลน์</string>
     <string name="map_offline_help">บันทึกแผนที่ของโซนไว้ดูได้โดยไม่ใช้อินเทอร์เน็ต หากต้องการค้นหาและวางเส้นทาง ให้ดาวน์โหลดจังหวัดของคุณ</string>
     <string name="map_offline_here">โซนของคุณ</string>
@@ -67,6 +74,9 @@
     <string name="map_offline_by_state">ตามจังหวัด</string>
     <string name="map_offline_by_zone">ตามพื้นที่</string>
     <string name="map_request_country">ไม่มีประเทศของคุณ? ขอได้ที่นี่</string>
+    <string name="map_pack_no_match">ไม่พบ “%1$s” ลองใช้ชื่อจังหวัดหรือประเทศของคุณ</string>
+    <string name="map_request_found">มีใน LiteDash อยู่แล้ว ไม่ต้องขอ:</string>
+    <string name="map_request_see_states">ดูจังหวัด</string>
     <string name="search_hint">ไปที่ไหน</string>
     <string name="search_clear">ล้าง</string>
     <string name="search_recent">ล่าสุด</string>
@@ -197,6 +207,7 @@
     <string name="guide_view_car">มุมมองรถ</string>
     <string name="guide_roundabout">ที่วงเวียน ใช้ทางออกที่ %1$d</string>
     <string name="guide_roundabout_onto">ที่วงเวียน ใช้ทางออกที่ %1$d ไปยัง %2$s</string>
+    <string name="guide_roundabout_enter">เข้าสู่วงเวียน</string>
     <string name="map_you">ตำแหน่งของคุณ</string>
     <string name="map_you_arrow">ลูกศร</string>
     <string name="map_you_car">รถของคุณ</string>
@@ -210,20 +221,36 @@
     <string name="speed_alert_off">ไม่ต้อง</string>
     <string name="speed_alert_at">ที่ขีดจำกัด</string>
     <string name="speed_beep">ส่งเสียงเมื่อเกินกำหนด</string>
-    <string name="speed_beep_help">ส่งเสียงหนึ่งครั้งเมื่อป้ายเป็นสีแดง และทุก 5 วินาทีหากคุณขับเร็วกว่านั้น %1$s</string>
+    <string name="speed_beep_help">ส่งเสียงหนึ่งครั้งเมื่อป้ายเป็นสีแดง และทุก 5 วินาทีหากคุณขับเร็วขึ้นอีก %1$s</string>
+    <string name="speed_beep_test">ทดสอบเสียงบี๊บ</string>
+    <string name="speed_beep_path">เสียงบี๊บเล่นผ่าน</string>
+    <string name="speed_beep_path_help">ถ้าไม่ได้ยินขณะเปิดวิทยุติดรถ ให้ลองเลือกการนำทาง</string>
+    <string name="speed_beep_quiet">ปิดเสียงบี๊บซ้ำหลังจาก</string>
+    <string name="speed_beep_keep">บี๊บต่อไป</string>
     <string name="speed_limit_sign">จำกัดความเร็ว: %1$s</string>
     <string name="road_alerts_title">การแจ้งเตือนบนถนน</string>
     <string name="road_alerts_help">ระหว่างนำทาง จะเตือนสิ่งที่อยู่ข้างหน้าบนเส้นทางจากแผนที่ที่ดาวน์โหลดไว้</string>
     <string name="road_alert_stop">ป้ายหยุด</string>
     <string name="road_alert_bump">เนินชะลอความเร็ว</string>
     <string name="road_alert_camera">กล้องจับความเร็ว</string>
-    <string name="road_alert_camera_help">บางประเทศไม่อนุญาตให้เตือนกล้องจับความเร็ว: ตรวจสอบก่อนเปิดใช้</string>
+    <string name="road_alert_camera_help">กล้องแสดงบนแผนที่ด้วย และเมื่อเปิดเสียงนำทาง จะเตือนแม้ไม่มีเส้นทาง บางประเทศไม่อนุญาตให้เตือนกล้องจับความเร็ว: ตรวจสอบก่อนเปิดใช้</string>
     <string name="road_alert_toll">ด่านเก็บเงิน</string>
     <string name="road_alert_stop_word">หยุด</string>
     <string name="road_alert_toll_word">ด่าน</string>
     <string name="voice_guide">นำทางด้วยเสียง</string>
     <string name="voice_guide_help">บอกจุดเลี้ยว การถึงปลายทาง และการแจ้งเตือนบนถนนด้วยเสียงของหน้าจอ พร้อมลดเสียงเพลงขณะพูด</string>
     <string name="voice_guide_on">พูดระหว่างนำทาง</string>
+    <string name="guide_lanes">ช่องจราจร</string>
+    <string name="guide_lanes_help">ก่อนเลี้ยวแต่ละครั้ง จะแสดงว่าควรใช้ช่องจราจรไหนและป้ายทางออก ข้อมูลมาจากแผนที่ที่ดาวน์โหลดไว้และเส้นทางออนไลน์ ถ้าแผนที่ไม่มีลูกศร จะคาดเดาจากทิศทางการเลี้ยว</string>
+    <string name="guide_lanes_on">แสดงช่องจราจร</string>
+    <string name="guide_exit_number">ทางออก %1$s</string>
+    <string name="guide_lanes_keep_right">ใช้ช่องขวา</string>
+    <string name="guide_lanes_keep_left">ใช้ช่องซ้าย</string>
+    <string name="guide_lanes_keep_right_n">ใช้ %1$d ช่องทางขวา</string>
+    <string name="guide_lanes_keep_left_n">ใช้ %1$d ช่องทางซ้าย</string>
+    <string name="voice_guide_no_engine">หน้าจอของคุณยังไม่ได้ติดตั้งเครื่องมือแปลงข้อความเป็นเสียง การนำทางจึงพูดไม่ได้ ติดตั้งสักตัว (เช่น Speech Services by Google) แล้วเลือกใน Android</string>
+    <string name="voice_guide_engine_settings">การตั้งค่าเสียงของ Android</string>
+    <string name="voice_guide_test">ทดสอบเสียงพูด</string>
     <string name="voice_in_m">อีก %1$d เมตร</string>
     <string name="voice_in_km">อีก %1$s กิโลเมตร</string>
     <string name="voice_in_ft">อีก %1$d ฟุต</string>
@@ -232,4 +259,5 @@
     <string name="voice_alert_bump">ข้างหน้ามีเนินชะลอความเร็ว</string>
     <string name="voice_alert_camera">ข้างหน้ามีกล้องจับความเร็ว</string>
     <string name="voice_alert_toll">ข้างหน้ามีด่านเก็บเงิน</string>
+    <string name="offline_delete_failed">ลบไม่ได้ ล้างพื้นที่บนหน้าจอแล้วลองอีกครั้ง</string>
 </resources>

@@ -17,7 +17,7 @@ class MapLookTest {
         val look = MapLook(MapOrientation.HEADING, MapZoom.MID, MapStyle.DARK)
         assertEquals(look, MapLook.parse(look.encode()))
         assertEquals(16, MapZoom.MID.level)
-        // El inclinado ya no es opción (1.4.157): lo guardado antes se lee como plano.
+        // La clave vieja `tilted` (antes de la 1.4.157) se lee como plano; el 3D de hoy se guarda como `tilt`.
         assertEquals(MapLook(), MapLook.parse("view=tilted"))
         assertEquals(true, MapLook(style = MapStyle.THEME).dark(themeDark = true))
         assertEquals(false, MapLook(style = MapStyle.LIGHT).dark(themeDark = true))
@@ -65,5 +65,13 @@ class MapLookTest {
         assertEquals("guide=far", MapLook(guideZoom = GuideZoom.FAR).encode())
         assertEquals(GuideZoom.MID, MapLook.parse("you=car;guide=mid").guideZoom)
         assertEquals(GuideZoom.NEAR, MapLook.parse("guide=raro").guideZoom)
+    }
+
+    @Test
+    fun crossStreetsAreOffByDefaultAndSavedWhenOn() {
+        assertEquals("", MapLook().encode())
+        assertEquals("cross=on", MapLook(cross = true).encode())
+        assertEquals(true, MapLook.parse("you=car;cross=on").cross)
+        assertEquals(false, MapLook.parse("cross=raro").cross)
     }
 }

@@ -3,6 +3,12 @@
     <string name="tile_map">Karte</string>
     <string name="tile_map_help">OpenStreetMap mit deiner Position · GPS nur, solange sichtbar</string>
     <string name="map_waiting">Standort wird gesucht…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Standort wird gesucht… (%1$d Satellit)</item>
+        <item quantity="other">Standort wird gesucht… (%1$d Satelliten)</item>
+    </plurals>
+    <string name="map_location_off">Der Android-Standort ist aus: Schalte ihn ein, damit die Karte dich findet.</string>
+    <string name="map_precise_missing">Genauer Standort fehlt: Mit dem ungefähren findet dich die Karte vielleicht nicht.</string>
     <string name="map_customize">Karte anpassen</string>
     <string name="map_orientation">Ausrichtung</string>
     <string name="map_north">Automatisch</string>
@@ -23,6 +29,8 @@
     <string name="map_palette_custom">Eigene Farbe</string>
     <string name="map_route_flow">Route animieren</string>
     <string name="map_route_flow_help">Die Pfeile auf der Route fließen in deine Fahrtrichtung. Auf Bildschirmen mit wenig Speicher bleiben sie stehen.</string>
+    <string name="map_cross">Querstraßen</string>
+    <string name="map_cross_help">Namen der Straßen, die du gleich kreuzt, beim Fahren auf der Karte. Sie kommen aus deinen Offline-Karten.</string>
     <string name="map_offline">Offline</string>
     <string name="map_offline_help">Speichere die Karte einer Zone, um sie ohne Internet zu sehen. Zum Suchen und für Routen lade dein Bundesland.</string>
     <string name="map_offline_here">Deine Zone</string>
@@ -67,6 +75,9 @@
     <string name="map_offline_by_state">Nach Bundesland</string>
     <string name="map_offline_by_zone">Nach Zone</string>
     <string name="map_request_country">Dein Land fehlt? Fordere es an</string>
+    <string name="map_pack_no_match">„%1$s“ nicht gefunden. Versuch es mit dem Namen deines Bundeslands oder Landes.</string>
+    <string name="map_request_found">Schon in LiteDash, du musst es nicht anfordern:</string>
+    <string name="map_request_see_states">Bundesländer ansehen</string>
     <string name="search_hint">Wohin?</string>
     <string name="search_clear">Löschen</string>
     <string name="search_recent">Zuletzt</string>
@@ -198,6 +209,7 @@
     <string name="guide_view_car">Autoansicht</string>
     <string name="guide_roundabout">Im Kreisverkehr die %1$d. Ausfahrt nehmen</string>
     <string name="guide_roundabout_onto">Im Kreisverkehr die %1$d. Ausfahrt nehmen auf %2$s</string>
+    <string name="guide_roundabout_enter">In den Kreisverkehr einfahren</string>
     <string name="map_you">Deine Position</string>
     <string name="map_you_arrow">Pfeil</string>
     <string name="map_you_car">Dein Auto</string>
@@ -211,20 +223,36 @@
     <string name="speed_alert_off">Nie</string>
     <string name="speed_alert_at">Ab dem Limit</string>
     <string name="speed_beep">Piepen beim Überschreiten</string>
-    <string name="speed_beep_help">Ein Piepton, wenn das Schild rot wird, und alle 5 Sekunden ein weiterer, wenn du %1$s darüber fährst.</string>
+    <string name="speed_beep_help">Ein Piepton, wenn das Schild rot wird, und alle 5 Sekunden ein weiterer, wenn du noch %1$s schneller fährst.</string>
+    <string name="speed_beep_test">Piepton testen</string>
+    <string name="speed_beep_path">Der Piepton kommt über</string>
+    <string name="speed_beep_path_help">Wenn du ihn über das Werksradio nicht hörst, probier Navigation.</string>
+    <string name="speed_beep_quiet">Wiederholte Pieptöne stummschalten nach</string>
+    <string name="speed_beep_keep">Weiter piepen</string>
     <string name="speed_limit_sign">Tempolimit: %1$s</string>
     <string name="road_alerts_title">Hinweise unterwegs</string>
     <string name="road_alerts_help">Warnt beim Navigieren vor dem, was auf deiner Route kommt, laut deinen heruntergeladenen Karten.</string>
     <string name="road_alert_stop">Stoppschilder</string>
     <string name="road_alert_bump">Bodenwellen</string>
     <string name="road_alert_camera">Blitzer</string>
-    <string name="road_alert_camera_help">Blitzerwarnungen sind in manchen Ländern verboten: Prüfe das vor dem Einschalten.</string>
+    <string name="road_alert_camera_help">Blitzer werden auch auf der Karte angezeigt und mit eingeschalteter Sprachführung auch ohne Route angesagt. Blitzerwarnungen sind in manchen Ländern verboten: Prüfe das vor dem Einschalten.</string>
     <string name="road_alert_toll">Mautstellen</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">MAUT</string>
     <string name="voice_guide">Sprachansagen</string>
     <string name="voice_guide_help">Sagt Abbiegungen, Ankunft und Hinweise unterwegs mit der Stimme deines Bildschirms an und senkt dabei die Musik.</string>
     <string name="voice_guide_on">Beim Navigieren sprechen</string>
+    <string name="guide_lanes">Fahrspuren</string>
+    <string name="guide_lanes_help">Zeigt vor jeder Abbiegung, welche Spur du nehmen sollst, und die Ausfahrtsschilder. Die Daten kommen aus deinen heruntergeladenen Karten und der Online-Route; wo die Karte keine Pfeile hat, wird es aus der Abbiegung abgeleitet.</string>
+    <string name="guide_lanes_on">Fahrspuren anzeigen</string>
+    <string name="guide_exit_number">Ausfahrt %1$s</string>
+    <string name="guide_lanes_keep_right">nutze die rechte Spur</string>
+    <string name="guide_lanes_keep_left">nutze die linke Spur</string>
+    <string name="guide_lanes_keep_right_n">nutze die rechten %1$d Spuren</string>
+    <string name="guide_lanes_keep_left_n">nutze die linken %1$d Spuren</string>
+    <string name="voice_guide_no_engine">Auf deinem Bildschirm ist keine Sprachausgabe installiert, daher kann die Navigation nicht sprechen. Installiere eine (zum Beispiel Speech Services by Google) und wähle sie in Android aus.</string>
+    <string name="voice_guide_engine_settings">Android-Spracheinstellungen</string>
+    <string name="voice_guide_test">Stimme testen</string>
     <string name="voice_in_m">In %1$d Metern</string>
     <string name="voice_in_km">In %1$s Kilometern</string>
     <string name="voice_in_ft">In %1$d Fuß</string>
@@ -233,4 +261,5 @@
     <string name="voice_alert_bump">Achtung, Bodenwelle</string>
     <string name="voice_alert_camera">Achtung, Blitzer</string>
     <string name="voice_alert_toll">Achtung, Mautstelle</string>
+    <string name="offline_delete_failed">Löschen hat nicht geklappt. Gib auf dem Display Speicher frei und versuch es noch mal.</string>
 </resources>

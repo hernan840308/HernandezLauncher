@@ -3,6 +3,11 @@
     <string name="tile_map">地图</string>
     <string name="tile_map_help">显示你位置的 OpenStreetMap · 仅在显示时使用 GPS</string>
     <string name="map_waiting">正在定位…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="other">正在定位… (%1$d颗卫星)</item>
+    </plurals>
+    <string name="map_location_off">Android 位置信息已关闭：请开启，地图才能找到你。</string>
+    <string name="map_precise_missing">缺少精确位置：使用大致位置时，地图可能找不到你。</string>
     <string name="map_customize">自定义地图</string>
     <string name="map_orientation">方向</string>
     <string name="map_north">自动</string>
@@ -23,6 +28,8 @@
     <string name="map_palette_custom">自定义颜色</string>
     <string name="map_route_flow">路线动画</string>
     <string name="map_route_flow_help">路线上的箭头朝你行驶的方向流动。内存较小的屏幕上箭头保持静止。</string>
+    <string name="map_cross">前方路口街道</string>
+    <string name="map_cross_help">在驾驶时于地图上显示你即将经过的街道名称。来自你的离线地图。</string>
     <string name="map_offline">离线</string>
     <string name="map_offline_help">保存一个区域的地图，无网络时也能查看。要搜索和规划路线，请下载你所在的省份。</string>
     <string name="map_offline_here">你所在的区域</string>
@@ -67,6 +74,9 @@
     <string name="map_offline_by_state">按省份</string>
     <string name="map_offline_by_zone">按区域</string>
     <string name="map_request_country">没有你的国家？申请添加</string>
+    <string name="map_pack_no_match">未找到“%1$s”。试试你所在省份或国家的名称。</string>
+    <string name="map_request_found">LiteDash 中已有，无需申请：</string>
+    <string name="map_request_see_states">查看其省份</string>
     <string name="search_hint">去哪儿？</string>
     <string name="search_clear">清除</string>
     <string name="search_recent">最近</string>
@@ -197,6 +207,7 @@
     <string name="guide_view_car">车辆视图</string>
     <string name="guide_roundabout">在环岛走第 %1$d 个出口</string>
     <string name="guide_roundabout_onto">在环岛走第 %1$d 个出口，驶入 %2$s</string>
+    <string name="guide_roundabout_enter">驶入环岛</string>
     <string name="map_you">你的位置</string>
     <string name="map_you_arrow">箭头</string>
     <string name="map_you_car">你的车</string>
@@ -211,19 +222,35 @@
     <string name="speed_alert_at">达到限速时</string>
     <string name="speed_beep">超速时提示音</string>
     <string name="speed_beep_help">标志变红时响一次；如果再超出%1$s，每5秒响一次。</string>
+    <string name="speed_beep_test">测试提示音</string>
+    <string name="speed_beep_path">提示音播放途径</string>
+    <string name="speed_beep_path_help">如果原车收音机开着时听不到，请试试“导航”。</string>
+    <string name="speed_beep_quiet">多久后停止重复提示音</string>
+    <string name="speed_beep_keep">继续提示</string>
     <string name="speed_limit_sign">限速：%1$s</string>
     <string name="road_alerts_title">道路提醒</string>
     <string name="road_alerts_help">导航时根据已下载的地图，提醒路线前方的情况。</string>
     <string name="road_alert_stop">停车标志</string>
     <string name="road_alert_bump">减速带</string>
     <string name="road_alert_camera">测速摄像头</string>
-    <string name="road_alert_camera_help">部分国家不允许测速提醒：开启前请先确认。</string>
+    <string name="road_alert_camera_help">测速摄像头也会显示在地图上；开启语音引导后，即使没有路线也会播报。部分国家不允许测速提醒：开启前请先确认。</string>
     <string name="road_alert_toll">收费站</string>
     <string name="road_alert_stop_word">停</string>
     <string name="road_alert_toll_word">收费</string>
     <string name="voice_guide">语音导航</string>
     <string name="voice_guide_help">用屏幕的语音播报转弯、到达和道路提醒，播报时会调低音乐音量。</string>
     <string name="voice_guide_on">导航时播报</string>
+    <string name="guide_lanes">车道</string>
+    <string name="guide_lanes_help">每次转弯前显示该走哪条车道以及出口标志。数据来自你下载的地图和在线路线；地图上没有箭头的地方，会根据转弯方向推断。</string>
+    <string name="guide_lanes_on">显示车道</string>
+    <string name="guide_exit_number">出口 %1$s</string>
+    <string name="guide_lanes_keep_right">请走右侧车道</string>
+    <string name="guide_lanes_keep_left">请走左侧车道</string>
+    <string name="guide_lanes_keep_right_n">请走右侧 %1$d 条车道</string>
+    <string name="guide_lanes_keep_left_n">请走左侧 %1$d 条车道</string>
+    <string name="voice_guide_no_engine">你的屏幕没有安装文字转语音引擎，所以导航无法播报。请安装一个（例如 Speech Services by Google），并在 Android 中选择它。</string>
+    <string name="voice_guide_engine_settings">Android 语音设置</string>
+    <string name="voice_guide_test">测试语音</string>
     <string name="voice_in_m">前方%1$d米</string>
     <string name="voice_in_km">前方%1$s公里</string>
     <string name="voice_in_ft">前方%1$d英尺</string>
@@ -232,4 +259,5 @@
     <string name="voice_alert_bump">前方有减速带</string>
     <string name="voice_alert_camera">前方有测速摄像头</string>
     <string name="voice_alert_toll">前方有收费站</string>
+    <string name="offline_delete_failed">无法删除。请在屏幕上释放一些空间后重试。</string>
 </resources>

@@ -3,6 +3,12 @@
     <string name="tile_map">Térkép</string>
     <string name="tile_map_help">OpenStreetMap a helyzeteddel · csak akkor használ GPS-t, ha a képernyőn van</string>
     <string name="map_waiting">Helyzeted keresése…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Helyzeted keresése… (%1$d műhold)</item>
+        <item quantity="other">Helyzeted keresése… (%1$d műhold)</item>
+    </plurals>
+    <string name="map_location_off">Az Android helymeghatározása ki van kapcsolva: kapcsold be, hogy a térkép megtaláljon.</string>
+    <string name="map_precise_missing">Nincs pontos helyzet: hozzávetőleges helyzettel a térkép lehet, hogy nem talál meg.</string>
     <string name="map_customize">Térkép testreszabása</string>
     <string name="map_orientation">Tájolás</string>
     <string name="map_north">Automatikus</string>
@@ -23,6 +29,8 @@
     <string name="map_palette_custom">Saját szín</string>
     <string name="map_route_flow">Útvonal animálása</string>
     <string name="map_route_flow_help">Az útvonal nyilai a haladási irányba áramlanak. Kevés memóriájú kijelzőkön állva maradnak.</string>
+    <string name="map_cross">Keresztutcák</string>
+    <string name="map_cross_help">Az utcák neve, amelyeken hamarosan áthaladsz, vezetés közben a térképen. Az offline térképeidből jönnek.</string>
     <string name="map_offline">Offline</string>
     <string name="map_offline_help">Mentsd el egy terület térképét, hogy internet nélkül is lásd. A kereséshez és az útvonalakhoz töltsd le a megyédet.</string>
     <string name="map_offline_here">A te területed</string>
@@ -67,6 +75,9 @@
     <string name="map_offline_by_state">Megyénként</string>
     <string name="map_offline_by_zone">Zónánként</string>
     <string name="map_request_country">Nincs itt az országod? Kérd</string>
+    <string name="map_pack_no_match">Nem találtuk: „%1$s”. Próbáld a megyéd vagy az országod nevével.</string>
+    <string name="map_request_found">Már benne van a LiteDashben, nem kell kérned:</string>
+    <string name="map_request_see_states">Megyék megtekintése</string>
     <string name="search_hint">Hová mész?</string>
     <string name="search_clear">Törlés</string>
     <string name="search_recent">Legutóbbiak</string>
@@ -198,6 +209,7 @@
     <string name="guide_view_car">Autó nézet</string>
     <string name="guide_roundabout">A körforgalomban hajts ki a(z) %1$d. kijáraton</string>
     <string name="guide_roundabout_onto">A körforgalomban hajts ki a(z) %1$d. kijáraton, erre: %2$s</string>
+    <string name="guide_roundabout_enter">Hajts be a körforgalomba</string>
     <string name="map_you">A pozíciód</string>
     <string name="map_you_arrow">Nyíl</string>
     <string name="map_you_car">Az autód</string>
@@ -212,19 +224,35 @@
     <string name="speed_alert_at">A korlátnál</string>
     <string name="speed_beep">Sípolás túllépéskor</string>
     <string name="speed_beep_help">Egy sípszó, amikor a tábla pirosra vált, és 5 másodpercenként újabb, ha még %1$s-val gyorsabban mész.</string>
+    <string name="speed_beep_test">Hangjelzés kipróbálása</string>
+    <string name="speed_beep_path">A sípszó ezen szól</string>
+    <string name="speed_beep_path_help">Ha a gyári rádió mellett nem hallod, próbáld a Navigációt.</string>
+    <string name="speed_beep_quiet">Ismételt sípszó elnémítása ennyi után</string>
+    <string name="speed_beep_keep">Sípoljon tovább</string>
     <string name="speed_limit_sign">Sebességkorlát: %1$s</string>
     <string name="road_alerts_title">Útközbeni figyelmeztetések</string>
     <string name="road_alerts_help">Navigáció közben figyelmeztet arra, ami az útvonaladon következik, a letöltött térképeid alapján.</string>
     <string name="road_alert_stop">STOP táblák</string>
     <string name="road_alert_bump">Fekvőrendőrök</string>
     <string name="road_alert_camera">Traffipaxok</string>
-    <string name="road_alert_camera_help">Egyes országokban a traffipax-figyelmeztetés nem engedélyezett: bekapcsolás előtt nézz utána.</string>
+    <string name="road_alert_camera_help">A traffipaxok a térképen is látszanak, és bekapcsolt hangos navigációval útvonal nélkül is szólnak. Egyes országokban a traffipax-figyelmeztetés nem engedélyezett: bekapcsolás előtt nézz utána.</string>
     <string name="road_alert_toll">Fizetőkapuk</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">ÚTDÍJ</string>
     <string name="voice_guide">Hangos navigáció</string>
     <string name="voice_guide_help">A kijelződ hangján bemondja a kanyarokat, az érkezést és az útközbeni figyelmeztetéseket, közben lehalkítja a zenét.</string>
     <string name="voice_guide_on">Beszéd navigálás közben</string>
+    <string name="guide_lanes">Sávok</string>
+    <string name="guide_lanes_help">Minden kanyar előtt megmutatja, melyik sávban menj, és a kijáratok tábláit. A letöltött térképeidből és az online útvonalból származik; ahol a térképen nincsenek nyilak, a kanyarból következteti ki.</string>
+    <string name="guide_lanes_on">Sávok mutatása</string>
+    <string name="guide_exit_number">%1$s. kijárat</string>
+    <string name="guide_lanes_keep_right">használd a jobb oldali sávot</string>
+    <string name="guide_lanes_keep_left">használd a bal oldali sávot</string>
+    <string name="guide_lanes_keep_right_n">használd a jobb oldali %1$d sávot</string>
+    <string name="guide_lanes_keep_left_n">használd a bal oldali %1$d sávot</string>
+    <string name="voice_guide_no_engine">A kijelződön nincs telepítve szövegfelolvasó motor, ezért a navigáció nem tud beszélni. Telepíts egyet (például a Speech Services by Google-t), és válaszd ki az Androidban.</string>
+    <string name="voice_guide_engine_settings">Android hangbeállítások</string>
+    <string name="voice_guide_test">Hang kipróbálása</string>
     <string name="voice_in_m">%1$d méter múlva</string>
     <string name="voice_in_km">%1$s kilométer múlva</string>
     <string name="voice_in_ft">%1$d láb múlva</string>
@@ -233,4 +261,5 @@
     <string name="voice_alert_bump">Figyelem, fekvőrendőr</string>
     <string name="voice_alert_camera">Figyelem, traffipax</string>
     <string name="voice_alert_toll">Figyelem, fizetőkapu</string>
+    <string name="offline_delete_failed">Nem sikerült törölni. Szabadíts fel helyet a kijelzőn, és próbáld újra.</string>
 </resources>

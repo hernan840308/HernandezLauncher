@@ -5,6 +5,13 @@
     <string name="tile_map">Mapa</string>
     <string name="tile_map_help">OpenStreetMap com sua posição · usa o GPS só enquanto está visível</string>
     <string name="map_waiting">Buscando sua localização…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Buscando sua localização… (%1$d satélite)</item>
+        <item quantity="many">Buscando sua localização… (%1$d satélites)</item>
+        <item quantity="other">Buscando sua localização… (%1$d satélites)</item>
+    </plurals>
+    <string name="map_location_off">A localização do Android está desligada: ative-a para o mapa encontrar você.</string>
+    <string name="map_precise_missing">Falta a localização precisa: com a aproximada, o mapa pode não encontrar você.</string>
     <string name="map_customize">Personalizar mapa</string>
     <string name="map_orientation">Orientação</string>
     <string name="map_north">Automático</string>
@@ -25,6 +32,8 @@
     <string name="map_palette_custom">Cor própria</string>
     <string name="map_route_flow">Animar a rota</string>
     <string name="map_route_flow_help">As setas da rota avançam para onde você vai. Em telas com pouca memória, ficam paradas.</string>
+    <string name="map_cross">Ruas que cruzam</string>
+    <string name="map_cross_help">Nomes das ruas que você vai cruzar, no mapa enquanto dirige. Vêm dos seus mapas offline.</string>
     <string name="map_offline">Offline</string>
     <string name="map_offline_help">Salve o mapa de uma região para vê-lo sem internet. Para buscar e traçar rotas, baixe seu estado.</string>
     <string name="map_offline_here">Sua região</string>
@@ -69,6 +78,9 @@
     <string name="map_offline_by_state">Por estado</string>
     <string name="map_offline_by_zone">Por zona</string>
     <string name="map_request_country">Seu país não está aqui? Peça</string>
+    <string name="map_pack_no_match">Não encontramos “%1$s”. Tente o nome do seu estado ou do seu país.</string>
+    <string name="map_request_found">Já está no LiteDash, não precisa pedir:</string>
+    <string name="map_request_see_states">Ver os estados</string>
     <string name="search_hint">Para onde?</string>
     <string name="search_clear">Limpar</string>
     <string name="search_recent">Recentes</string>
@@ -200,6 +212,7 @@
     <string name="guide_view_car">Vista do carro</string>
     <string name="guide_roundabout">Na rotatória, pegue a saída %1$d</string>
     <string name="guide_roundabout_onto">Na rotatória, pegue a saída %1$d para %2$s</string>
+    <string name="guide_roundabout_enter">Entre na rotatória</string>
     <string name="map_you">Sua posição</string>
     <string name="map_you_arrow">Seta</string>
     <string name="map_you_car">Seu carro</string>
@@ -213,20 +226,36 @@
     <string name="speed_alert_off">Nunca</string>
     <string name="speed_alert_at">No limite</string>
     <string name="speed_beep">Apitar ao ultrapassar</string>
-    <string name="speed_beep_help">Um apito quando a placa fica vermelha e outro a cada 5 segundos se você passar %1$s acima.</string>
+    <string name="speed_beep_help">Um apito quando a placa fica vermelha e outro a cada 5 segundos se você for ainda %1$s mais rápido.</string>
+    <string name="speed_beep_test">Testar o bipe</string>
+    <string name="speed_beep_path">O bipe sai por</string>
+    <string name="speed_beep_path_help">Se não ouvir com o rádio original, tente Navegação.</string>
+    <string name="speed_beep_quiet">Silenciar bipes repetidos após</string>
+    <string name="speed_beep_keep">Continuar apitando</string>
     <string name="speed_limit_sign">Limite de velocidade: %1$s</string>
     <string name="road_alerts_title">Avisos na estrada</string>
     <string name="road_alerts_help">Durante a navegação, avisa o que vem pela frente na sua rota, a partir dos mapas baixados.</string>
     <string name="road_alert_stop">Placas de pare</string>
     <string name="road_alert_bump">Lombadas</string>
     <string name="road_alert_camera">Radares</string>
-    <string name="road_alert_camera_help">Em alguns países, avisos de radar não são permitidos: verifique antes de ativar.</string>
+    <string name="road_alert_camera_help">Os radares também aparecem no mapa e, com a orientação por voz ligada, são avisados mesmo sem rota. Em alguns países, avisos de radar não são permitidos: verifique antes de ativar.</string>
     <string name="road_alert_toll">Pedágios</string>
     <string name="road_alert_stop_word">PARE</string>
     <string name="road_alert_toll_word">PEDÁGIO</string>
     <string name="voice_guide">Orientação por voz</string>
     <string name="voice_guide_help">Fala as curvas, a chegada e os avisos da estrada com a voz da sua tela, abaixando a música enquanto fala.</string>
     <string name="voice_guide_on">Falar durante a navegação</string>
+    <string name="guide_lanes">Faixas</string>
+    <string name="guide_lanes_help">Antes de cada curva, mostra em qual faixa ficar e as placas das saídas. Vem dos seus mapas baixados e da rota online; onde o mapa não tem setas, isso é deduzido pela curva.</string>
+    <string name="guide_lanes_on">Mostrar as faixas</string>
+    <string name="guide_exit_number">Saída %1$s</string>
+    <string name="guide_lanes_keep_right">use a faixa da direita</string>
+    <string name="guide_lanes_keep_left">use a faixa da esquerda</string>
+    <string name="guide_lanes_keep_right_n">use as %1$d faixas da direita</string>
+    <string name="guide_lanes_keep_left_n">use as %1$d faixas da esquerda</string>
+    <string name="voice_guide_no_engine">Sua tela não tem um mecanismo de conversão de texto em voz instalado, então a navegação não consegue falar. Instale um (por exemplo, Speech Services by Google) e escolha-o no Android.</string>
+    <string name="voice_guide_engine_settings">Configurações de voz do Android</string>
+    <string name="voice_guide_test">Testar a voz</string>
     <string name="voice_in_m">Em %1$d metros</string>
     <string name="voice_in_km">Em %1$s quilômetros</string>
     <string name="voice_in_ft">Em %1$d pés</string>
@@ -235,4 +264,5 @@
     <string name="voice_alert_bump">Lombada à frente</string>
     <string name="voice_alert_camera">Radar à frente</string>
     <string name="voice_alert_toll">Pedágio à frente</string>
+    <string name="offline_delete_failed">Não foi possível apagar. Libere espaço na tela e tente de novo.</string>
 </resources>

@@ -56,7 +56,6 @@ import kotlin.math.round
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Los temas a elegir, en Inicio y apariencia y en la bienvenida: oscuro, claro, día y noche y el del sistema. */
@@ -268,7 +267,6 @@ private fun halves(a: Color, b: Color) = Brush.linearGradient(0f to a, 0.5f to a
 @Composable
 private fun ThemeBrightnessSettings(prefs: Preferences, revision: Int) {
     val c = LocalColors.current
-    val context = LocalContext.current
     SettingsCard(stringResource(R.string.theme)) {
         Segmented(
             ThemeOptions.map { (mode, text) -> mode to stringResource(text) },
@@ -276,11 +274,13 @@ private fun ThemeBrightnessSettings(prefs: Preferences, revision: Int) {
             { prefs.theme = it },
         )
     }
-    SettingsCard(stringResource(R.string.brightness), stringResource(R.string.brightness_help)) {
+    // La ayuda habla de «Día y noche»: con «El del sistema» el selector ya dice qué es.
+    SettingsCard(stringResource(R.string.brightness), stringResource(R.string.brightness_help).takeIf { prefs.brightnessBySun }) {
         BrightnessSettings(prefs, revision)
     }
+    // «¿Cuándo es de noche?» va pegada a Brillo: su ayuda la menciona.
     if (prefs.theme != ThemeMode.SUN && !prefs.brightnessBySun) {
-        return SettingsCard(stringResource(R.string.night_source)) {
+        SettingsCard(stringResource(R.string.night_source)) {
             // Con las luces aprendidas (o elegidas) que se note que siguen ahí y cómo volver a usarlas.
             if (prefs.lightsKey != null || prefs.nightSource == NightSource.LIGHTS) {
                 Label(stringResource(R.string.night_source_lights_unused), Typography.small, c.textMuted)
@@ -289,7 +289,18 @@ private fun ThemeBrightnessSettings(prefs: Preferences, revision: Int) {
                 Label(stringResource(R.string.night_source_unused), Typography.small, c.textMuted)
             }
         }
+    } else NightSourceCard(prefs)
+    // Sin título: el interruptor ya dice qué es.
+    SettingsCard {
+        SwitchRow(stringResource(R.string.keep_screen_on), prefs.keepScreenOn, { prefs.keepScreenOn = it }, stringResource(R.string.keep_screen_on_help))
     }
+}
+
+/** «¿Cuándo es de noche?»: de dónde salen la noche del tema y la del brillo. */
+@Composable
+private fun NightSourceCard(prefs: Preferences) {
+    val c = LocalColors.current
+    val context = LocalContext.current
     SettingsCard(stringResource(R.string.night_source), stringResource(R.string.night_source_help)) {
         val hasSensor = remember { context.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_LIGHT) != null }
         val options = listOfNotNull(
@@ -372,6 +383,13 @@ private fun HomeSettings(d: Dependencies, revision: Int, onEdit: () -> Unit, onT
         DriverNameField(prefs)
     }
     SettingsCard { ParkedSettings(prefs) }
+    SettingsCard(stringResource(R.string.home_after_idle), stringResource(R.string.home_after_idle_help)) {
+        Segmented(
+            HOME_AFTER_IDLE_MINUTES.map { m -> m to if (m == 0) stringResource(R.string.home_after_idle_never) else stringResource(R.string.route_minutes, m) },
+            prefs.homeAfterIdle,
+            { prefs.homeAfterIdle = it },
+        )
+    }
     SettingsCard(stringResource(R.string.welcome_home_title)) {
         // Al pedirlo a mano se vuelve a preguntar al abrir si no queda como inicio.
         MakeHome(revision) { prefs.dontAskHome = false }
@@ -397,7 +415,7 @@ private fun OpenOnBootSettings(prefs: Preferences) {
         prefs.openOnBoot = on
         // Cambia un componente en el PackageManager: fuera del hilo principal, uno a la vez y con lo último que se eligió
         // (dos toques seguidos no quedan al revés).
-        scope.launch(Dispatchers.IO) { bootSync.withLock { BootLaunch.sync(context, prefs.openOnBoot) } }
+        scope.launch(Dispatchers.IO) { BootLaunch.syncLock.withLock { BootLaunch.sync(context, BootLaunch.wanted(context)) } }
         if (on && !BootLaunch.allowed(context)) openSystemScreen(context, BootLaunch.permissionIntent(context))
     }, stringResource(R.string.open_on_boot_help))
     if (prefs.openOnBoot && !allowed) {
@@ -405,8 +423,5 @@ private fun OpenOnBootSettings(prefs: Preferences) {
         Button(stringResource(R.string.open_on_boot_grant), { openSystemScreen(context, BootLaunch.permissionIntent(context)) })
     }
 }
-
-/** Uno a la vez al prender o apagar el receptor de encendido ([OpenOnBootSettings]). */
-private val bootSync = Mutex()
 
 private fun Float.roundToTenth() = round(this * 10) / 10f

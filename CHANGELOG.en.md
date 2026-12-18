@@ -3,127 +3,443 @@
 What people using LiteDash notice, in English. The full history (in Spanish) is in [CHANGELOG.md](CHANGELOG.md).
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVer](https://semver.org/).
 
-## [1.10.0] - 2026-12-06
+## [1.15.0] - 2026-12-17
 
-### Added
-- **AI Workshop (SHT Car → Workshop → AI Workshop):** every full scanner reading (codes,
-  readiness, VIN, voltage and live PIDs) is saved on the head unit and uploaded by itself to
-  `https://obd.yoyque.uk` whenever there is a connection. Without a network it stays in a
-  local queue and retries later; nothing is lost when the screen turns off.
-- Settings tab with an on/off switch, server, head-unit token, queued readings, last upload
-  and **Upload now** / **Open dashboard** buttons.
-- A 5,000-reading queue and a 4 MB rotating local history on the head unit.
-- The PHP server analyzes codes and anomalies and publishes charts and
-  **Claude + DeepSeek** reports (`omada launch claude --deepseek`).
+### Added (merged from LiteDash 1.14.14)
+- “App in window” widget: Waze, Maps or any app inside the home screen (Android 10+ and freeform windows).
+- Other apps' widgets on the home screen, with preview and size.
+- Engine hours, top-bar car data and trip fuel economy.
+- Configurable app-drawer columns, notification badges, keep screen on and automatic return home.
+- Map, lane, cross-street, speed-camera and car-catalog improvements.
 
-### Note
-- The server token is entered on the head unit; it is not compiled into the APK or committed
-  to the repository.
-- Automatic capture takes one reading every 15 s (5 s–5 min) while the OBD module is on and
-  the adapter is connected.
+### Kept from SHT Car
+- `com.sthlauncher.tv` package, SHT name and icon, own updater and catalog.
+- Immediate HCN radio, VLinker, Renault KWP2000/EMS3132 mode, AI Workshop, error log and universal music.
 
-## [1.10.11] - 2026-12-15
-
-### Fixed
-- **More stable Renault reading:** KWP2000 mode polls frame 21A2 at 2 Hz instead of the fast OBD PID
-  rate, so the ELM is not saturated and the `NODATA` replies and USB disconnects during reading go away.
-
-## [1.10.10] - 2026-12-10
-
-### Fixed
-- **Renault mode:** corrected the `21A2` frame indexes (the ELM strips the 3-byte KWP header): RPM at
-  7, coolant at 13, air at 14 and battery at 15. The real Symbol frame
-  `61A2A000C28898000002F146170929A088B11F37` now reads 753 rpm, 60 °C, 45 °C and 13.66 V.
-
-## [1.10.9] - 2026-12-10
-
-### Fixed
-- **Renault mode:** if the engine does not answer the first KWP-fast recipe, it now tries KWP with
-  `ATIB10`, `ATFI`, 5-baud and both headers (`82 7A F1` and `81 7A F1`). Each attempt is logged with
-  its result.
-
-## [1.10.8] - 2026-12-10
-
-### Added
-- **Renault KWP2000 mode for Sim321/EMS3132:** when the engine offers no OBD PIDs, SHT Car configures
-  the VLinker like Renolink (`ATSP5`, 10.4 kbaud, header `82 7A F1`) and reads frame **21A2** from the
-  DDT2000 XML: RPM, coolant and air temperature, and battery voltage. Those values show in widgets and
-  AI Workshop.
-
-## [1.10.7] - 2026-12-10
-
-### Fixed
-- When the `0100` bitmap is all zero, besides KWP fast/5-baud it now tries **ISO 9141** and all four
-  **CAN** protocols (11/29-bit, 500/250 kbaud) before concluding the car offers no PIDs.
-
-## [1.10.6] - 2026-12-10
-
-### Fixed
-- **Renault with KWP5BAUD answering `0100` with an all-zero bitmap:** both ISO 14230 variants (KWP fast
-  and 5-baud) are tried before concluding the car offers no PIDs, so the engine can answer on the variant
-  it actually supports.
-
-## [1.10.5] - 2026-12-10
-
-### Added
-- The launcher log now saves the raw `0100` reply and how many PIDs the car answered, to diagnose
-  KWP5BAUD engines that connect but return no data.
-
-## [1.10.4] - 2026-12-07
-
-### Fixed
-- **VLinker FS over USB:** the adapter is detected (FTDI 0403:6015) but did not answer any command.
-  It now tries **115200** first (its factory speed), then **2 Mbaud** and **1 Mbaud** (if it was
-  reprogrammed with FORScan/Pyren/Vgate) and finally 38400/9600; it also waits 150 ms after setting up
-  the FTDI port before sending `ATZ`.
-
-## [1.10.3] - 2026-12-07
-
-### Added
-- The launcher log now records OBD/VLinker attempts and failures (`SHT-OBD`): adapter, local address,
-  exception type and step detail (GATT, socket, ELM327), so we can diagnose why it won't connect.
-
-### Fixed
-- A saved Bluetooth address that is empty or malformed no longer ends in the generic
-  “Couldn't connect”: it is discarded and the app asks you to choose the adapter again.
-
-## [1.10.2] - 2026-12-07
-
-### Added
-- **Launcher error log** (Settings → Workshop → AI Workshop): a switch turns on an engine that saves SHT Car's
-  log on the head unit (errors, warnings and exceptions), rotating at 2 MB. A **Send log** button uploads it to
-  AI Workshop; the web dashboard shows it under **Launcher logs** and it also stays on the server for review.
-
-### Note
-- The log is not uploaded automatically: the switch only collects, and sending is manual. It is stored on the
-  head unit and survives screen power-offs.
-
-## [1.10.1] - 2026-12-07
-
-### Added
-- **The Music card now shows, live, what any app is playing:** Spotify, YouTube, Snaptube, Bluetooth music and any
-  other app playing audio locally or streaming. It updates on its own when the song changes, with artwork, title,
-  artist, a progress bar and previous/next buttons.
-- **A list when you open Music full screen:** the queue the app shares (Spotify, YouTube…) and, when it shares its
-  library, its songs, albums and playlists, so you can choose what plays without leaving SHT Car. If the app shares
-  nothing, it offers to open it.
+## [1.14.14] - 2026-12-17
 
 ### Changed
-- **Radio:** pressing play opens the head unit's radio app and starts the station.
+- **"App in a window" widget:** the app now fills the whole widget, without the frame that was left around it.
+
+## [1.14.13] - 2026-12-17
+
+### Added
+- **"App in a window" widget** (Arrange your home → Add → Navigation): Waze, Maps or any app, live inside a widget on
+  your home, next to your car, your music and the rest. Tap the widget while arranging to choose the app.
+  - It uses Android's free-form windows: it needs Android 10 or newer and a screen that allows them. If they are off,
+    the widget tells you how to turn them on (Developer options) and lets you try anyway.
+  - The window steps aside when you open Settings, the app drawer or another page, and comes back to its place
+    afterwards. If you close the app, one tap on the widget opens it again.
+  - One app in a window per page.
+
+## [1.14.12] - 2026-12-17
+
+### Changed
+- The report and the anonymous screen count now say whether your screen can open apps in Android's free-form window
+  (one word, nothing about you), to learn on how many screens another app could be shown inside the home. The privacy
+  policy explains it.
+
+## [1.14.11] - 2026-12-17
+
+### Added
+- **App drawer columns** (Settings → Home & look → Bar): choose how many apps go in each row, from 4 to 8, or leave it
+  on Auto (as before).
+
+### Fixed
+- **The map no longer wobbles when driving straight.** Small changes in the GPS heading (a few degrees) no longer turn
+  the map, the Auto view or the compass; it still turns in curves.
+
+## [1.14.10] - 2026-12-17
+
+### Added
+- **Music on start** (Settings → Apps → Music, off by default): when you start the car, if nothing is playing, LiteDash
+  presses play on your music a few seconds later. The screen's own radio and Bluetooth are left alone: they resume by themselves.
+
+### Fixed
+- **Bluetooth OBD no longer stays on "Connecting" forever.** If the adapter doesn't answer in 20 s, LiteDash drops that
+  attempt and tries again; and if an attempt has been stuck for a long time when you come back to the screen, it starts
+  over.
+- The Music report says what Z-Link and NowaLink send (their broadcasts and notifications, without the text), to tell
+  whether the Android Auto or CarPlay song can be shown.
+
+## [1.14.9] - 2026-12-17
+
+### Fixed
+- **Speed cameras are announced without a route too.** With "Speed cameras" and voice guidance on (Settings → Apps →
+  Navigation → Guidance), LiteDash says "Speed camera ahead" as you get near one from your downloaded maps even when
+  you aren't navigating; before, they only showed on the map. Once per camera, only the ones ahead of you, and while
+  the GPS is in use (for example, with a map on screen).
+
+## [1.14.8] - 2026-12-16
+
+### Fixed
+- **Sun-based theme and brightness use where you really are.** On screens that don't keep a last location, LiteDash
+  worked out sunrise and sunset from a spot in Mexico, so in other countries the theme never switched on time (#133). It
+  now gets a location (the weather's or one quick reading) and remembers it.
+- **The speed-limit beep no longer silences the factory radio on NWD screens** (#134): if the radio was playing and the
+  screen took its sound away to beep, LiteDash gives it back.
+- **Smarter parked mode** (#132): it only shows up after the car has been still the whole time (not at a traffic light
+  after driving without touching the screen), only with the home screen in view, and it goes away by itself when the car
+  moves.
+- Problem reports now include the screen's volume before and after pressing + or − on NWD screens, to fix the volume
+  buttons that do nothing on some of them.
+
+## [1.14.7] - 2026-12-16
+
+### Changed
+- In Workshop → Adapter and trips, "Top bar" now sits below Engine hours: when you turn it on, its button is right there.
+
+## [1.14.6] - 2026-12-16
+
+### Added
+- **Engine hours in the top bar:** with the engine hours meter on, its hours can go next to the time (in red when a
+  service is due). Pick them in Workshop → Adapter and trips → Top bar → Engine hours.
+
+## [1.14.5] - 2026-12-16
+
+### Added
+- **Engine hours:** counts how long the engine has been running while the OBD scanner is connected and, if you want,
+  reminds you on the home screen every 100, 150, 200 or 250 hours for a service ("Remind me later" or "Done"). It is
+  in Workshop → Adapter and trips → Engine hours; off by default.
+
+## [1.14.4] - 2026-12-16
+
+### Added
+- **Car readings in the top bar:** up to three readings from the OBD scanner (engine temp, battery, trip economy…)
+  next to the time. Tap them to open the Workshop. Pick them in Workshop → Adapter and trips → Top bar; off by default.
+
+## [1.14.3] - 2026-12-16
+
+### Changed
+- The fuel economy gauges say which is which ("NOW" or "TRIP") next to the unit when they are small.
+
+## [1.14.2] - 2026-12-16
+
+### Added
+- **Trip economy:** a new gauge with your average economy (km/L or mpg) since you started the car, next to the
+  instant one. It starts over when the car has been off for half an hour. Needs the OBD scanner; add it like any gauge
+  (Arrange home → Add → Gauge).
+
+### Changed
+- The OBD scanner report says when each failure happened, to find out why it disconnects.
+
+## [1.14.1] - 2026-12-15
+
+### Added
+- **More useful reports:** a problem report now says how much free memory the head unit has, how much LiteDash uses and
+  the app's last crash. It tells us whether Android closed LiteDash (or your music app) for lack of memory, or whether
+  something failed.
+
+## [1.14.0] - 2026-12-15
+
+### Added
+- **Lanes:** before each turn the guide tells you which lane to use. The card shows one arrow per lane (the ones that
+  work are highlighted) and, on highways, the green exit sign ("Exit 12 · Toluca"). In the Car view the lane lines are
+  painted on the road and your car moves to the right lane in the last 300 m. With arrows from the map or the online
+  route, the voice says it too ("use the right 2 lanes"). It comes from your downloaded maps (where the map has no
+  arrows, it is worked out from the turn) and from the online route. Turn it off in Settings → Apps → Navigation →
+  Guide → Lanes.
+
+## [1.13.4] - 2026-12-15
+
+### Added
+- **TopWay head units:** when you send a "Day and night / headlights" report, LiteDash notes what the screen sends while
+  you write (shift into reverse, turn the lights on, open a door). With that we will learn to read headlights, reverse
+  and doors on each TopWay.
+
+## [1.13.3] - 2026-12-14
+
+### Changed
+- **Theme and brightness:** "When is it night?" now sits right below Brightness, and "Keep the screen on" goes last.
+- **Radio with "Return to LiteDash after opening it" off:** while you pick a station in the radio app, LiteDash no longer calibrates the
+  sound; it does so when the radio goes back to home on its own.
+- **Offline maps:** if you download the map from the route card and the network drops, the download no longer keeps
+  waiting all session once you close it; resume it with its button.
+
+### Fixed
+- **Allow notifications:** on head units without Android's notification access screen, the button now opens Android
+  Settings (before, it did nothing).
+
+## [1.13.2] - 2026-12-14
+
+### Changed
+- **Jeep Renegade tires:** the "My adapter reaches the body network" switch moved from the Workshop to Tires → Sensors,
+  next to "Car (OBD)", where it's used. It only shows up on cars that need it.
+- **Speed limit beep:** clearer options: "Beep plays through" and "Silence repeated beeps after" with "Keep beeping".
+- **Brightness:** the "In all apps" help now sits below its selector.
+
+### Fixed
+- **Widgets from other apps:** the list sees right away apps that turn their widgets on or off, without restarting
+  LiteDash.
+- **Offline:** opening "See its states" from a map request always fills the search with what you were looking for.
+- **Update:** if a version comes without its checksum, the APK is no longer downloaded for nothing.
+- Small smoothness improvements when spinning the car on its platform and when asking for the song on NWD head units.
+
+## [1.13.1] - 2026-12-14
+
+### Changed
+- **Go back to home when the screen isn't touched:** it no longer takes you out of the Workshop or Tires, which you
+  leave open to watch sensors, charts or diagnostics while you drive.
+- **Notification badges:** paused music no longer puts a dot on its app's icon.
+- **Screen off:** with "Keep the screen on" turned on, Android no longer goes to sleep while the screen is off with the
+  moon button; a tap turns it back on.
+
+### Fixed
+- **Roundabout guidance:** if your destination is on the roundabout, it now says "Enter the roundabout" (before, it said
+  nothing until you arrived).
+- **Cross streets:** the names no longer sit on top of your arrow or your car.
+- **FYT head units:** if the head unit is no longer an FYT, the service for its Bluetooth music turns itself off.
+
+## [1.13.0] - 2026-12-14
+
+### Added
+- **Cross streets:** while you drive, the map shows the names of the streets you are about to cross next to each
+  intersection, without internet: they come from your offline maps. It works on the flat and 3D map, with or without a
+  route, and doesn't cover the map's own street names or the buttons. Turn it on in Settings → Apps → Navigation → Map
+  look → "Cross streets" (off by default).
+
+### Fixed
+- **Offline maps:** sometimes, when LiteDash opened, a map you had already downloaded showed as not downloaded (no offline
+  route, search or streets) until the app was opened again.
+
+## [1.12.3] - 2026-12-14
+
+### Added
+- **Open doors:** on head units whose CAN box reports the doors (HCN units with CarInfo for now), LiteDash shows on your
+  car which door or the trunk is open, and marks it on the top view in the Workshop. Turn it on in Settings → Your car →
+  Open doors (it only shows up if your head unit reports them); for right-hand drive, "Swap front doors".
+
+### Fixed
+- **Wi‑Fi OBD on head units with mobile data:** the connection to the adapter no longer goes out through the SIM and it
+  connects even though the adapter's Wi‑Fi has no internet.
+
+## [1.12.2] - 2026-12-14
+
+### Improved
+- **Go back to home when the screen isn't touched:** the time only counts while LiteDash is showing, and it doesn't go
+  back while a confirmation question is open.
+- **Fuel tank:** the tank size accepts a comma or a point and is shown the way your language writes it.
+- **Music on FYT head units:** title and artist arrive together and the play button changes as you tap it.
+
+### Fixed
+- **Widgets from other apps:** a widget that showed as "no longer here" when the head unit turned on comes back by itself
+  in a few seconds, and the others no longer flicker when another app is installed or updated.
+- **Speed cameras on the map:** they show up or go away when you download or delete a map, without restarting.
+- **Speed limit beep as navigation:** it no longer gets cut halfway.
+- **Radio with "Return to LiteDash when opening it" off:** the widget now shows it as playing.
+- **Factory tire pressure:** on cars that don't report it, it no longer flips between "Searching" and "not available".
+- **Fuel gauge:** the marks were wrong with tanks of 1000 liters or more.
+- **Settings → Your car:** it follows "Interface size".
+
+## [1.12.1] - 2026-12-14
+
+### Added
+- **Notification badges:** a dot on the icon of apps that have notifications, in the bar and in the app drawer. Turn it on
+  in Settings → Home & look → App bar. Off by default.
+- **Keep the screen on:** for those using LiteDash on a phone or tablet, the screen no longer turns off while LiteDash is
+  showing. Settings → Home & look → Theme & brightness. Off by default.
+- **Go back to home when the screen isn't touched:** if you leave the app drawer or Settings open, LiteDash returns to the
+  home screen by itself after 1, 2 or 5 minutes. Settings → Home & look → Home. Set to "Never" by default.
+- **The speed limit beep can sound like navigation:** if you can't hear the "Beep when you go over" beep over the factory
+  radio, try "The beep sounds like: Navigation" in Settings → Apps → Navigation → Guidance.
+- **Stop beeping after 30 s or 1 min:** if you stay over the limit, the beep goes quiet by itself and comes back when you
+  slow down and go over again. Set to "Never" by default.
+
+### Improved
+- **GPS:** LiteDash also uses the position other apps are already asking for (Waze, Android Auto), and "Finding your
+  location…" tells how many satellites the antenna sees.
+- **Reports:** they include the satellites and where the last GPS fix came from, and more details about the factory radio
+  when it can't be controlled.
+
+### Fixed
+- **Jeep Renegade tires:** in 1.12.0 they didn't show even with "My adapter reaches the body network" turned on, because
+  the Renegade's engine uses a different network than other cars. They are read now.
+- **Glass:** the text on filled buttons and pills (such as "Arrange home") no longer has a shadow.
+
+## [1.12.0] - 2026-12-13
+
+### Added
+- **Widgets from other apps:** put your Android apps' widgets (maps, calendar, weather, music…) on your home screen. While
+  arranging the home screen, add the "Widget from another app" widget and pick one from the list, with its preview and
+  size. They follow LiteDash's light or dark theme, resize like the others, and their gear has "Widget settings" and
+  "Change widget". If you uninstall the app, the spot waits and comes back when you reinstall it. Only on head units with
+  Android's widget service.
+- **FYT head units:** the song, play/pause, next and previous of the factory Bluetooth and USB music now work from LiteDash.
+- **Jeep Renegade tires:** factory pressure and temperature over OBD, with adapters that reach the body network (such as
+  vLinker MC or OBDLink MX). Turn it on in Workshop → Adapter and trips → "My adapter reaches the body network" (only
+  shown for a Renegade).
+- **Test the voice and the beep:** buttons in Settings → Apps → Navigation → Guidance.
+
+### Fixed
+- **Voice guidance:** a moment of silence before each phrase, so some head units don't swallow the first word.
+- **GPS:** released a few seconds after nothing uses it, and right away after 10 minutes parked with the screen off.
+
+## [1.11.5] - 2026-12-12
+
+### Added
+- **Speed cameras on the map without a route:** with "Speed cameras" on (Settings → Apps → Navigation → Guidance) they
+  show on the map even when you aren't navigating: in the widget, the big map and the map background. Off by default.
+- **Fuel in liters:** in Settings → Workshop → Adapter and trips choose percent or, with your tank size, liters
+  (gallons with US units).
+- **Card background for the car:** in the car widget's options you can give it the same glass card as your other
+  widgets, so it doesn't blend into the map background. Off by default.
+- **Dacia in the catalog:** the Sandero, Duster, Logan, Jogger, Spring and Bigster also show under Dacia.
+- **Radio: return to LiteDash or stay:** a new switch in Settings → Apps → Radio so opening the factory radio doesn't bounce
+  you back to LiteDash.
+
+### Fixed
+- **Roundabouts:** guidance now says "At the roundabout, take the 2nd exit" instead of one turn per segment.
+- **Tires:** no more "no signal" when a sensor dozes off while you're stopped in traffic; only after 30 minutes with
+  no data.
+
+## [1.11.4] - 2026-12-11
+
+### Added
+- **Display platform:** your car on a round base, like at a dealership, on the home screen and in Settings → Your
+  car. Pick its color (match theme, graphite, silver, white or gloss black), thickness (thin, medium or thick) and a
+  light along its bottom edge, in the interface color or any color you like. Off by default.
+
+### Changed
+- **In Settings → Your car the car stays in view while you edit it:** in landscape it sits on the left and the
+  options scroll on their own on the right. In portrait everything stays in one column.
+
+## [1.11.3] - 2026-12-10
+
+### Fixed
+- **You requested a map that was already there and didn't know:** when you type in "I want my country's map",
+  LiteDash checks whether it already exists and tells you right there, with a button to download the state, or
+  "See its states" if you typed the country.
+- **The map search didn't find your state** if you wrote its local name (Melaka) or with one letter too many or too
+  few (uttrakhand). Now it does, and when nothing matches it says so instead of staying blank.
+- **Weather no longer leaves the map without precise location:** turning it on also asks for exact location, so the
+  map finds you on head units with no network location.
+
+## [1.11.2] - 2026-12-09
+
+### Added
+- **10-band equalizer** on NWD screens that have it: 32 Hz to 16 kHz, with + and −, in Settings → Apps → Music →
+  Equalizer, below bass, mid and treble. Moving a band switches the preset to Custom. Codes documented by
+  CleanLauncher (@jhontandazo008). Thanks to whoever asked for it on Facebook.
+- **HCN CAN box diagnostics** in the report: doors and turn signals as the screen sees them, to start drawing open
+  doors on your car. #7.
+- **The catalog reaches 26 models:** Jeep Wrangler Unlimited 2018–2024, Audi A3 2004–2012 and Toyota Corolla
+  2014–2016, plus new models of the Nissan Tiida, Renault Sandero RS and Jeep Patriot.
+
+### Changed
+- **Ukrainian reviewed** end to end, with formal address and Cyrillic units. Thanks to yura253. #89.
+
+### Fixed
+- **The map said "Finding your location…" without saying why:** it now tells you if Android location is off (with a
+  button to its settings) or if LiteDash only has approximate location (with "Allow").
+- **Screens that wouldn't let LiteDash be the home screen** even though the system said yes (Spreadtrum uis8581a):
+  LiteDash now notices, tells you, and "Choose LiteDash" opens the screen's home settings.
+
+## [1.11.1] - 2026-12-08
+
+### Fixed
+- **Cover art stuck on the previous song** in the Music widget (the full-bleed cover from 1.11) with players like
+  Poweramp, which announce the new song with the old cover and send the right one a moment later. It now switches to
+  the right cover, and so does the card's color tint.
+
+## [1.11.0] - 2026-12-08
+
+### Added
+- **Christmas in LiteDash** (only from December 1 to January 6): the icon wears a Santa hat, and in the startup
+  animation the hat drops in place of the last dot. Optional **Christmas lights** over any Design, at the top of the
+  screen, on the bar and over the widgets (map included); they come turned off; turn them on in Settings → Home &
+  look → Design. A **Christmas Design** with a snowy forest by night and by day (if you applied it, you keep it).
+  And a seasonal car in the catalog, the **Christmas sleigh**, downloaded like any other model. With the clock set
+  wrong nothing Christmas shows up; once the time is fixed it appears without reopening LiteDash.
+- **Notice when your screen has no voice:** voice guidance stayed silent without saying why on screens that ship
+  without text-to-speech. Settings → Apps → Navigation → Guidance now says so and takes you to Android's voice
+  settings. If the voice didn't start, it tries again on its own with the next phrase. Thanks to wyattissoquiet-byte. #88.
+
+### Changed
+- **Glass that's really see-through:** the middle of the glass cards shows your wallpaper almost sharp, the edge blends
+  in with no visible line, and white text gets a soft shadow so it reads over bright photos.
+- **Full-bleed cover art in the Music widget:** with the glass skin, on a big widget the cover fills the whole card, as
+  is, with a shade only at the bottom for the text; on wide ones, the sharp cover sits on the right over a blurred copy.
+  Small widgets keep the cover in its square. Idea taken from the StradaOS launcher.
+- **Clock and Volume with a card:** the card button on these two widgets finally adds one. The ones you already had
+  stay as they were (no card); new ones come with a card, like in the Design thumbnails.
+- **Screen off:** with the screen black, guidance, voice, the speed-limit sign and its beep keep going; when you
+  reach your destination, guidance closes on its own. With no guidance and 10 minutes without moving it lets go of
+  the GPS to rest; tap the screen and it asks for it again.
+- **Voice guidance in split screen:** it stays quiet while you have another app next to it (like your maps app), so the two don't talk
+  over each other.
+- **Trip history:** only recorded with a phone linked through LiteDash Connect (what's already saved stays).
+
+### Fixed
+- **Apps when the screen turns on:** while Android hands over the list, the drawer says "Loading apps…", the bar keeps
+  your favorites in place and the App widget opens your app right away (before it showed empty or asked you to pick an
+  app). Thanks to facenorthpixel. #84.
+- **Split screen:** tapping twice in a row no longer counts as the split failing. Thanks to AfromD. #61.
+- **Music widget:** finds the song by looking at every app that's playing, not just one.
+- **Speed-limit beep:** keeps its 10 seconds even if the sign goes away for a moment, and no longer keeps beeping with
+  the home screen stopped.
+- **Offline maps:** an interrupted download resumes on its own when you're back on unmetered Wi-Fi (on Android 7 and
+  older too) and no longer carries on over mobile data; a passing error or a wrong clock no longer deletes what you
+  downloaded; if a region can't be deleted, it tells you.
+- **Online search:** if it doesn't answer, it gives up after 15 seconds instead of waiting forever.
+- **In miles:** guidance rounds distances the same way as the speedometer.
+- **NWD screens:** music and equalizer commands no longer pile up when the screen's service restarts.
+- **Bluetooth (BLE) tire pressure:** the sensor search restarts every 25 minutes so it doesn't lose them.
+- **LiteDash Connect:** two photos in a row from the phone no longer overwrite each other, and the trip history comes
+  through complete.
+- **Fewer crashes:** a failure reading the apps, deleting a region with a full disk or a USB OBD cable failing to open
+  no longer close LiteDash.
+
+## [1.10.2] - 2026-12-05
+
+### Changed
+- **Car catalog:** pick a make first and only its models show up, one make at a time (no more "All" with the whole
+  list). Tap the make again to close it; search still looks through every make.
+
+## [1.10.1] - 2026-12-05
+
+### Added
+- **Reminders:** the notice now has "Remind me later" next to "Done"; it hides it until tomorrow.
+- **Notices you can close:** "Design applied" and the new-car notice have an ✕ to dismiss them right away.
+
+### Fixed
+- **Settings → Your car:** the car no longer runs off wide, short screens; it only takes the height that's left.
+- **Guidance in a short Map widget:** the speed-limit sign no longer covers the turn arrow or the map credits; when it
+  doesn't fit at the bottom left, it moves to the right.
+- **Map pills** (street, place, offline map): round corners like the rest, without clipping the text.
+
+## [1.10.0] - 2026-12-05
+
+### Added
+- **Phone screen:** a new widget (Navigation group) that shows what's on your phone on your car screen, with LiteDash
+  Connect 1.2.0: open Google Maps, Waze or your music on the phone and tap "Show" in Connect. View only (you use it from the
+  phone), over the same encrypted phone link, with no cables or extra apps. Fit the whole picture or fill the widget; it
+  only runs while the widget is on screen.
+
+## [1.9.4] - 2026-12-05
+
+### Fixed
+- **Factory radio on 8227L/AC8257 screens with `com.ts.MainUI`:** LiteDash now finds it on its own as the screen's radio
+  (that app is called "Bluetooth", so the Radio widget was left without a radio and you had to search for it or install a
+  shortcut app). Settings shows it with its radio's name. Thanks to cristianpaixao-code and abellido. #58, #81.
+
+## [1.9.3] - 2026-12-04
+
+### Added
+- **Screen off:** a new bar button (the moon; add it in Settings → Home & look → Bar). It turns the screen black while your music keeps
+  playing, and a tap turns it back on. On NWD screens it really switches the backlight off and steering-wheel keys still
+  work; there it also wakes up by itself with reverse gear or a call.
+- **Factory tire pressure for Jeep** (Wrangler JL, Gladiator and Grand Cherokee) over OBD, with data from
+  [OBDb](https://github.com/OBDb). The Patriot and Renegade don't report it over OBD. #82.
+
+### Fixed
+- **NWD factory music player:** the Music widget now shows its song (its broadcast couldn't be read before).
 
 ## [1.9.2] - 2026-12-04
 
-### Changed
-- **Base updated to LiteDash 1.9.1** (from 1.5.30), keeping every SHT Car change: `com.sthlauncher.tv` package,
-  SHT name and icon, its own updater and car catalog, configuration cache, the HCN radio with an immediate
-  “Tuning station…” state and CAN/steering-wheel polling, and VLinker support.
-- Own catalog updated: new **Jeep Patriot (2017)** and a corrected **Fiat Ducato Camper / Karmann Dexter 550** package.
-
-### Added (inherited from LiteDash 1.9.x)
-- Guidance with speed limits, road alerts (stop signs, speed bumps, speed cameras and toll booths) and voice guidance.
-- Optional beep when you go over the speed limit.
-- NWD screens: factory Bluetooth control, equalizer and amplifier volume.
-- TopWay screens with `com.tw.bt` Bluetooth: play, pause, next and previous in the Music widget.
+### Added
+- **QF screens (TS10 and similar, `com.qf.bluetooth`):** the Music widget shows your phone's song from the factory
+  Bluetooth, and play, pause, next and previous control it without opening its app; "Open app" goes straight to its
+  music screen. Using the protocol documented by [Astra H Launcher](https://github.com/Koretion/Astra-H-Launcher).
 
 ## [1.9.1] - 2026-12-04
 

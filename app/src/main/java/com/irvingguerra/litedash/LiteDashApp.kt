@@ -18,6 +18,7 @@ import com.irvingguerra.litedash.feature.tpms.CarTires
 import com.irvingguerra.litedash.feature.tpms.TpmsRepository
 import com.irvingguerra.litedash.feature.tpms.UsbAttachActivity
 import com.irvingguerra.litedash.feature.apps.AppRepository
+import com.irvingguerra.litedash.feature.car.CarExtras
 import com.irvingguerra.litedash.feature.car.CarRepository
 import com.irvingguerra.litedash.feature.link.PhoneLink
 import com.irvingguerra.litedash.feature.link.PhoneSound
@@ -105,11 +106,14 @@ class LiteDashApp : Application() {
             cars = cars,
             updates = appUpdates(this),
             weather = WeatherRepository(this, prefs),
-            trip = TripRepository(this, bus).apply { keepsHistory = { prefs.tripHistory } },
+            // Los viajes solo se guardan con un celular vinculado (para verlos ahí); el enlace existe si lo hay (lo arma
+            // MainActivity al verse) y su «vinculado» es estado en memoria: vincular con la app abierta empieza a guardar.
+            trip = TripRepository(this, bus).apply { keepsHistory = { keepsTripHistory(prefs.tripHistory, phoneIfCreated()?.paired == true) } },
             reminders = ReminderRepository(this),
             wheel = WheelKeys(this, prefs),
             stats = Stats(this) { prefs.stats },
-            pro = ProAccess(this),
+            // Lo de paga del auto (si su módulo viene en esta APK) se prende solo con Pro.
+            pro = ProAccess(this).also { pro -> CarExtras.hasPro = { pro.isPro } },
             bus = bus,
             taller = taller,
             obdLazy = lazy { ObdRepository(this, bus) },
@@ -124,12 +128,18 @@ class LiteDashApp : Application() {
             },
             tpmsSaved = { TpmsRepository.hasSavedSource(this) },
             phoneLazy = phoneLazy,
-        )
+        ).also(HostWidgets::attach)
     }
     val dependencies: Dependencies by dependenciesLazy
 
+    /** Si las dependencias ya están armadas (sin armarlas). */
+    val dependenciesReady get() = dependenciesLazy.isInitialized()
+
     override fun onCreate() {
         super.onCreate()
+        // Primero: guarda el último cierre por error para el reporte.
+        AppHealth.install(this)
+        HostWidgets.init(this)
         // Los autos instalados se leen en otro hilo mientras Android arma la pantalla.
         CarRepository.prefetch(this)
         // Los avisos llegan aquí solo si el usuario dio acceso a notificaciones (el mismo de la música).
@@ -157,6 +167,7 @@ class LiteDashApp : Application() {
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        AppHealth.trimmed(level)
         if (!dependenciesLazy.isInitialized()) return
         // Al frente y con poca memoria: las teselas que ya nadie usa se sueltan (lo demás sigue en uso).
         if (level < ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
@@ -188,6 +199,7 @@ class LiteDashApp : Application() {
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
+        HostWidgets.configurationChanged()
         localized?.let {
             // Otro idioma en el sistema con «Como el sistema»: se vuelve a decidir (inglés, español o un paquete bajado).
             if (it.language.isEmpty() && it.system != primaryLocale(newConfig)) localized = null else syncTranslated(it.resources, newConfig)
@@ -215,8 +227,8 @@ class LiteDashApp : Application() {
 
     private fun syncReceivers() {
         Thread({ synchronized(onUsbPrefs) {
-            // El receptor de "Abrir al encender" igual que su opción (por si se restauró un respaldo).
-            BootLaunch.sync(this, BootLaunch.enabled(this))
+            // El receptor de encendido igual que sus opciones (por si se restauró un respaldo).
+            BootLaunch.sync(this, BootLaunch.wanted(this))
             val settings = getSharedPreferences(PrefKeys.FILE, Context.MODE_PRIVATE)
             val obdOn = !settings.contains(PrefKeys.OBD_MODULE) || settings.getBoolean(PrefKeys.OBD_MODULE, false)
             UsbAttachActivity.offer(this, TpmsRepository.usesUsb(this) || obdOn && ObdRepository.hasUsbTarget(this))

@@ -3,6 +3,7 @@ package com.irvingguerra.litedash
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.provider.Settings
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,6 +31,7 @@ import com.irvingguerra.litedash.core.ui.Button
 import com.irvingguerra.litedash.core.ui.Label
 import com.irvingguerra.litedash.core.ui.LocalColors
 import com.irvingguerra.litedash.core.ui.Segmented
+import com.irvingguerra.litedash.core.ui.SwitchRow
 import com.irvingguerra.litedash.core.ui.TextInput
 import com.irvingguerra.litedash.core.ui.Typography
 import com.irvingguerra.litedash.feature.apps.App
@@ -47,6 +49,7 @@ import com.irvingguerra.litedash.feature.player.PlayerBrowser
 import com.irvingguerra.litedash.feature.player.PlayerSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -101,8 +104,23 @@ fun MusicModeSettings(d: Dependencies) {
         }
         MusicMode.APP -> SettingsCard(stringResource(R.string.music_app_title)) { MusicSettings(d) }
     }
+    PlayOnAccCard(d)
     // El ecualizador del amplificador vale para todo lo que suena: en cualquier método (solo pantallas NWD).
     EqualizerCard(d)
+}
+
+/** «Música al encender»: comparte el receptor de encendido con «Abrir LiteDash al encender» ([BootLaunch.wanted]). */
+@Composable
+private fun PlayOnAccCard(d: Dependencies) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    SettingsCard {
+        SwitchRow(stringResource(R.string.play_on_acc), d.music.playOnAcc, { on ->
+            d.music.playOnAcc = on
+            // Cambia un componente en el PackageManager: fuera del hilo principal y uno a la vez.
+            scope.launch(Dispatchers.IO) { BootLaunch.syncLock.withLock { BootLaunch.sync(context, BootLaunch.wanted(context)) } }
+        }, stringResource(R.string.play_on_acc_help))
+    }
 }
 
 /**
@@ -210,6 +228,10 @@ fun RadioSettings(d: Dependencies) {
     if (!internet) {
         SettingsCard(stringResource(R.string.radio_fm_app), stringResource(R.string.radio_fm_app_help)) {
             RadioAppPicker(d, apps)
+            // Las que solo suenan al abrirlas se abren y se regresa; quien tiene una que pide elegir estación lo apaga (4B96C1).
+            if (d.music.sourceApps[SourceKind.RADIO] != null) {
+                SwitchRow(stringResource(R.string.radio_return), d.music.radioReturn, { d.music.radioReturn = it }, stringResource(R.string.radio_return_help))
+            }
         }
         SoundCalibrationCard(d, SoundPiece.RADIO)
     }
@@ -223,7 +245,10 @@ fun RadioSettings(d: Dependencies) {
 private fun RadioAppPicker(d: Dependencies, apps: List<App>) {
     val pkg = d.music.sourceApps[SourceKind.RADIO]
     // Una app que ya no está (o sin ícono de inicio) no tiene nombre: su paquete, para que no quede en blanco.
-    val linked = pkg?.let { p -> p to (apps.firstOrNull { it.pkg == p }?.name ?: d.music.appName(p).ifEmpty { p }) }
+    // La que trae la radio dentro de otra app (`com.ts.MainUI`, #58) va con el nombre de su pantalla de radio, no «Bluetooth».
+    val linked = pkg?.let { p ->
+        p to (d.music.radioScreenName(p) ?: apps.firstOrNull { it.pkg == p }?.name ?: d.music.appName(p).ifEmpty { p })
+    }
     if (linked == null) Label(stringResource(R.string.source_unlinked), Typography.body, LocalColors.current.textMuted)
     AppPicker(
         apps, listOfNotNull(linked), pkg, {}, { d.music.setSource(SourceKind.RADIO, it.pkg) },
@@ -332,14 +357,28 @@ fun MapAppSettings(d: Dependencies) {
         Typography.small,
         LocalColors.current.textMuted,
     )
-    // Sin el acceso a avisos no llegan las vueltas de tu app de mapas: el mismo ajuste de Android que Módulos → Permisos.
-    // Se vuelve a revisar al regresar a LiteDash (se da allá).
-    var notifications by remember { mutableStateOf(true) }
+    // Sin el acceso a avisos no llegan las vueltas de tu app de mapas.
+    AllowNotificationsButton(d, wanted = mapApps.isNotEmpty())
+}
+
+/**
+ * Sin el acceso a avisos (el mismo ajuste de Android que Módulos → Permisos), un botón que lleva a darlo; solo si hace
+ * falta ([wanted]). Se vuelve a revisar al regresar a LiteDash (se da allá).
+ */
+@Composable
+internal fun AllowNotificationsButton(d: Dependencies, wanted: Boolean) {
+    var granted by remember { mutableStateOf(true) }
     LifecycleResumeEffect(d.music) {
-        notifications = d.music.hasPermission()
+        granted = d.music.hasPermission()
         onPauseOrDispose {}
     }
-    if (mapApps.isNotEmpty() && !notifications) Button(stringResource(R.string.map_allow_notifications), { d.music.requestPermission() }, primary = true)
+    val context = LocalContext.current
+    if (wanted && !granted) Button(stringResource(R.string.map_allow_notifications), { openNotificationAccess(context, d) }, primary = true)
+}
+
+/** El acceso a avisos de Android; donde la pantalla no trae esa pantalla, sus Ajustes para buscarlo (05-A4). */
+internal fun openNotificationAccess(context: Context, d: Dependencies) {
+    if (!d.music.requestPermission()) openSystemScreen(context, Intent(Settings.ACTION_SETTINGS))
 }
 
 /** Las apps instaladas que abren una dirección ("geo:") o son de mapas. Consulta a Android: fuera del hilo principal. */

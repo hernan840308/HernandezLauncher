@@ -209,6 +209,10 @@ object TileTypes {
     const val MAP = "map"
     const val CLOCK = "clock"
     const val PHONE = "phone"
+    /** Lo que proyecta LiteDash Connect desde el celular, solo para ver (PROTOCOLO_LINK §5n). */
+    const val PHONE_SCREEN = "phoneScreen"
+    /** Otra app viva en una ventana libre de Android acomodada sobre el widget; su app va en `data` como en [APP]. */
+    const val APP_WINDOW = "appWindow"
     const val WEATHER = "weather"
     const val TRIP = "trip"
     const val SPEEDOMETER = "speedometer"
@@ -219,6 +223,8 @@ object TileTypes {
     /** Presión de las cuatro llantas (módulo de llantas). */
     const val TIRES = "tires"
     const val APP = "app"
+    /** Un widget de Android de otra app; [Tile.data] = `w=<número de Android>;p=<proveedor>` (HostWidgets). */
+    const val HOST_WIDGET = "hostWidget"
 }
 
 /** Sin fondo de tarjeta siempre: el auto, la carretera y la imagen flotan sobre el inicio. */
@@ -386,7 +392,8 @@ fun Template.layout(c: Grid, hero: String = TileTypes.CAR, skip: (String) -> Boo
     val cols = c.columns
     val rows = c.rows
     val list = mutableListOf<Tile>()
-    fun place(kind: String, col: Int, row: Int, width: Int, height: Int, data: String = "", plain: Boolean = false) {
+    // El Reloj y el Volumen nacen sin tarjeta, como fueron siempre (la tarjeta se les pone a mano desde la 1.11).
+    fun place(kind: String, col: Int, row: Int, width: Int, height: Int, data: String = "", plain: Boolean = kind in BARE_BY_DEFAULT) {
         val type = if (kind == TileTypes.CAR) hero else kind
         if (skip(type)) return
         val p = Tile("$type-${list.size}", type, col, row, width, height, data, plain)
@@ -874,3 +881,6 @@ fun Grid.suggestedTemplate() = when (size) {
     ScreenSize.LARGE -> Template.PANEL
     ScreenSize.VERTICAL -> Template.VERTICAL
 }
+
+/** Widgets que salen sin tarjeta en las plantillas (antes de la 1.11 no tenían tarjeta). */
+val BARE_BY_DEFAULT = setOf(TileTypes.CLOCK, TileTypes.VOLUME)

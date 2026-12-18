@@ -1,5 +1,8 @@
 package com.irvingguerra.litedash
 
+import com.irvingguerra.litedash.feature.car.StageThickness
+import com.irvingguerra.litedash.feature.car.StageLook
+import com.irvingguerra.litedash.feature.car.StageColor
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -19,6 +22,7 @@ import com.irvingguerra.litedash.feature.car.CarPaint
 import com.irvingguerra.litedash.feature.car.DEFAULT_GLOSS
 import com.irvingguerra.litedash.feature.car.PaintFinish
 import com.irvingguerra.litedash.feature.dashboard.DashboardStore
+import com.irvingguerra.litedash.feature.dashboard.bareClockAndVolume
 import com.irvingguerra.litedash.feature.dashboard.Tile
 import com.irvingguerra.litedash.feature.dashboard.TileTypes
 import com.irvingguerra.litedash.feature.map.MapLook
@@ -31,6 +35,7 @@ internal object PrefKeys {
     const val FILE = "settings"
     const val THEME = "theme"
     const val NIGHT_SOURCE = "night_source"
+    const val SUN_PLACE = "sun_place"
     const val SCALE = "scale"
     const val CAR_NAME = "car_name"
     const val CAR_COLOR = "car_color_argb"
@@ -54,7 +59,12 @@ internal object PrefKeys {
     const val DESIGN_UNDO = "design_undo"
     const val DESIGN_WALLPAPER = "design_wallpaper"
     const val MY_DESIGNS = "my_designs"
+    const val BARE_CLOCK_DESIGNS = "bare_clock_designs"
     const val TRIP_HISTORY = "trip_history"
+    const val HOLIDAY_LIGHTS = "holiday_lights"
+    const val HOLIDAY_LIGHTS_TOP = "holiday_lights_top"
+    const val HOLIDAY_LIGHTS_BAR = "holiday_lights_bar"
+    const val HOLIDAY_LIGHTS_WIDGETS = "holiday_lights_widgets"
     const val WELCOME_SEEN = "welcome_seen"
     const val WELCOME_STEP = "welcome_step"
     const val DONT_ASK_HOME = "dont_ask_home"
@@ -74,11 +84,14 @@ internal object PrefKeys {
     const val SPEED_LIMIT = "speed_limit"
     const val SPEED_ALERT = "speed_alert"
     const val SPEED_BEEP = "speed_beep"
+    const val SPEED_BEEP_PATH = "speed_beep_path"
+    const val SPEED_BEEP_QUIET = "speed_beep_quiet"
     const val ALERT_STOPS = "alert_stops"
     const val ALERT_BUMPS = "alert_bumps"
     const val ALERT_CAMERAS = "alert_cameras"
     const val ALERT_TOLLS = "alert_tolls"
     const val VOICE_GUIDE = "voice_guide"
+    const val GUIDE_LANES = "guide_lanes"
     const val MUSIC_APP = "music_app"
     const val DRIVER_NAME = "driver_name"
     const val HOME_ADDRESS = "home_address"
@@ -87,17 +100,31 @@ internal object PrefKeys {
     const val RECENT_PLACES = "recent_places"
     const val PARKED_MODE = "parked_mode"
     const val PARKED_VIEW = "parked_view"
+    const val HOME_AFTER_IDLE = "home_after_idle"
     const val WHEEL_KEYS = "wheel_keys"
     const val CAR_ANGLE = "car_angle"
     const val CAR_SPIN = "car_spin"
+    const val CAR_DOORS = "car_doors"
+    const val CAR_DOORS_SWAP = "car_doors_swap"
+    const val CAR_STAGE = "car_stage"
+    const val CAR_STAGE_COLOR = "car_stage_color"
+    const val CAR_STAGE_THICKNESS = "car_stage_thickness"
+    const val CAR_STAGE_GLOW = "car_stage_glow"
+    const val CAR_STAGE_GLOW_COLOR = "car_stage_glow_color"
     const val BRIGHTNESS_BY_SUN = "brightness_by_sun"
     const val DAY_BRIGHTNESS = "day_brightness"
     const val NIGHT_BRIGHTNESS = "night_brightness"
     const val BRIGHTNESS_ALL_APPS = "brightness_all_apps"
     const val BRIGHTNESS_ORIGINAL = "brightness_original"
     const val ENGINE_ALERTS = "engine_alerts"
+    const val FUEL_SHOW = "fuel_show"
+    const val FUEL_TANK_L = "fuel_tank_l"
+    const val TOP_CAR_DATA = "top_car_data"
+    const val ENGINE_HOURS = "engine_hours"
+    const val ENGINE_SERVICE_H = "engine_service_h"
     const val BAR_POSITION = "bar_position"
     const val BAR_SIZE = "bar_size"
+    const val DRAWER_COLUMNS = "drawer_columns"
     const val BAR_VOLUME = "bar_volume"
     const val BAR_CLOCK = "bar_clock"
     const val BAR_APPS = "bar_apps"
@@ -111,6 +138,7 @@ internal object PrefKeys {
     const val BAR_PROJECTION_ADDED = "bar_projection_added"
     const val BAR_STYLE = "bar_style"
     const val BAR_HIDDEN = "bar_hidden"
+    const val NOTIFICATION_BADGES = "notification_badges"
     const val LOGO_INTRO = "logo_intro"
     const val LIGHTS_KEY = "lights_key"
     const val LIGHTS_ON = "lights_on_value"
@@ -124,6 +152,7 @@ internal object PrefKeys {
     const val BEST_ACCEL = "best_0_100"
     const val STATS = "anonymous_stats"
     const val HIDE_STATUS_BAR = "hide_status_bar"
+    const val KEEP_SCREEN_ON = "keep_screen_on"
     const val INTERNET_RADIO = "internet_radio"
     const val RADIO_UNIFIED = "radio_unified"
     const val TIRES_ON_CAR = "tires_on_car"
@@ -192,7 +221,7 @@ enum class BarSize(val stored: String, val scale: Float) {
 enum class BarItem(val stored: String) {
     HOME("home"), APPS("apps"), MUSIC("music"), VOLUME("volume"), NAVIGATE("navigate"), BLUETOOTH("bluetooth"), PROJECTION("projection"),
     PHONE("phone"),
-    VOICE("voice"), FAVORITES("favorites"), SETTINGS("settings"),
+    VOICE("voice"), SCREEN_OFF("screen_off"), FAVORITES("favorites"), SETTINGS("settings"),
 
     /**
      * Las dos divisiones de la barra (no son botones): lo de antes de la primera va al principio (izquierda o
@@ -407,6 +436,7 @@ class Preferences(context: Context) {
     val freshInstall = isFreshInstall(p.contains(PrefKeys.WELCOME_SEEN), p.contains(PrefKeys.DOCK))
 
     init {
+        keepClockAndVolumeBareInDesigns()
         if (freshInstall) p.edit {
             // Tus favoritas de la barra empiezan vacías (antes se sugerían las instaladas, y quien ya tenía LiteDash las
             // conserva).
@@ -415,6 +445,19 @@ class Preferences(context: Context) {
             // Quien actualiza no ve nada distinto.
             putString(PrefKeys.DESIGN, FACTORY_DESIGN.id)
             FACTORY_DESIGN.wallpaper?.let { putString(PrefKeys.DESIGN_WALLPAPER, currentWallpaper(it)) }
+        }
+    }
+
+    /**
+     * Como `DashboardStore.keepClockAndVolumeBare`, para lo que se guarda fuera del acomodo: tus Diseños y «Deshacer».
+     * Hasta la 1.10.2 el Reloj y el Volumen no dibujaban tarjeta; al aplicar uno de antes deben verse igual. Una vez, antes
+     * de leer los ajustes. Quitar cuando < 5 % de las pantallas esté en la 1.10.2 o antes según docs/usuarios.py.
+     */
+    private fun keepClockAndVolumeBareInDesigns() {
+        if (p.getBoolean(PrefKeys.BARE_CLOCK_DESIGNS, false)) return
+        p.edit {
+            for (key in listOf(PrefKeys.MY_DESIGNS, PrefKeys.DESIGN_UNDO)) p.getString(key, null)?.let { putString(key, bareLayouts(it)) }
+            putBoolean(PrefKeys.BARE_CLOCK_DESIGNS, true)
         }
     }
 
@@ -428,6 +471,9 @@ class Preferences(context: Context) {
     var theme by mapped(PrefKeys.THEME, { ThemeMode.fromStored(it) ?: ThemeMode.DARK }, { it.stored })
 
     var nightSource by mapped(PrefKeys.NIGHT_SOURCE, { NightSource.fromStored(it) ?: NightSource.SUN }, { it.stored })
+
+    /** La última posición buena para el amanecer y el atardecer ("lat,lon", [Daylight]); null = nunca hubo una. */
+    var sunPlace by string(PrefKeys.SUN_PLACE)
 
     var scale by float(PrefKeys.SCALE, 1f)
 
@@ -558,6 +604,32 @@ class Preferences(context: Context) {
 
     /** «Girar solo»: el auto del inicio da vueltas despacio mientras nadie lo toca (#54). */
     var carSpin by bool(PrefKeys.CAR_SPIN, false)
+    /** Puertas abiertas de la caja CAN sobre el auto (D#117; solo pantallas que las dan). */
+    var carDoors by bool(PrefKeys.CAR_DOORS, false)
+    /** Las delanteras al revés (autos con volante a la derecha). */
+    var carDoorsSwap by bool(PrefKeys.CAR_DOORS_SWAP, false)
+    var carStage by bool(PrefKeys.CAR_STAGE, false)
+    var carStageColor by mapped(PrefKeys.CAR_STAGE_COLOR, StageColor::fromStored) { it.stored }
+    var carStageThickness by mapped(PrefKeys.CAR_STAGE_THICKNESS, StageThickness::fromStored) { it.stored }
+    var carStageGlow by bool(PrefKeys.CAR_STAGE_GLOW, true)
+
+    // El color de la luz de la orilla; null = el de la interfaz.
+    private var _stageGlow by mutableStateOf(if (p.contains(PrefKeys.CAR_STAGE_GLOW_COLOR)) p.getInt(PrefKeys.CAR_STAGE_GLOW_COLOR, 0) else null)
+    var carStageGlowColor: Color?
+        get() = _stageGlow?.let { Color(it) }
+        set(v) {
+            _stageGlow = v?.toArgb()
+            p.edit { if (v == null) remove(PrefKeys.CAR_STAGE_GLOW_COLOR) else putInt(PrefKeys.CAR_STAGE_GLOW_COLOR, v.toArgb()) }
+        }
+
+    /** Mientras se arrastra el selector: la luz cambia en vivo y se guarda al soltar ([carStageGlowColor]). */
+    fun previewCarStageGlowColor(v: Color) {
+        _stageGlow = v.toArgb()
+    }
+
+    /** La plataforma del auto como se eligió; null si está apagada. */
+    val carStageLook: StageLook?
+        get() = if (carStage) StageLook(carStageColor, carStageThickness, carStageGlow, carStageGlowColor) else null
 
     var welcomeSeen by bool(PrefKeys.WELCOME_SEEN, false)
 
@@ -629,6 +701,12 @@ class Preferences(context: Context) {
     /** Pita al pasarte del límite (cuando el letrero se pone rojo); de fábrica no. */
     var speedBeep by bool(PrefKeys.SPEED_BEEP, false)
 
+    /** Por dónde suena el pitido: nombre de [com.irvingguerra.litedash.BeepPath]; null = de fábrica (como música). */
+    var speedBeepPath by string(PrefKeys.SPEED_BEEP_PATH)
+
+    /** Tras cuánto tiempo seguido pasado deja de pitar: nombre de [com.irvingguerra.litedash.BeepQuiet]; null = nunca. */
+    var speedBeepQuiet by string(PrefKeys.SPEED_BEEP_QUIET)
+
     /** Avisos del camino en la guía (de tus mapas bajados): altos, topes y casetas de fábrica sí; radares no (su aviso es ilegal en algunos países). */
     var alertStops by bool(PrefKeys.ALERT_STOPS, true)
     var alertBumps by bool(PrefKeys.ALERT_BUMPS, true)
@@ -638,7 +716,8 @@ class Preferences(context: Context) {
     /** La guía dice las vueltas, la llegada y los avisos con la voz de la pantalla (de fábrica sí). */
     var voiceGuide by bool(PrefKeys.VOICE_GUIDE, true)
 
-    /** En el mapa de fondo del inicio: tu auto visto de atrás en vez de la flecha (de fábrica, la flecha). */
+    /** La guía muestra los carriles (cuáles sirven para la vuelta, en la tarjeta y en la vista Auto); de fábrica sí. */
+    var guideLanes by bool(PrefKeys.GUIDE_LANES, true)
 
     /** El aspecto del mapa de LiteDash ([com.irvingguerra.litedash.feature.map.MapLook.encode]); null = el de fábrica. */
     var mapLook by string(PrefKeys.MAP_LOOK)
@@ -664,16 +743,24 @@ class Preferences(context: Context) {
     /** Reloj grande tras unos minutos sin tocar el inicio. */
     var parkedMode by bool(PrefKeys.PARKED_MODE, true)
 
+    /** Minutos sin tocar en el cajón o en Ajustes para volver solo al inicio; 0 = nunca (de fábrica). */
+    var homeAfterIdle by int(PrefKeys.HOME_AFTER_IDLE, 0)
+
     /** Lo que muestra el modo estacionado (de fábrica, el reloj). */
     var parkedView by mapped(PrefKeys.PARKED_VIEW, ParkedView::fromStored) { it.stored }
 
     /** Dónde va la barra de tus apps: a un lado, abajo o según la pantalla. */
     var barPosition by mapped(PrefKeys.BAR_POSITION, BarPosition::fromStored) { it.stored }
     var barSize by mapped(PrefKeys.BAR_SIZE, BarSize::fromStored) { it.stored }
+    /** Columnas del cajón de apps: 0 = automático (las que quepan), si no 4–8 ([DRAWER_COLUMN_CHOICES]). */
+    var drawerColumns by int(PrefKeys.DRAWER_COLUMNS, 0)
     var barStyle by mapped(PrefKeys.BAR_STYLE, BarStyle::fromStored) { it.stored }
 
     /** La barra de LiteDash oculta: solo se ve al acomodar el inicio (de ahí se entra a Ajustes). */
     var barHidden by bool(PrefKeys.BAR_HIDDEN, false)
+
+    /** El punto en el icono de las apps con avisos sin atender (barra y cajón); de fábrica no. */
+    var notificationBadges by bool(PrefKeys.NOTIFICATION_BADGES, false)
 
     /** Los botones de la barra en orden, con sus dos divisiones (siempre con Ajustes al final, [BarItem.normalize]). */
     var barItems: List<BarItem>
@@ -780,6 +867,9 @@ class Preferences(context: Context) {
     /** Ocultar la barra de Android de arriba (se asoma deslizando desde arriba); apagado de fábrica. */
     var hideStatusBar by bool(PrefKeys.HIDE_STATUS_BAR, false)
 
+    /** Que la pantalla no se apague mientras LiteDash está a la vista (bandera de la ventana); apagado de fábrica. */
+    var keepScreenOn by bool(PrefKeys.KEEP_SCREEN_ON, false)
+
     /** Contar esta pantalla en las estadísticas anónimas (ver [Stats]); prendido de fábrica. */
     var stats by bool(PrefKeys.STATS, true)
 
@@ -806,15 +896,43 @@ class Preferences(context: Context) {
     /** Temperatura: automático (según idioma y región), °C o °F. */
     var tempUnits by mapped(PrefKeys.TEMP_UNITS, TempUnits::fromStored) { it.stored }
 
-    /** Las unidades que se ven ahora (estado de Compose: cambia al elegir otras o cambiar el idioma). */
+    /** La gasolina en % (de fábrica) o en volumen con [fuelTankL] (Taller → Adaptador y viajes). */
+    var fuelShow by mapped(PrefKeys.FUEL_SHOW, FuelShow::fromStored) { it.stored }
+
+    /** Tamaño del tanque en litros (0 = sin escribir); se escribe en galones con unidades de EE. UU. */
+    var fuelTankL by float(PrefKeys.FUEL_TANK_L, 0f)
+
+    /** Horómetro del Taller: cuenta las horas con el motor encendido (apagado de fábrica). */
+    var engineHours by bool(PrefKeys.ENGINE_HOURS, false)
+
+    /** Aviso de servicio cada tantas horas de motor ([ENGINE_SERVICE_HOURS]); 0 = sin aviso. */
+    var engineServiceH by int(PrefKeys.ENGINE_SERVICE_H, 0)
+
+    /**
+     * Los datos del auto que van en la barra de arriba, junto a la hora (Taller → Adaptador y viajes): señales de los
+     * medidores y el horómetro ([TOP_ENGINE_HOURS]), en su orden, hasta [TOP_CAR_DATA_MAX]. Vacía (de fábrica) = ninguno.
+     */
+    var topCarData by mapped(
+        PrefKeys.TOP_CAR_DATA,
+        { stored -> stored.orEmpty().split(',').filter { gaugeOf(it) != null || it == TOP_ENGINE_HOURS }.distinct().take(TOP_CAR_DATA_MAX) },
+        { it.joinToString(",").ifEmpty { null } },
+    )
+
+    /** Las unidades que se ven ahora (estado de Compose: cambia al elegir otras, cambiar el idioma o el tanque). */
     val units: UnitChoice
-        get() = resolveUnits(speedUnits, tempUnits, imperialUnits(language))
+        get() = resolveUnits(speedUnits, tempUnits, imperialUnits(language)).copy(fuelTankL = fuelTankFor(fuelShow, fuelTankL))
 
     /** Con el OBD conectado: avisar de motor caliente o batería que no carga. */
     var engineAlerts by bool(PrefKeys.ENGINE_ALERTS, true)
 
     /** Al abrir LiteDash, el logo se arma (o aparece tu imagen) unos instantes; prendida de fábrica (Irving, 2026-11-11). */
     var logoIntro by bool(PrefKeys.LOGO_INTRO, true)
+
+    /** Luces navideñas: el interruptor general (solo se ven en su temporada, `holidaySeason`) y dónde van: arriba, en la barra y en los widgets. */
+    var holidayLights by bool(PrefKeys.HOLIDAY_LIGHTS, false)
+    var holidayLightsTop by bool(PrefKeys.HOLIDAY_LIGHTS_TOP, true)
+    var holidayLightsBar by bool(PrefKeys.HOLIDAY_LIGHTS_BAR, true)
+    var holidayLightsWidgets by bool(PrefKeys.HOLIDAY_LIGHTS_WIDGETS, true)
 
     /** Ajuste de la pantalla que dice si los faros están prendidos ("tabla/nombre"); null = sin aprender. */
     var lightsKey by string(PrefKeys.LIGHTS_KEY)
@@ -895,3 +1013,17 @@ internal class WidgetAdoption {
         return withAppKey(t.data, null)
     }
 }
+
+/** [json] con cada `layout` (de cualquier página guardada adentro) con el Reloj y el Volumen sin tarjeta; si no se entiende, igual. */
+internal fun bareLayouts(json: String): String = runCatching {
+    fun walk(v: Any?) {
+        when (v) {
+            is org.json.JSONObject -> for (k in v.keys().asSequence().toList()) {
+                val x = v.get(k)
+                if (k == "layout" && x is String) v.put(k, bareClockAndVolume(x)) else walk(x)
+            }
+            is org.json.JSONArray -> for (i in 0 until v.length()) walk(v.get(i))
+        }
+    }
+    org.json.JSONTokener(json).nextValue().also(::walk).toString()
+}.getOrDefault(json)

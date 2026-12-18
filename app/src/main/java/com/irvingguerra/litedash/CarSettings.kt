@@ -1,12 +1,25 @@
 // Ajustes → Tu auto: el auto elegido, sus modelos descargados y el catálogo.
 package com.irvingguerra.litedash
 
+import com.irvingguerra.litedash.core.ui.Segmented
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.SolidColor
+import com.irvingguerra.litedash.feature.car.StageThickness
+import com.irvingguerra.litedash.feature.car.StageColor
 import com.irvingguerra.litedash.core.ui.Radius
 import android.content.Intent
 import android.text.format.Formatter
 import java.io.IOException
 import org.json.JSONException
 import androidx.compose.foundation.Image
+import com.irvingguerra.litedash.core.ui.Card
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,12 +67,15 @@ import com.irvingguerra.litedash.core.ui.Typography
 import com.irvingguerra.litedash.feature.apps.normalize
 import com.irvingguerra.litedash.feature.car.CAR_ASPECT
 import com.irvingguerra.litedash.feature.car.CarDrawing
+import com.irvingguerra.litedash.feature.car.CarExtras
 import com.irvingguerra.litedash.feature.car.CarPackage
 import com.irvingguerra.litedash.feature.car.CarRepository
 import com.irvingguerra.litedash.feature.car.CarStill
 import com.irvingguerra.litedash.feature.car.CarTurntable
 import com.irvingguerra.litedash.feature.car.CatalogEntry
 import com.irvingguerra.litedash.feature.car.PaintFinish
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Dónde se recuerda la pestaña de Tu auto. */
 private const val CAR_TABS = "car"
@@ -100,22 +117,34 @@ internal fun CarSettings(d: Dependencies) {
     val tab = tabs(listOf(R.string.tab_my_car, R.string.tab_models, R.string.reminders), CAR_TABS)
     val entry = pkg?.let { p -> catalog?.firstOrNull { it.id == p.id } }
 
-    if (tab == 0) SettingsCard {
-        Box(Modifier.fillMaxWidth().widthIn(max = 520.dp).aspectRatio(1.8f)) {
-            if (pkg != null) {
-                // Arriba el auto; abajo queda lugar para su sombra y su reflejo en el piso.
-                CarTurntable(cars, pkg, prefs.carPaint, Modifier.fillMaxWidth().fillMaxHeight(0.72f), prefs.carAngle, { prefs.carAngle = it })
-            } else {
-                CarDrawing(prefs.carColor, Modifier.fillMaxWidth().align(Alignment.Center))
+    if (tab == 0) BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val screen = LocalConfiguration.current
+        // El alto de la pantalla en los dp que se dibujan: «Tamaño de la interfaz» ya escaló la densidad (al 100 %, igual).
+        val screenHeight = screen.screenHeightDp.dp / prefs.scale
+        // Acostada y con lugar: el auto se queda fijo a la izquierda y las opciones bajan solas a la derecha,
+        // así se ve el cambio mientras se edita. De pie (o angosta) todo va en una columna como antes.
+        val side = screen.screenWidthDp > screen.screenHeightDp && maxWidth >= CAR_SIDE_MIN_WIDTH
+        if (side) {
+            val height = (screenHeight - CAR_SIDE_MARGIN).coerceAtLeast(CAR_SIDE_MIN_HEIGHT)
+            Card(Modifier.fillMaxWidth().widthIn(max = CAR_SIDE_MAX_WIDTH).height(height)) {
+                Row(Modifier.fillMaxSize().padding(22.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                        CarPicture(prefs, cars, pkg, Modifier.fillMaxWidth().aspectRatio(CAR_PREVIEW_RATIO))
+                        Label(stringResource(R.string.car_home_help), Typography.small, c.textMuted)
+                    }
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) { CarLook(prefs, cars, pkg, entry) }
+                }
             }
+        } else SettingsCard {
+            // A lo más la mitad del alto de la pantalla (en una pantalla ancha y bajita el auto se salía): el ancho se ajusta.
+            val most = minOf(CAR_PREVIEW_WIDTH, screenHeight * CAR_PREVIEW_HEIGHT * CAR_PREVIEW_RATIO)
+            CarPicture(prefs, cars, pkg, Modifier.widthIn(max = most).fillMaxWidth().aspectRatio(CAR_PREVIEW_RATIO).align(Alignment.CenterHorizontally))
+            Label(stringResource(R.string.car_home_help), Typography.small, c.textMuted)
+            CarLook(prefs, cars, pkg, entry)
         }
-        Label(stringResource(R.string.car_home_help), Typography.small, c.textMuted)
-        Label(stringResource(R.string.name), Typography.label, c.textMuted)
-        CarNameField(prefs, pkg?.name ?: stringResource(R.string.my_car))
-        Label(stringResource(R.string.color), Typography.label, c.textMuted)
-        CarColorPicker(prefs)
-        if (pkg != null) FinishPicker(prefs, cars, pkg, entry)
-        if (pkg != null) SwitchRow(stringResource(R.string.car_spin), prefs.carSpin, { prefs.carSpin = it }, stringResource(R.string.car_spin_help))
     }
     if (tab == 0 && pkg != null) {
         SettingsCard("${pkg.make} ${pkg.name} ${entry?.years ?: pkg.year}") {
@@ -146,6 +175,48 @@ internal fun CarSettings(d: Dependencies) {
     if (tab == 2) SettingsCard(stringResource(R.string.reminders), stringResource(R.string.reminders_help)) {
         ReminderSettings(d.reminders)
     }
+}
+
+/** El auto elegido que gira (o el dibujo de fábrica), con lugar abajo para su sombra y su reflejo. */
+@Composable
+private fun CarPicture(prefs: Preferences, cars: CarRepository, pkg: CarPackage?, modifier: Modifier) {
+    Box(modifier) {
+        if (pkg != null) {
+            CarTurntable(cars, pkg, prefs.carPaint, Modifier.fillMaxWidth().fillMaxHeight(0.72f), prefs.carAngle, { prefs.carAngle = it }, stage = prefs.carStageLook)
+        } else {
+            CarDrawing(prefs.carColor, Modifier.fillMaxWidth().align(Alignment.Center))
+        }
+    }
+}
+
+/** Nombre, color, acabado, giro y plataforma del auto (lo que se edita viéndolo). */
+@Composable
+private fun ColumnScope.CarLook(prefs: Preferences, cars: CarRepository, pkg: CarPackage?, entry: CatalogEntry?) {
+    val c = LocalColors.current
+    Label(stringResource(R.string.name), Typography.label, c.textMuted)
+    CarNameField(prefs, pkg?.name ?: stringResource(R.string.my_car))
+    Label(stringResource(R.string.color), Typography.label, c.textMuted)
+    CarColorPicker(prefs)
+    if (pkg != null) FinishPicker(prefs, cars, pkg, entry)
+    if (pkg != null) SwitchRow(stringResource(R.string.car_spin), prefs.carSpin, { prefs.carSpin = it }, stringResource(R.string.car_spin_help))
+    if (pkg != null) SwitchRow(stringResource(R.string.car_stage), prefs.carStage, { prefs.carStage = it }, stringResource(R.string.car_stage_help))
+    if (pkg != null && prefs.carStage) StageOptions(prefs)
+    DoorSettings(prefs)
+    // Lo que agrega el módulo opcional del auto (no viene en este repo; sin él no hay nada).
+    CarExtras.module?.Settings(pkg)
+}
+
+/**
+ * Puertas abiertas de la caja CAN (D#117): solo sale en pantallas que las dan (hoy HCN con CarInfo). Se revisa una
+ * vez fuera del hilo principal al abrir la pantalla.
+ */
+@Composable
+private fun DoorSettings(prefs: Preferences) {
+    var available by remember { mutableStateOf(prefs.carDoors) }
+    LaunchedEffect(Unit) { if (!available) available = withContext(Dispatchers.IO) { CarDoors.available() } }
+    if (!available) return
+    SwitchRow(stringResource(R.string.car_doors), prefs.carDoors, { prefs.carDoors = it }, stringResource(R.string.car_doors_help))
+    if (prefs.carDoors) SwitchRow(stringResource(R.string.car_doors_swap), prefs.carDoorsSwap, { prefs.carDoorsSwap = it }, stringResource(R.string.car_doors_swap_help))
 }
 
 /**
@@ -273,12 +344,16 @@ private fun DownloadedModels(prefs: Preferences, cars: CarRepository, catalog: L
 }
 
 /**
- * El catálogo: buscador, marcas (con cuántos modelos tiene cada una) y la cuadrícula filtrada.
+ * El catálogo: buscador, marcas (con cuántos modelos tiene cada una) y los modelos de la marca elegida, una a la vez
+ * (Irving, 2026-12-05: sin «Todas»; sin marca ni búsqueda solo salen las marcas). Sin marca elegida la búsqueda busca en
+ * todas; con una, solo en esa.
  * Los descargados también salen: tocarlos los elige; los demás abren su vista previa.
  */
 @Composable
-private fun CatalogSearch(prefs: Preferences, cars: CarRepository, list: List<CatalogEntry>) {
+private fun CatalogSearch(prefs: Preferences, cars: CarRepository, catalog: List<CatalogEntry>) {
     val c = LocalColors.current
+    // Los modelos que también se venden con otra marca salen bajo las dos (D#122: Dacia).
+    val list = remember(catalog) { withMakeAliases(catalog) }
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var make by remember { mutableStateOf<String?>(null) }
@@ -294,10 +369,11 @@ private fun CatalogSearch(prefs: Preferences, cars: CarRepository, list: List<Ca
         list.sortedWith(compareBy<CatalogEntry> { rank[it.make] }.thenBy { it.name }.thenBy { it.year })
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(stringResource(R.string.catalog_all_makes), { make = null }, primary = make == null)
-        for ((name, count) in makes) Button("$name · $count", { make = name }, primary = make == name)
+        // Tocar la marca elegida otra vez la cierra.
+        for ((name, count) in makes) Button("$name · $count", { make = if (make == name) null else name }, primary = make == name)
     }
     val q = normalize(query.trim())
+    if (make == null && q.isEmpty()) return
     val found = sorted.filter { it.matches(make, q) }
     if (found.isEmpty()) return Label(stringResource(R.string.catalog_missing), Typography.small, c.textMuted)
     val downloaded = cars.installed.map { it.id }.toSet()
@@ -309,26 +385,41 @@ private fun CatalogSearch(prefs: Preferences, cars: CarRepository, list: List<Ca
         CarPreview(open, cars, progress, failed = cars.failed == open.id, onDownload = { cars.install(open) { prefs.carModel = open.id } }, onClose = { previewing = null })
     }
     val shown = found.filter { it.id != open?.id }
-    // Con "Todas" y sin texto, agrupados por marca; si no, una sola cuadrícula.
-    val groups = if (make == null && q.isEmpty()) shown.groupBy { it.make }.toList() else listOf(null to shown)
-    for ((title, entries) in groups) {
-        if (title != null) Label(title, Typography.label, c.textMuted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (e in entries) {
-                val have = e.id in downloaded
-                // Tocar uno sin bajar solo lo muestra en grande; se baja con el botón (ver no cuesta datos).
-                ModelCard(
-                    "${e.make} ${e.name}",
-                    detail = if (have) stringResource(R.string.catalog_downloaded) else stringResource(R.string.catalog_entry_detail, e.years, Formatter.formatShortFileSize(context, e.bytes)),
-                    selected = prefs.carModel == e.id,
-                    onClick = { if (have) prefs.carModel = e.id else previewing = e.id },
-                ) { m ->
-                    rememberThumbnail(cars, e)?.let { Image(it, null, m, contentScale = ContentScale.Fit) }
-                }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (e in shown) {
+            val have = e.id in downloaded
+            // Tocar uno sin bajar solo lo muestra en grande; se baja con el botón (ver no cuesta datos).
+            ModelCard(
+                "${e.make} ${e.name}",
+                detail = if (have) stringResource(R.string.catalog_downloaded) else stringResource(R.string.catalog_entry_detail, e.years, Formatter.formatShortFileSize(context, e.bytes)),
+                selected = prefs.carModel == e.id,
+                onClick = { if (have) prefs.carModel = e.id else previewing = e.id },
+            ) { m ->
+                rememberThumbnail(cars, e)?.let { Image(it, null, m, contentScale = ContentScale.Fit) }
             }
         }
     }
 }
+
+/**
+ * Modelos que en otros países se venden con otra marca: marca del catálogo → (otra marca → modelos). Un modelo del
+ * catálogo cuyo nombre empiece con uno de la lista sale también bajo la otra marca (D#122: en Europa varios Renault
+ * son Dacia). Para otro caso basta con agregar aquí la marca y sus modelos.
+ */
+internal val MAKE_ALIASES: Map<String, Map<String, List<String>>> = mapOf(
+    "Renault" to mapOf("Dacia" to listOf("Sandero", "Duster", "Logan", "Stepway", "Jogger", "Spring", "Bigster")),
+)
+
+/**
+ * [list] más una copia de cada modelo con otra marca según [aliases] (mismo id: elegirlo desde cualquiera de las dos
+ * marcas es el mismo auto y la misma descarga). El original no cambia.
+ */
+internal fun withMakeAliases(list: List<CatalogEntry>, aliases: Map<String, Map<String, List<String>>> = MAKE_ALIASES): List<CatalogEntry> =
+    list + list.flatMap { e ->
+        aliases[e.make].orEmpty().mapNotNull { (alias, models) ->
+            e.copy(make = alias).takeIf { models.any { m -> e.name.startsWith(m, ignoreCase = true) } }
+        }
+    }
 
 /**
  * ¿Sale [this] en el catálogo con la marca [make] (null = todas) y la búsqueda [query] (ya con [normalize])? Cada
@@ -394,5 +485,55 @@ private fun CarPreview(e: CatalogEntry, cars: CarRepository, progress: Float?, f
                 Button(stringResource(R.string.cancel), onClose)
             }
         }
+    }
+}
+
+/** El auto de Tu auto → Auto: proporción, ancho máximo y cuánto del alto de la pantalla puede ocupar. */
+private const val CAR_PREVIEW_RATIO = 1.8f
+private val CAR_PREVIEW_WIDTH = 520.dp
+/** Desde este ancho (acostada) el auto va a la izquierda y las opciones a la derecha. */
+private val CAR_SIDE_MIN_WIDTH = 680.dp
+private val CAR_SIDE_MAX_WIDTH = 1240.dp
+/** Lo que se le resta al alto de la pantalla (barra de Android, título y pestañas) para que la tarjeta quepa entera a la vista. */
+private val CAR_SIDE_MARGIN = 192.dp
+private val CAR_SIDE_MIN_HEIGHT = 320.dp
+private const val CAR_PREVIEW_HEIGHT = 0.5f
+
+/** Cómo se ve la plataforma: color de la base, grosor y la luz de la orilla (la de la interfaz o una propia). */
+@Composable
+private fun StageOptions(prefs: Preferences) {
+    val c = LocalColors.current
+    Label(stringResource(R.string.car_stage_color), Typography.label, c.textMuted)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for ((v, label) in listOf(
+            StageColor.THEME to R.string.car_stage_theme,
+            StageColor.GRAPHITE to R.string.car_stage_graphite,
+            StageColor.SILVER to R.string.car_stage_silver,
+            StageColor.WHITE to R.string.car_stage_white,
+            StageColor.BLACK to R.string.car_stage_black,
+        )) Button(stringResource(label), { prefs.carStageColor = v }, primary = prefs.carStageColor == v)
+    }
+    Label(stringResource(R.string.car_stage_thickness), Typography.label, c.textMuted)
+    Segmented(
+        listOf(
+            StageThickness.THIN to stringResource(R.string.glass_depth_thin),
+            StageThickness.MEDIUM to stringResource(R.string.glass_depth_medium),
+            StageThickness.THICK to stringResource(R.string.glass_depth_thick),
+        ),
+        prefs.carStageThickness,
+        { prefs.carStageThickness = it },
+    )
+    Label(stringResource(R.string.car_stage_glow), Typography.label, c.textMuted)
+    Segmented(
+        listOf(false to stringResource(R.string.car_stage_glow_off), true to stringResource(R.string.car_stage_glow_on)),
+        prefs.carStageGlow,
+        { prefs.carStageGlow = it },
+    )
+    if (prefs.carStageGlow) {
+        val interfaceLabel = stringResource(R.string.cards_border_interface)
+        val leading = @Composable {
+            Swatch(prefs.carStageGlowColor == null, SolidColor(c.accent), Modifier.semantics { contentDescription = interfaceLabel }) { prefs.carStageGlowColor = null }
+        }
+        ColorPicker(prefs.carStageGlowColor ?: Color.Unspecified, prefs::previewCarStageGlowColor, CARD_COLORS, leading) { prefs.carStageGlowColor = it }
     }
 }

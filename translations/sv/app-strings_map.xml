@@ -3,6 +3,12 @@
     <string name="tile_map">Karta</string>
     <string name="tile_map_help">OpenStreetMap med din position · använder GPS bara när den syns</string>
     <string name="map_waiting">Söker din plats…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Söker din plats… (%1$d satellit)</item>
+        <item quantity="other">Söker din plats… (%1$d satelliter)</item>
+    </plurals>
+    <string name="map_location_off">Androids plats är avstängd: slå på den så att kartan hittar dig.</string>
+    <string name="map_precise_missing">Exakt plats saknas: med ungefärlig plats kanske kartan inte hittar dig.</string>
     <string name="map_customize">Anpassa kartan</string>
     <string name="map_orientation">Orientering</string>
     <string name="map_north">Automatiskt</string>
@@ -23,6 +29,8 @@
     <string name="map_palette_custom">Egen färg</string>
     <string name="map_route_flow">Animera rutten</string>
     <string name="map_route_flow_help">Pilarna på rutten rör sig mot dit du ska. På skärmar med lite minne står de stilla.</string>
+    <string name="map_cross">Korsande gator</string>
+    <string name="map_cross_help">Namnen på gatorna du snart korsar, på kartan medan du kör. De kommer från dina offlinekartor.</string>
     <string name="map_offline">Offline</string>
     <string name="map_offline_help">Spara kartan för en zon för att se den utan internet. Ladda ner ditt län för att söka och planera rutter.</string>
     <string name="map_offline_here">Din zon</string>
@@ -67,6 +75,9 @@
     <string name="map_offline_by_state">Efter län</string>
     <string name="map_offline_by_zone">Efter zon</string>
     <string name="map_request_country">Saknas ditt land? Be om det</string>
+    <string name="map_pack_no_match">Vi hittade inte ”%1$s”. Prova namnet på ditt län eller ditt land.</string>
+    <string name="map_request_found">Finns redan i LiteDash, du behöver inte be om det:</string>
+    <string name="map_request_see_states">Visa dess län</string>
     <string name="search_hint">Vart?</string>
     <string name="search_clear">Rensa</string>
     <string name="search_recent">Senaste</string>
@@ -198,6 +209,7 @@
     <string name="guide_view_car">Bilvy</string>
     <string name="guide_roundabout">Ta avfart %1$d i rondellen</string>
     <string name="guide_roundabout_onto">Ta avfart %1$d i rondellen mot %2$s</string>
+    <string name="guide_roundabout_enter">Kör in i rondellen</string>
     <string name="map_you">Din position</string>
     <string name="map_you_arrow">Pil</string>
     <string name="map_you_car">Din bil</string>
@@ -211,20 +223,36 @@
     <string name="speed_alert_off">Aldrig</string>
     <string name="speed_alert_at">Vid gränsen</string>
     <string name="speed_beep">Pip vid överskridande</string>
-    <string name="speed_beep_help">Ett pip när skylten blir röd och ett till var 5:e sekund om du kör %1$s fortare.</string>
+    <string name="speed_beep_help">Ett pip när skylten blir röd och ett till var 5:e sekund om du kör ytterligare %1$s fortare.</string>
+    <string name="speed_beep_test">Testa pipet</string>
+    <string name="speed_beep_path">Pipet spelas via</string>
+    <string name="speed_beep_path_help">Hörs det inte över fabriksradion, prova Navigering.</string>
+    <string name="speed_beep_quiet">Tysta upprepade pip efter</string>
+    <string name="speed_beep_keep">Fortsätt pipa</string>
     <string name="speed_limit_sign">Hastighetsgräns: %1$s</string>
     <string name="road_alerts_title">Varningar på vägen</string>
     <string name="road_alerts_help">Varnar under navigering för det som väntar på rutten, utifrån dina nedladdade kartor.</string>
     <string name="road_alert_stop">Stoppskyltar</string>
     <string name="road_alert_bump">Farthinder</string>
     <string name="road_alert_camera">Fartkameror</string>
-    <string name="road_alert_camera_help">Varningar för fartkameror är inte tillåtna i vissa länder: kontrollera innan du slår på det.</string>
+    <string name="road_alert_camera_help">Fartkamerorna syns också på kartan och, med röstvägledning på, meddelas även utan rutt. Varningar för fartkameror är inte tillåtna i vissa länder: kontrollera innan du slår på det.</string>
     <string name="road_alert_toll">Betalstationer</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">AVGIFT</string>
     <string name="voice_guide">Röstvägledning</string>
     <string name="voice_guide_help">Säger svängarna, ankomsten och varningarna längs vägen med skärmens röst och sänker musiken medan den pratar.</string>
     <string name="voice_guide_on">Prata under vägledning</string>
+    <string name="guide_lanes">Körfält</string>
+    <string name="guide_lanes_help">Visar före varje sväng vilket körfält du ska ligga i och skyltarna för avfarterna. Det kommer från dina nedladdade kartor och rutten online; där kartan saknar pilar räknas det ut från svängen.</string>
+    <string name="guide_lanes_on">Visa körfälten</string>
+    <string name="guide_exit_number">Avfart %1$s</string>
+    <string name="guide_lanes_keep_right">håll dig i höger körfält</string>
+    <string name="guide_lanes_keep_left">håll dig i vänster körfält</string>
+    <string name="guide_lanes_keep_right_n">använd de %1$d högra körfälten</string>
+    <string name="guide_lanes_keep_left_n">använd de %1$d vänstra körfälten</string>
+    <string name="voice_guide_no_engine">Din skärm har ingen text-till-tal-motor installerad, så vägledningen kan inte prata. Installera en (till exempel Speech Services by Google) och välj den i Android.</string>
+    <string name="voice_guide_engine_settings">Androids röstinställningar</string>
+    <string name="voice_guide_test">Testa rösten</string>
     <string name="voice_in_m">Om %1$d meter</string>
     <string name="voice_in_km">Om %1$s kilometer</string>
     <string name="voice_in_ft">Om %1$d fot</string>
@@ -233,4 +261,5 @@
     <string name="voice_alert_bump">Farthinder framåt</string>
     <string name="voice_alert_camera">Fartkamera framåt</string>
     <string name="voice_alert_toll">Betalstation framåt</string>
+    <string name="offline_delete_failed">Det gick inte att ta bort. Frigör utrymme på skärmen och försök igen.</string>
 </resources>

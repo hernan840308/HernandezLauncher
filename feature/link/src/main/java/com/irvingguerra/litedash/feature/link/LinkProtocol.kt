@@ -1,5 +1,7 @@
 package com.irvingguerra.litedash.feature.link
 
+import java.io.DataInputStream
+import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
@@ -53,6 +55,9 @@ internal object LinkProtocol {
 
     /** Llave de sesión del celular a la pantalla. */
     fun phoneToScreenKey(key: ByteArray, nc: ByteArray, ns: ByteArray) = hmac(key, "LD-LINK-1 s2c", nc, ns)
+
+    /** Llave de la conexión de video (§5n), solo celular → pantalla. */
+    fun videoKey(key: ByteArray, nc: ByteArray, ns: ByteArray) = hmac(key, "LD-LINK-1 vid", nc, ns)
 
     /**
      * ¿Es [text] el faro de un celular con esta llave? (PROTOCOLO_LINK.md §1b:
@@ -140,12 +145,48 @@ internal class SecureChannel(sendKey: ByteArray, receiveKey: ByteArray) {
     /** Lanza si la línea no es base64 o no descifra con el contador que toca. */
     fun open(line: String): String = String(crypt(Cipher.DECRYPT_MODE, receiveKey, received++, Base64.decode(line)), Charsets.UTF_8)
 
-    private fun crypt(mode: Int, key: SecretKeySpec, counter: Long, data: ByteArray): ByteArray {
-        val nonce = ByteArray(12)
-        for (i in 0 until 8) nonce[11 - i] = (counter ushr (8 * i)).toByte()
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(mode, key, GCMParameterSpec(128, nonce))
-        return cipher.doFinal(data)
+    private fun crypt(mode: Int, key: SecretKeySpec, counter: Long, data: ByteArray): ByteArray = gcm(mode, key, counter).doFinal(data)
+}
+
+/** AES-256-GCM listo para [mode] con el nonce de §4: 4 bytes en cero + [counter] de 8 bytes (big-endian). */
+private fun gcm(mode: Int, key: SecretKeySpec, counter: Long): Cipher {
+    val nonce = ByteArray(12)
+    for (i in 0 until 8) nonce[11 - i] = (counter ushr (8 * i)).toByte()
+    return Cipher.getInstance("AES/GCM/NoPadding").apply { init(mode, key, GCMParameterSpec(128, nonce)) }
+}
+
+/**
+ * Lee la conexión de video (§5n): `u32 L` + AES-256-GCM de `tipo + pts µs + datos`, con el contador de [SecureChannel].
+ * Un cuadro que no descifra o pasa de [VIDEO_MAX_FRAME] lanza y la conexión se cierra.
+ */
+internal class VideoReader(private val input: DataInputStream, key: ByteArray) {
+    class Frame(val type: Int, val pts: Long, val data: ByteArray)
+
+    private val key = SecretKeySpec(key, "AES")
+    private var received = 0L
+
+    /** El siguiente cuadro; null si el celular cerró limpio entre cuadros. */
+    fun next(): Frame? {
+        val length = try {
+            input.readInt()
+        } catch (_: EOFException) {
+            return null
+        }
+        if (length < 16 + 9 || length > VIDEO_MAX_FRAME) throw IOException("cuadro de $length bytes")
+        val sealed = ByteArray(length)
+        input.readFully(sealed)
+        val text = gcm(Cipher.DECRYPT_MODE, key, received++).doFinal(sealed)
+        var pts = 0L
+        for (i in 1..8) pts = (pts shl 8) or (text[i].toLong() and 0xFF)
+        return Frame(text[0].toInt() and 0xFF, pts, text.copyOfRange(9, text.size))
+    }
+
+    companion object {
+        const val VIDEO_MAX_FRAME = 2 * 1024 * 1024
+        const val FORMAT = 1
+        const val CONFIG = 2
+        const val KEY = 3
+        const val DELTA = 4
     }
 }
 

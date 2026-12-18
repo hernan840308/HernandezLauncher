@@ -5,7 +5,9 @@ package com.irvingguerra.litedash
 import android.content.Context
 import com.irvingguerra.litedash.feature.dashboard.PageSnapshot
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -83,11 +85,16 @@ internal fun saveMyDesign(d: Dependencies, context: Context, scope: CoroutineSco
     val page = d.dashboard.snapshot() ?: return
     val look = prefs.look
     val id = MyDesign.PREFIX + System.currentTimeMillis().toString(36)
+    // Termina aunque se cierre el panel: si no, la foto quedaba copiada y el Diseño sin guardar.
     scope.launch {
-        val image = keepDesignImage(context, id, page.image) ?: return@launch
-        val wallpaper = if (image) designWallpaperOf(context, page.image) else null
-        prefs.myDesigns = MyDesign.encode(prefs.mine + MyDesign(id, name, look, page.copy(page = 0, image = null), image, wallpaper))
-        prefs.design = id
+        withContext(NonCancellable) {
+            val image = keepDesignImage(context, id, page.image) ?: return@withContext
+            val wallpaper = if (image) designWallpaperOf(context, page.image) else null
+            // Los widgets de otras apps se guardan sin su número (es de esta pantalla y se puede soltar): como lugares pendientes.
+            val saved = page.copy(page = 0, image = null, layout = HostWidgets.forDesign(page.layout))
+            prefs.myDesigns = MyDesign.encode(prefs.mine + MyDesign(id, name, look, saved, image, wallpaper))
+            prefs.design = id
+        }
     }
 }
 
@@ -100,7 +107,7 @@ internal fun applyMyDesign(d: Dependencies, context: Context, scope: CoroutineSc
     val before = d.dashboard.snapshot() ?: return
     val now = prefs.look
     prefs.put(mine.over(now, ownCar = !prefs.carModel.isNullOrEmpty()))
-    d.dashboard.place(mine.page)
+    d.dashboard.place(mine.page.copy(layout = HostWidgets.fromDesign(d, mine.page.layout, before.page)))
     val applied = d.dashboard.snapshot()?.layout ?: return
     prefs.designUndo = DesignUndo(prefs.design, now, before, applied, pending = prefs.designWallpaper).encode()
     prefs.design = mine.id
@@ -111,9 +118,12 @@ internal fun applyMyDesign(d: Dependencies, context: Context, scope: CoroutineSc
     // Su foto va solo en esta página, como su imagen propia (sin foto: sin imagen, el resplandor del tema).
     val page = before.page
     val key = newPageKey()
+    // Termina aunque se cierre el panel: si no, la página se quedaba sin su foto.
     scope.launch {
-        putDesignImage(context, key, mine.id.takeIf { mine.image }, mine.wallpaper)
-        if (turn == designTurn) d.dashboard.setImage(page, key)
+        withContext(NonCancellable) {
+            putDesignImage(context, key, mine.id.takeIf { mine.image }, mine.wallpaper)
+            if (turn == designTurn) d.dashboard.setImage(page, key)
+        }
     }
 }
 

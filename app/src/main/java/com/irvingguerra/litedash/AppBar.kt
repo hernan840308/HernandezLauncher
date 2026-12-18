@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -82,6 +83,8 @@ class BarActions(
     val onPhone: () -> Unit,
     /** El asistente de voz de la pantalla; null si no trae (el botón no aparece ni se ofrece). */
     val onVoice: (() -> Unit)?,
+    /** Apaga la pantalla (sigue sonando); se prende al tocar ([ScreenOffActivity]). */
+    val onScreenOff: () -> Unit,
     val onSettings: () -> Unit,
     /** Al acomodar: el panel de la barra (agregar botones y apps, posición, tamaño, estilo). */
     val onBarSettings: () -> Unit,
@@ -108,6 +111,8 @@ fun AppBar(
     mapOpen: Boolean = false,
     /** Con la guía de LiteDash: el botón de navegar lleva un punto. */
     guiding: Boolean = false,
+    /** Lo que va encima de la barra, a su medida (las luces navideñas: en la flotante, solo sobre la píldora). */
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val c = LocalColors.current
     val k = prefs.barSize.scale
@@ -124,12 +129,13 @@ fun AppBar(
     val look = LocalCardLook.current
     val inner = remember(c, look.style, vertical) { if (vertical) c else contentColors(c, look, plain = false) }
     val item = @Composable { it: BarItem -> CompositionLocalProvider(LocalColors provides inner) { BarButton(it, sizes, vertical, musicOpen, mapOpen, actions, guiding) } }
+    val badged = badgedApps(prefs)
     val favoritesBlock = @Composable { maxApps: Int? ->
         val shown = if (maxApps != null) favorites.take(maxApps) else favorites
         if (vertical) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (app in shown) AppShortcut(repo, app, sizes.button, sizes.icon)
+            for (app in shown) AppShortcut(repo, app, sizes.button, sizes.icon, badged)
         } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            for (app in shown) AppShortcut(repo, app, sizes.box, sizes.icon)
+            for (app in shown) AppShortcut(repo, app, sizes.box, sizes.icon, badged)
         }
     }
     val floating = !vertical && prefs.barStyle == BarStyle.FLOATING
@@ -184,6 +190,7 @@ fun AppBar(
                 },
                 end = { group(end) },
             )
+            overlay()
         }
     }
 }
@@ -197,7 +204,7 @@ fun AppBar(
 internal fun BarPreview(repo: AppRepository, favorites: List<App>, items: List<BarItem>, selected: BarItem?, onSelect: (BarItem) -> Unit) {
     val c = LocalColors.current
     val sizes = BarSizes(button = 48.dp, icon = 36.dp)
-    val actions = remember { BarActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
+    val actions = remember { BarActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
     val shape = RoundedCornerShape(Radius.card)
     val mark = RoundedCornerShape(Radius.inner)
     // Lo elegido (también lo recién agregado o movido) se trae a la vista, al centro si se puede, sin animar.
@@ -284,6 +291,7 @@ private fun BarButton(item: BarItem, sizes: BarSizes, vertical: Boolean, musicOp
         BarItem.PROJECTION -> IconButton(Icons.phoneCar, actions.onProjection, size = sizes.button, label = label)
         BarItem.PHONE -> IconButton(Icons.phone, actions.onPhone, size = sizes.button, label = label)
         BarItem.VOICE -> actions.onVoice?.let { IconButton(Icons.mic, it, size = sizes.button, label = label) }
+        BarItem.SCREEN_OFF -> IconButton(Icons.moon, actions.onScreenOff, size = sizes.button, label = label)
         // Siempre: sin Ajustes no habría cómo salir del inicio.
         BarItem.SETTINGS -> IconButton(Icons.settings, actions.onSettings, size = sizes.button, label = stringResource(R.string.bar_item_settings))
         BarItem.FAVORITES, BarItem.SPLIT_START, BarItem.SPLIT_END -> Unit
@@ -474,11 +482,11 @@ private fun DockLayout(vertical: Boolean, wrap: Boolean, start: @Composable () -
     }
 }
 
-/** Una app favorita de la barra: su ícono, un toque la abre. */
+/** Una app favorita de la barra: su ícono (con el punto de avisos si [badged]), un toque la abre. */
 @Composable
-private fun AppShortcut(repo: AppRepository, app: App, box: Dp, icon: Dp) {
+private fun AppShortcut(repo: AppRepository, app: App, box: Dp, icon: Dp, badged: ((String) -> Boolean)?) {
     val context = LocalContext.current
     Box(Modifier.size(box).clip(RoundedCornerShape(Radius.inner)).clickable { repo.open(context, app) }, contentAlignment = Alignment.Center) {
-        AppIcon(repo, app, icon)
+        AppIcon(repo, app, icon, badged = badged)
     }
 }

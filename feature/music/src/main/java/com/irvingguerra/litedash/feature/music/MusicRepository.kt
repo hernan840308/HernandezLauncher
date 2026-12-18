@@ -34,8 +34,17 @@ internal const val MUSIC_STORE = "music"
 internal const val KEY_LAST_APP = "last_app"
 /** Ya se intentó adivinar la app de radio (una sola vez, la primera vez que se ve la pieza Radio). */
 internal const val KEY_SOURCES_GUESSED = "sources_guessed"
+/** Ya se buscó la radio dentro de una app de fábrica ([guessRadioScreen]); se queda siempre, como [KEY_SOURCES_GUESSED]. */
+internal const val KEY_RADIO_SCREEN_GUESSED = "radio_screen_guessed"
 /** La pieza Radio prefiere la de internet (true) o la FM de la pantalla. */
 private const val KEY_RADIO_INTERNET = "radio_internet"
+private const val KEY_RADIO_RETURN = "radio_return"
+/** «Música al encender» (apagada de fábrica). */
+private const val KEY_PLAY_ON_ACC = "play_on_acc"
+
+/** «Música al encender», leída del disco (el receptor de encendido corre sin el repositorio). */
+fun playsOnAcc(context: Context): Boolean =
+    context.getSharedPreferences(MUSIC_STORE, Context.MODE_PRIVATE).getBoolean(KEY_PLAY_ON_ACC, false)
 /** Tu app de música (método App). */
 private const val KEY_PREFERRED = "preferred_app"
 /** El método de música elegido ([MusicMode]). */
@@ -275,10 +284,26 @@ class MusicRepository(internal val context: Context) {
     /** El perfil de Bluetooth de fábrica de esta pantalla ([FactoryBluetoothKind]; sin uno de marca, el genérico). */
     internal val bluetoothKind: FactoryBluetoothKind by lazy { FactoryBluetoothKind.forFamily(headUnit) }
 
-    /** NWD: el servicio de Bluetooth de la pantalla para play, pausa y canción ([NwdBluetoothLink]); null en otras familias. */
-    internal val nwdBluetooth: NwdBluetoothLink? by lazy { NwdBluetoothLink.of(context, headUnit, ::trace) }
+    /**
+     * NWD: el servicio de Bluetooth de la pantalla para play, pausa y canción ([NwdBluetoothLink]); null en otras familias.
+     * Consulta al instalador: se arma en [warmUp]; [nwdReady] dice si ya se armó sin forzarlo.
+     */
+    private val nwdLazy = lazy { NwdBluetoothLink.of(context, headUnit, ::trace) }
+    internal val nwdBluetooth: NwdBluetoothLink? by nwdLazy
+    private val nwdReady get() = nwdLazy.isInitialized()
 
     /** TopWay con `com.tw.bt`: sus botones de música como teclas al MCU ([TopWayBluetoothKeys], #68). */
+    /** QF: órdenes a su app de Bluetooth por aviso ([QfBluetoothLink]); null en otras familias. */
+    internal val qfBluetooth: QfBluetoothLink? by lazy { QfBluetoothLink.of(context, headUnit, ::trace) }
+
+    /**
+     * FYT: el módulo Bluetooth de `com.syu.ms` para leer y mandar la música del celular ([FytBluetoothLink]); null en otras
+     * familias. Consulta al instalador: se arma en [warmUp]; [fytReady] dice si ya se armó sin forzarlo.
+     */
+    private val fytLazy = lazy { FytBluetoothLink.of(context, headUnit, ::hear, ::trace) }
+    internal val fytBluetooth: FytBluetoothLink? by fytLazy
+    internal val fytReady get() = fytLazy.isInitialized()
+
     internal val topWayKeys by lazy { TopWayBluetoothKeys(store, factoryThread, ::trace) }
 
     /**
@@ -326,14 +351,23 @@ class MusicRepository(internal val context: Context) {
             bluetoothService
             headUnit
             nwdBluetooth
+            qfBluetooth
+            // FYT: el servicio del launcher se prende (o se apaga si ya no es FYT) aquí, porque consulta al instalador;
+            // el módulo se conecta al volver.
+            val fyt = fytBluetooth
+            // Se apaga solo si ya no es de la familia FYT (no si falta un paquete: puede estar actualizándose).
+            if (fyt != null) FytLauncherService.follow(context, true) else if (headUnit != HeadUnit.FYT) FytLauncherService.follow(context, false)
             val pkg = bluetoothApp()?.takeIf { it != avrcpPackage && sourceOf(it) == SourceKind.BLUETOOTH }
-            // En NWD el servicio de Bluetooth recibe play aunque su app no tenga receptor.
-            val silent = pkg?.takeIf { nwdBluetooth == null && isSilent(it) }
+            // En NWD el servicio de Bluetooth recibe play aunque su app no tenga receptor; en QF, su aviso.
+            val silent = pkg?.takeIf { nwdBluetooth == null && qfBluetooth == null && isSilent(it) }
             pkg?.let { keyReceiver(it); appLabel(it) }
             listOfNotNull(preferred, radioApp?.takeUnless(::isOwn)).forEach { keyReceiver(it); appLabel(it) }
             mainHandler.post {
                 silentBluetoothApp = silent
-                if (users > 0) startAvrcp()
+                if (users > 0) {
+                    startAvrcp()
+                    fyt?.open()
+                }
             }
         }
     }
@@ -381,6 +415,52 @@ class MusicRepository(internal val context: Context) {
     var ownStop: (() -> Unit)? = null
     private var radioInternetState by mutableStateOf(store.getBoolean(KEY_RADIO_INTERNET, false))
 
+    /**
+     * ¿Al abrir la radio de la pantalla para que suene (las que no dejan darle play por fuera), regresar solo al inicio?
+     * Sí de fábrica: la FM empieza a sonar al abrirla. Apagado, se queda en la app (las que piden elegir estación, 4B96C1).
+     */
+    var radioReturn: Boolean
+        get() = radioReturnState
+        set(v) {
+            radioReturnState = v
+            store.edit().putBoolean(KEY_RADIO_RETURN, v).apply()
+        }
+    private var radioReturnState by mutableStateOf(store.getBoolean(KEY_RADIO_RETURN, true))
+
+    /**
+     * «Música al encender»: al prender el auto, si nada suena, play a tu música (lo que pondría el ▶ del widget Música).
+     * La radio no: la de fábrica la reanuda el sistema. Apagada de fábrica; el receptor de encendido la lee con [playsOnAcc].
+     */
+    var playOnAcc: Boolean
+        get() = playOnAccState
+        set(v) {
+            playOnAccState = v
+            store.edit().putBoolean(KEY_PLAY_ON_ACC, v).apply()
+        }
+    private var playOnAccState by mutableStateOf(store.getBoolean(KEY_PLAY_ON_ACC, false))
+
+    /** Lo llama el receptor de encendido unos segundos después de prender: play solo si no suena nada. Dice si dio play. */
+    fun playAfterAcc(): Boolean {
+        if (!playOnAcc) return false
+        // El Bluetooth o la FM de fábrica suenan por fuera de Android (sin sesión ni audio que ver): no se sabe si ya
+        // suenan, y se reanudan solos al prender. Se dejan en paz.
+        val chosen = target(this.music)
+        if (chosen != null && !isOwn(chosen) && chosen != avrcpPackage && sourceOf(chosen) != null) {
+            trace("al encender: la elegida es de fábrica ($chosen), no se toca")
+            return false
+        }
+        val music = music.playingNow()
+        val fm = radio.playingNow()
+        val audio = musicActive()
+        if (music || fm || audio) {
+            trace("al encender: ya suena (música=${yes(music)} radio=${yes(fm)} audio=${yes(audio)})")
+            return false
+        }
+        trace("al encender: play")
+        play(this.music)
+        return true
+    }
+
     /** Lo pone el app: ¿ese paquete es una app de proyección (Android Auto / CarPlay en la pantalla)? */
     var isProjection: ((String) -> Boolean)? = null
 
@@ -397,12 +477,16 @@ class MusicRepository(internal val context: Context) {
                 ?.contains(component.flattenToString()) == true
         }
 
-    fun requestPermission() {
+    /** Abre la pantalla de Android del acceso a avisos; falso si esta pantalla no la trae (o no deja abrirla). */
+    fun requestPermission(): Boolean {
         val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }.onFailure { trace("no se abrió el permiso de avisos (${it.javaClass.simpleName})") }
+        return runCatching { context.startActivity(intent) }
+            .onFailure { trace("no se abrió el permiso de avisos (${it.javaClass.simpleName})") }
+            .isSuccess
     }
 
-    internal val onSessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { choose(it.orEmpty()) }
+    // La lista de Android no trae AVRCP, avisos ni la propia: se reparte la completa ([sessions]).
+    internal val onSessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { choose(sessions()) }
 
     // Celular por Bluetooth y memoria USB: solo se escuchan mientras la música (o Ajustes → Celular) está en pantalla.
     internal val devices = DeviceWatcher(context, onBluetooth = ::phoneChanged, onUsb = { usbDrive = it })
@@ -491,25 +575,37 @@ class MusicRepository(internal val context: Context) {
             val line = "aviso ${i.action} [${extras.keys.joinToString()}]"
             if (line != lastBroadcastLine) trace(line)
             lastBroadcastLine = line
-            val meta = BroadcastMeta.parse(i.action ?: return, extras) ?: return
-            val fm = meta.pkg != null && meta.pkg == sourceApps[SourceKind.RADIO]
-            // La FM avisando mientras la pieza Radio está en internet: no es lo que se escogió.
-            if (fm && radioInternet) return
-            // A la música, solo lo del método escogido: con Archivos no se cuela el Bluetooth de la pantalla.
-            if (!fm && !musicHears(meta)) return
-            val lens = if (fm) radio else music
-            val was = lens.heardPlaying
-            lens.heard(meta)
-            if (!fm && meta.bluetooth) phoneStarted(was, meta.playing)
-            // NWD: suena el celular y no se sabe qué: se le pide la canción a su servicio (contesta con su aviso).
-            if (!fm && meta.bluetooth && meta.playing == true && !lens.heardTitle) askNwdSong()
+            val action = i.action ?: return
+            // Z-Link / NowaLink: solo para el reporte.
+            if (action in ProjectionClues.ACTIONS) return ProjectionClues.cast(action, extras)
+            hear(BroadcastMeta.parse(action, extras) ?: return)
         }
+    }
+
+    /**
+     * Lo que suena según un aviso ([meta]): de los avisos de otras apps o de las pantallas FYT ([fytBluetooth] y
+     * [FytLauncherService]). La radio enlazada va a su pieza; lo demás, a Música. En el hilo principal.
+     */
+    internal fun hear(meta: BroadcastMeta) {
+        val fm = meta.pkg != null && meta.pkg == sourceApps[SourceKind.RADIO]
+        // La FM avisando mientras la pieza Radio está en internet: no es lo que se escogió.
+        if (fm && radioInternet) return
+        // A la música, solo lo del método escogido: con Archivos no se cuela el Bluetooth de la pantalla.
+        if (!fm && !musicHears(meta)) return
+        val lens = if (fm) radio else music
+        val was = lens.heardPlaying
+        lens.heard(meta)
+        if (!fm && meta.bluetooth) phoneStarted(was, meta.playing)
+        // NWD: suena el celular y no se sabe qué: se le pide la canción a su servicio (contesta con su aviso).
+        if (!fm && meta.bluetooth && meta.playing == true && !lens.heardTitle) askNwdSong()
     }
 
     /** Cuándo se pidió la canción al servicio de Bluetooth NWD; su aviso de play se repite mientras suena. */
     private var nwdSongAskedAt = -NWD_SONG_GAP_MS
 
     private fun askNwdSong() {
+        // Sin armar aún no se arma aquí, en el hilo principal: el aviso de play se repite y la siguiente vez pide.
+        if (!nwdReady) return
         val now = SystemClock.elapsedRealtime()
         if (now - nwdSongAskedAt < NWD_SONG_GAP_MS) return
         nwdSongAskedAt = now
@@ -1165,7 +1261,21 @@ class MusicRepository(internal val context: Context) {
     fun appName(pkg: String): String = appLabel(pkg)
 
     /** Nombre de la app enlazada a [kind] ("" si no hay). */
-    fun sourceName(kind: SourceKind): String = sourceApps[kind]?.let(::appLabel).orEmpty()
+    fun sourceName(kind: SourceKind): String =
+        sourceApps[kind]?.let { if (kind == SourceKind.RADIO) radioScreenName(it) ?: appLabel(it) else appLabel(it) }.orEmpty()
+
+    /**
+     * Si [pkg] trae la radio dentro ([radioScreenOf]: `com.ts.MainUI`, que se llama «Bluetooth»), el nombre de su pantalla
+     * de radio; null = es una app de radio normal (se usa su nombre de siempre).
+     */
+    fun radioScreenName(pkg: String): String? = radioScreenOf(pkg)?.let { screen ->
+        labels.getOrPut("$pkg/$screen") {
+            runCatching {
+                val pm = context.packageManager
+                pm.getActivityInfo(ComponentName(pkg, screen), 0).loadLabel(pm).toString()
+            }.getOrDefault("")
+        }
+    }?.ifBlank { null }
 
     /** Elige tu app de música (o ninguna con null) y la guarda. */
     fun choose(pkg: String?) {
@@ -1514,6 +1624,7 @@ class MusicRepository(internal val context: Context) {
                 preferredNow?.let { appendLine("Inicio de la elegida: ${describeLaunch(context, it, bluetooth = sourceOf(it) == SourceKind.BLUETOOTH)}") }
                 appendLine("Apps de música: ${browsers.joinToString().ifBlank { "ninguna" }}")
                 appendLine("Botón de play: ${buttons.joinToString().ifBlank { "ninguna" }}")
+                appendLine(ProjectionClues.describe())
                 if (!hasPermission()) appendLine("Sesiones: sin acceso a notificaciones")
                 else {
                     val list = sessions()
@@ -1544,7 +1655,11 @@ class MusicRepository(internal val context: Context) {
 
     /**
      * Fuentes sin receptor ni servicio: no hay cómo hablarles (el reporte las describe con [AppProbe]). Las enlazadas y la
-     * de Bluetooth de marca aunque no se haya enlazado (reporte E48170: `com.tw.bt` adivinada no salía).
+     * de Bluetooth de marca aunque no se haya enlazado (reporte E48170: `com.tw.bt` adivinada no salía). También la radio
+     * enlazada sin perfil de marca ni sesión aunque tenga receptor (reporte 3AD99A). Fuera del hilo principal.
      */
-    fun silentSources(): List<String> = (sourceApps.values + listOfNotNull(knownBluetooth)).distinct().filter { !isOwn(it) && isSilent(it) }
+    fun silentSources(): List<String> {
+        val loneRadio = sourceApps[SourceKind.RADIO]?.takeIf { pkg -> radioKind(pkg) == null && sessions().none { it.packageName == pkg } }
+        return (sourceApps.values + listOfNotNull(knownBluetooth)).distinct().filter { !isOwn(it) && (it == loneRadio || isSilent(it)) }
+    }
 }

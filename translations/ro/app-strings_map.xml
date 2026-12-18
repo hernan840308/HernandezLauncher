@@ -3,6 +3,13 @@
     <string name="tile_map">Hartă</string>
     <string name="tile_map_help">OpenStreetMap cu poziția ta · folosește GPS doar cât e pe ecran</string>
     <string name="map_waiting">Se caută locația ta…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Se caută locația ta… (%1$d satelit)</item>
+        <item quantity="few">Se caută locația ta… (%1$d sateliți)</item>
+        <item quantity="other">Se caută locația ta… (%1$d de sateliți)</item>
+    </plurals>
+    <string name="map_location_off">Locația Android este oprită: pornește-o ca harta să te găsească.</string>
+    <string name="map_precise_missing">Lipsește locația precisă: cu cea aproximativă, harta s-ar putea să nu te găsească.</string>
     <string name="map_customize">Personalizează harta</string>
     <string name="map_orientation">Orientare</string>
     <string name="map_north">Automat</string>
@@ -23,6 +30,8 @@
     <string name="map_palette_custom">Culoarea mea</string>
     <string name="map_route_flow">Animează traseul</string>
     <string name="map_route_flow_help">Săgețile de pe traseu înaintează spre destinație. Pe ecranele cu puțină memorie rămân pe loc.</string>
+    <string name="map_cross">Străzi care se intersectează</string>
+    <string name="map_cross_help">Numele străzilor pe care urmează să le traversezi, pe hartă în timp ce conduci. Vin din hărțile tale offline.</string>
     <string name="map_offline">Offline</string>
     <string name="map_offline_help">Salvează harta unei zone ca s-o vezi fără internet. Pentru căutare și trasee, descarcă-ți județul.</string>
     <string name="map_offline_here">Zona ta</string>
@@ -67,6 +76,9 @@
     <string name="map_offline_by_state">După județ</string>
     <string name="map_offline_by_zone">După zonă</string>
     <string name="map_request_country">Nu e țara ta? Cere-o</string>
+    <string name="map_pack_no_match">Nu am găsit „%1$s”. Încearcă numele județului sau al țării tale.</string>
+    <string name="map_request_found">E deja în LiteDash, nu trebuie să o ceri:</string>
+    <string name="map_request_see_states">Vezi județele</string>
     <string name="search_hint">Unde mergi?</string>
     <string name="search_clear">Șterge</string>
     <string name="search_recent">Recente</string>
@@ -199,6 +211,7 @@
     <string name="guide_view_car">Vedere mașină</string>
     <string name="guide_roundabout">La sensul giratoriu, ia ieșirea %1$d</string>
     <string name="guide_roundabout_onto">La sensul giratoriu, ia ieșirea %1$d spre %2$s</string>
+    <string name="guide_roundabout_enter">Intră în sensul giratoriu</string>
     <string name="map_you">Poziția ta</string>
     <string name="map_you_arrow">Săgeată</string>
     <string name="map_you_car">Mașina ta</string>
@@ -212,20 +225,36 @@
     <string name="speed_alert_off">Niciodată</string>
     <string name="speed_alert_at">La limită</string>
     <string name="speed_beep">Bip la depășire</string>
-    <string name="speed_beep_help">Un bip când indicatorul devine roșu și încă unul la fiecare 5 secunde dacă mergi cu %1$s peste.</string>
+    <string name="speed_beep_help">Un bip când indicatorul devine roșu și încă unul la fiecare 5 secunde dacă mergi încă cu %1$s mai repede.</string>
+    <string name="speed_beep_test">Testează bipul</string>
+    <string name="speed_beep_path">Bipul se aude prin</string>
+    <string name="speed_beep_path_help">Dacă nu-l auzi peste radioul original, încearcă Navigație.</string>
+    <string name="speed_beep_quiet">Oprește bipurile repetate după</string>
+    <string name="speed_beep_keep">Continuă să bipăie</string>
     <string name="speed_limit_sign">Limită de viteză: %1$s</string>
     <string name="road_alerts_title">Alerte pe drum</string>
     <string name="road_alerts_help">În timpul navigării, te avertizează despre ce urmează pe traseu, din hărțile descărcate.</string>
     <string name="road_alert_stop">Indicatoare STOP</string>
     <string name="road_alert_bump">Limitatoare de viteză</string>
     <string name="road_alert_camera">Radare</string>
-    <string name="road_alert_camera_help">În unele țări alertele de radar nu sunt permise: verifică înainte de a le activa.</string>
+    <string name="road_alert_camera_help">Radarele apar și pe hartă și, cu ghidarea vocală pornită, sunt anunțate chiar fără traseu. În unele țări alertele de radar nu sunt permise: verifică înainte de a le activa.</string>
     <string name="road_alert_toll">Puncte de taxare</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">TAXĂ</string>
     <string name="voice_guide">Ghidare vocală</string>
     <string name="voice_guide_help">Anunță virajele, sosirea și avertizările de pe drum cu vocea ecranului tău, dând muzica mai încet cât timp vorbește.</string>
     <string name="voice_guide_on">Vorbește în timpul ghidării</string>
+    <string name="guide_lanes">Benzi</string>
+    <string name="guide_lanes_help">Înainte de fiecare viraj îți arată pe ce bandă să mergi și panourile ieșirilor. Datele vin din hărțile descărcate și din traseul online; unde harta nu are săgeți, banda se deduce din viraj.</string>
+    <string name="guide_lanes_on">Arată benzile</string>
+    <string name="guide_exit_number">Ieșirea %1$s</string>
+    <string name="guide_lanes_keep_right">folosește banda din dreapta</string>
+    <string name="guide_lanes_keep_left">folosește banda din stânga</string>
+    <string name="guide_lanes_keep_right_n">folosește cele %1$d benzi din dreapta</string>
+    <string name="guide_lanes_keep_left_n">folosește cele %1$d benzi din stânga</string>
+    <string name="voice_guide_no_engine">Ecranul tău nu are instalat niciun motor de transformare a textului în vorbire, așa că ghidarea nu poate vorbi. Instalează unul (de exemplu Speech Services by Google) și alege-l în Android.</string>
+    <string name="voice_guide_engine_settings">Setările de voce Android</string>
+    <string name="voice_guide_test">Testează vocea</string>
     <string name="voice_in_m">Peste %1$d metri</string>
     <string name="voice_in_km">Peste %1$s kilometri</string>
     <string name="voice_in_ft">Peste %1$d picioare</string>
@@ -234,4 +263,5 @@
     <string name="voice_alert_bump">Limitator de viteză în față</string>
     <string name="voice_alert_camera">Radar în față</string>
     <string name="voice_alert_toll">Punct de taxare în față</string>
+    <string name="offline_delete_failed">Nu s-a putut șterge. Eliberează spațiu pe ecran și încearcă din nou.</string>
 </resources>

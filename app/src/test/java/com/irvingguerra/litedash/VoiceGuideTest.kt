@@ -5,7 +5,9 @@ import com.irvingguerra.litedash.feature.map.GuidanceState
 import com.irvingguerra.litedash.feature.map.RoadAlert
 import com.irvingguerra.litedash.feature.map.Route
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
@@ -60,5 +62,32 @@ class VoiceGuideTest {
         assertEquals("2", decimal(1.96, 2, Locale.US))
         assertEquals("1.5", decimal(1.52, 2, Locale.US))
         assertEquals("1,5", decimal(1.52, 2, Locale.GERMANY))
+    }
+
+    @Test
+    fun issue88_aVoiceThatDidNotStartIsTriedAgainAtMostEvery30s() {
+        // Arrancó bien: nunca se rehace.
+        assertFalse(voiceRetryDue(failed = false, lastTryAt = 0, now = 10 * VOICE_RETRY_MS))
+        // No arrancó: se prueba de nuevo con la siguiente frase, pero no antes de 30 s del último intento.
+        assertFalse(voiceRetryDue(failed = true, lastTryAt = 1_000, now = 1_000 + VOICE_RETRY_MS - 1))
+        assertTrue(voiceRetryDue(failed = true, lastTryAt = 1_000, now = 1_000 + VOICE_RETRY_MS))
+    }
+
+    @Test
+    fun lastLineIgnoresTheSilenceBeforeIt() {
+        LastLine.state = LastLine.Never
+        assertEquals("nunca", LastLine.state.label)
+        // El silencio no cuenta ni suelta la música.
+        assertFalse(LastLine.heard(VOICE_SILENCE, done = false))
+        assertFalse(LastLine.heard(VOICE_SILENCE, done = true))
+        assertFalse(LastLine.heard(VOICE_SILENCE, done = true, code = -1))
+        assertEquals(LastLine.Never, LastLine.state)
+        assertTrue(LastLine.heard(VOICE_UTTERANCE, done = false))
+        assertEquals("empezó", LastLine.state.label)
+        assertTrue(LastLine.heard(VOICE_UTTERANCE, done = true))
+        assertEquals("terminó", LastLine.state.label)
+        assertTrue(LastLine.heard(VOICE_UTTERANCE, done = true, code = -4))
+        assertEquals("error (-4)", LastLine.state.label)
+        LastLine.state = LastLine.Never
     }
 }

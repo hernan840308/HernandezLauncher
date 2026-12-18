@@ -5,6 +5,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 /** El letrero del límite: que no brinque ([LimitFilter]) y cuándo se pone rojo ([overLimit]). */
 class SpeedLimitUiTest {
@@ -92,5 +98,111 @@ class SpeedLimitUiTest {
         assertTrue(overLimit(58f, 50, SpeedAlert.SMALL, miles = false))
         assertFalse(overLimit(58f, 50, SpeedAlert.SMALL, miles = false, extra = WAY_OVER_KMH))
         assertTrue(overLimit(61f, 50, SpeedAlert.SMALL, miles = false, extra = WAY_OVER_KMH))
+    }
+
+    @Test
+    fun aSignThatGoesAwayForAMomentDoesNotBeepAgainBefore10s() {
+        // SpeedBeep guarda el mismo OverBeep mientras el pitido esté prendido, también sin letrero (cuenta como «no vas
+        // pasado»): que el letrero se vaya un momento (túnel, cruce) no adelanta el siguiente pitido.
+        val b = OverBeep()
+        assertTrue(b.next(over = true, wayOver = false, now = 0))
+        assertFalse(b.next(over = false, wayOver = false, now = 2_000))
+        assertFalse(b.next(over = true, wayOver = false, now = 4_000))
+        assertFalse(b.next(over = false, wayOver = false, now = 6_000))
+        assertTrue(b.next(over = true, wayOver = false, now = OverBeep.REARM_MS))
+    }
+
+    @Test
+    fun quietNeverBeepsExactlyLikeBefore() {
+        // Con «Nunca» (0) cada lectura da lo mismo que sin el tope.
+        val before = OverBeep()
+        val never = OverBeep()
+        val reads = listOf(
+            Triple(false, false, 0L), Triple(true, true, 1_000L), Triple(true, true, 6_000L), Triple(true, true, 40_000L),
+            Triple(true, true, 90_000L), Triple(false, false, 91_000L), Triple(true, false, 95_000L), Triple(true, false, 102_000L),
+        )
+        for ((over, way, now) in reads) assertEquals(before.next(over, way, now), never.next(over, way, now, BeepQuiet.NEVER.ms))
+    }
+
+    @Test
+    fun quietAfter30sStopsBeepingWhileStillOver() {
+        val b = OverBeep()
+        val q = BeepQuiet.S30.ms
+        assertTrue(b.next(over = true, wayOver = true, now = 0, quietMs = q))
+        assertTrue(b.next(over = true, wayOver = true, now = 25_000, quietMs = q))
+        // Desde los 30 s seguidos pasado, ya no.
+        assertFalse(b.next(over = true, wayOver = true, now = 30_000, quietMs = q))
+        assertFalse(b.next(over = true, wayOver = true, now = 60_000, quietMs = q))
+    }
+
+    @Test
+    fun quietComesBackAfterSlowingDownAndGoingOverAgain() {
+        val b = OverBeep()
+        val q = BeepQuiet.S30.ms
+        assertTrue(b.next(over = true, wayOver = true, now = 0, quietMs = q))
+        assertFalse(b.next(over = true, wayOver = true, now = 40_000, quietMs = q))
+        assertFalse(b.next(over = false, wayOver = false, now = 41_000, quietMs = q))
+        // Racha nueva: el primer pitido suena y vuelve a pitar cada 5 s hasta otros 30 s.
+        assertTrue(b.next(over = true, wayOver = true, now = 42_000, quietMs = q))
+        assertTrue(b.next(over = true, wayOver = true, now = 47_000, quietMs = q))
+        assertFalse(b.next(over = true, wayOver = true, now = 72_000, quietMs = q))
+    }
+
+    @Test
+    fun quietRespectsTheRearmAfterSlowingDown() {
+        val b = OverBeep()
+        val q = BeepQuiet.S30.ms
+        assertTrue(b.next(over = true, wayOver = true, now = 0, quietMs = q))
+        assertTrue(b.next(over = true, wayOver = true, now = 25_000, quietMs = q))
+        assertFalse(b.next(over = false, wayOver = false, now = 31_000, quietMs = q))
+        // Se pasa otra vez antes de 10 s del último pitido: no pita todavía.
+        assertFalse(b.next(over = true, wayOver = false, now = 32_000, quietMs = q))
+    }
+
+    @Test
+    fun theFirstBeepOfAStreakAlwaysSounds() {
+        for (quiet in BeepQuiet.entries) {
+            val b = OverBeep()
+            assertTrue(b.next(over = true, wayOver = false, now = 0, quietMs = quiet.ms))
+            assertFalse(b.next(over = false, wayOver = false, now = 1_000, quietMs = quiet.ms))
+            assertTrue(b.next(over = true, wayOver = false, now = 120_000, quietMs = quiet.ms))
+        }
+    }
+
+    @Test
+    fun storedBeepChoicesFallBackToToday() {
+        assertEquals(BeepPath.MUSIC, BeepPath.of(null))
+        assertEquals(BeepPath.NAVIGATION, BeepPath.of("NAVIGATION"))
+        assertEquals(BeepQuiet.NEVER, BeepQuiet.of(null))
+        assertEquals(BeepQuiet.S60, BeepQuiet.of("S60"))
+    }
+
+    /** Auditoría 1.12.1, 07-A1: otra lectura no corta un pitido empezado, y el siguiente espera a que termine. */
+    @Test
+    fun aStartedBeepFinishesAndBeepsNeverOverlap() = runBlocking {
+        val readings = MutableStateFlow(0)
+        var playing = 0
+        var overlapped = false
+        val finished = mutableListOf<Int>()
+        val job = launch {
+            readings.collectLatest { reading ->
+                wholeBeep {
+                    if (++playing > 1) overlapped = true
+                    delay(150)
+                    playing--
+                    finished += reading
+                }
+            }
+        }
+        // Hasta que la primera pitada empezó de verdad (con la máquina cargada, un delay fijo no alcanzaba).
+        withTimeout(2_000) { while (playing == 0) delay(5) }
+        readings.value = 1 // llega otra lectura a media pitada
+        delay(50)
+        readings.value = 2
+        // La última lectura siempre suena; la primera, empezada, ya no se corta.
+        withTimeout(2_000) { while (2 !in finished) delay(10) }
+        job.cancel()
+        assertEquals(0, finished.first())
+        assertFalse(overlapped)
     }
 }

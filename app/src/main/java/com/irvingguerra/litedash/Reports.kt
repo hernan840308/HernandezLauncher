@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,6 +97,9 @@ private enum class ReportModule(val key: String, val title: Int, val details: Li
     UPDATES("updates", R.string.tab_updates),
     OTHER("other", R.string.reminder_other),
     ;
+
+    /** «Día y noche / faros»: en TopWay se escucha lo que manda el MCU (faros, reversa, puertas…) mientras se escribe la nota. */
+    val listensToCar get() = this == LIGHTS
 
     val problems get() = when {
         audio -> AUDIO_PROBLEMS
@@ -180,7 +184,7 @@ private fun forgetLastResult() {
 /** La tarjeta con el flujo por pasos; siempre se puede regresar al anterior. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SendReport(d: Dependencies) {
+internal fun SendReport(d: Dependencies, openMaps: (String) -> Unit) {
     val c = LocalColors.current
     val context = LocalContext.current.applicationContext
     val sound = remember { pendingSound.also { pendingSound = null } }
@@ -244,7 +248,10 @@ internal fun SendReport(d: Dependencies) {
                 // Al pedir un mapa, la nota pide el país y la región.
                 val hint = if (problem == ReportProblem.WANT_MAP) R.string.report_want_map_hint else R.string.report_note
                 TextInput(note, { note = it.take(NOTE_MAX) }, stringResource(hint), Modifier.fillMaxWidth())
+                // Si lo que pide ya existe, se dice aquí mismo (con su botón para bajarlo) antes de mandar el pedido.
+                if (problem == ReportProblem.WANT_MAP) MapRequestFound(note, openMaps)
                 if (m.audio) Label(stringResource(R.string.report_play_first), Typography.small, c.textMuted)
+                if (m.listensToCar && TopWayCanProbe.available) ListenToCar()
                 val chosen = problem
                 val sending = state == ReportState.Sending
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -270,6 +277,17 @@ internal fun SendReport(d: Dependencies) {
             }
         }
     }
+}
+
+/** Mientras está a la vista, escucha el CAN de TopWay ([TopWayCanProbe]) y pide mover las cosas del auto. */
+@Composable
+private fun ListenToCar() {
+    val context = LocalContext.current.applicationContext
+    DisposableEffect(Unit) {
+        TopWayCanProbe.start(context)
+        onDispose { TopWayCanProbe.stop() }
+    }
+    Label(stringResource(R.string.report_can_listen), Typography.small, LocalColors.current.textMuted)
 }
 
 /** Lo que eligió el usuario. */
@@ -345,7 +363,8 @@ private const val TAG = "Reports"
 private suspend fun reportInfo(context: Context, d: Dependencies): String {
     val layout = d.dashboard.describe()
     // El escáner solo si ya existe (abrir el Taller lo crea); si no, no se conecta nada por el reporte.
-    val obdInfo = (d.obdIfCreated()?.describe() ?: "OBD: sin abrir en esta sesión") + "\n" + reportExtras(d)
+    val obdLine = d.obdIfCreated()?.describe() ?: "OBD: sin abrir en esta sesión"
+    val extras = reportExtras(d)
     val pro = d.pro.isPro
     val lights = d.prefs.lightsKey?.let { "$it (prendidas = ${d.prefs.lightsOnValue})" }
     val theme = d.prefs.theme
@@ -353,12 +372,16 @@ private suspend fun reportInfo(context: Context, d: Dependencies): String {
     // Lo de la música que cambia en el hilo principal se copia aquí; lo que pregunta al sistema va en IO.
     val musicInfoLater = d.music.describeLater()
     val music = d.music
+    val voice = d.prefs.voiceGuide
+    val widgetsLater = HostWidgets.describeLater(d)
     return withContext(Dispatchers.IO) {
         // La música pregunta al PackageManager y a las sesiones: fuera del hilo principal. Su estado lo tocan los
         // avisos que llegan ahí; si cambia justo mientras se lee, el reporte va sin esa parte.
         val musicInfo = runCatching { musicInfoLater() }.getOrElse { "Música: no se pudo leer (${it.javaClass.simpleName})" }
         val silent = runCatching { music.silentSources() }.getOrDefault(emptyList())
-        systemInfo(context, pro, layout, lightsReport(context, lights, theme, night), musicInfo + "\n" + obdInfo, silent)
+        // Los mapas revisan su caché en disco: aquí, en IO (lo demás de sus listas son valores ya armados).
+        val obdInfo = obdLine + "\n" + extras(MapPacks.describe())
+        systemInfo(context, pro, layout, lightsReport(context, lights, theme, night), musicInfo + "\n" + obdInfo + "\n" + voiceInfo(context, voice) + "\n" + runCatching { widgetsLater() }.getOrElse { "Widgets de otras apps: no se pudo leer (${it.javaClass.simpleName})" }, silent)
     }
 }
 
@@ -394,12 +417,15 @@ private const val PHONE_REPORT_GAP_MS = 10_000L
  * Lo que va después de la línea del OBD: el celular (Ajustes → Celular; sin vínculo dice solo que no hay, sin armar el
  * enlace), el GPS (qué
  * proveedores escucha y su última falla), el clima guardado (de cuándo y por qué falló), las llantas (solo si su módulo
- * ya corre: el reporte no prende nada), Android Auto / CarPlay, las últimas teclas del volante y los autos instalados. Se arma en el hilo
- * principal (todo es memoria).
+ * ya corre: el reporte no prende nada), Android Auto / CarPlay, las últimas teclas del volante, los autos instalados y
+ * el último fallo al abrir una app (si hubo). Se lee en el hilo principal (todo es memoria); la línea de los mapas, que
+ * revisa su caché en disco, la pone quien llama desde IO.
  */
-private fun reportExtras(d: Dependencies): String = listOfNotNull(
-    d.phoneIfCreated()?.describe() ?: "Celular: sin vincular", projectionInfo(d), d.trip.describe(), MapPacks.describe(), d.weather.describe(), d.tpmsIfCreated()?.describe(), d.wheel.describe(), d.cars.describe(), d.updates?.describe(),
-).joinToString("\n")
+private fun reportExtras(d: Dependencies): (maps: String) -> String {
+    val before = listOf(d.phoneIfCreated()?.describe() ?: "Celular: sin vincular", projectionInfo(d), d.trip.describe())
+    val after = listOfNotNull(d.weather.describe(), d.tpmsIfCreated()?.describe(), d.wheel.describe(), d.cars.describe(), d.updates?.describe(), d.apps.describeOpenFailure())
+    return { maps -> (before + maps + after).joinToString("\n") }
+}
 
 /** Android Auto / CarPlay: la elegida en Ajustes → Apps (o automática) y la que se abre ahora (de la lista ya cargada). */
 private fun projectionInfo(d: Dependencies): String {
@@ -414,8 +440,8 @@ private fun volumeInfo(context: Context): String = runCatching {
     "Volumen: música ${audio.getStreamVolume(AudioManager.STREAM_MUSIC)}/${audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}, fijo=${if (audio.isVolumeFixed) "sí" else "no"}"
 }.getOrDefault("Volumen: ?")
 
-/** Datos técnicos de la pantalla para los reportes (equipo, Android, pantalla, acomodo [layout], luces y noche [lights], ubicación y si tiene Pro) más [musicInfo] y las apps [silent]. */
-private fun systemInfo(context: Context, pro: Boolean, layout: String, lights: String, musicInfo: String, silent: List<String>): String {
+/** Datos técnicos de la pantalla para los reportes (equipo, Android, pantalla, acomodo [layout], luces y noche [lights], ubicación y si tiene Pro) más [details] (música, OBD, extras y voz) y las apps [silent]. */
+private fun systemInfo(context: Context, pro: Boolean, layout: String, lights: String, details: String, silent: List<String>): String {
     val m = context.resources.displayMetrics
     return buildString {
         appendLine("LiteDash ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ${BuildConfig.CHANNEL}")
@@ -426,17 +452,21 @@ private fun systemInfo(context: Context, pro: Boolean, layout: String, lights: S
         appendLine(MainActivity.windowInfo)
         appendLine(layout)
         appendLine(BootLaunch.describe(context))
-        appendLine("Memoria: ${memoryBytes(context) / (1024 * 1024)} MB")
+        appendLine(AppHealth.describe(context))
         appendLine("CPU: ${Build.SUPPORTED_ABIS.joinToString()}")
         appendLine("Pantalla dividida: ${if (SplitScreen.supported()) "sí" else "no"}")
+        appendLine(FreeformSupport.describe(context))
+        AppWindow.describe()?.let(::appendLine)
         appendLine(volumeInfo(context))
         appendLine(SystemVolume.describe())
         appendLine("Código de desarrollador: ${if (pro) "sí" else "no"}")
         appendLine(lights)
         appendLine(locationInfo(context))
         appendLine(storageReport(context))
-        append(musicInfo)
+        append(details)
         SystemSource.describe(context)?.let { append("\n").append(it) }
+        CarBusProbe.describe(context)?.let { append("\n").append(it) }
+        TopWayCanProbe.describe()?.let { append("\n").append(it) }
         // Apps de fábrica sin receptor ni servicio: lo que dejan ver, para aprender a hablarles.
         for (pkg in silent) append("\nSin control $pkg:").append(AppProbe.describe(context, pkg).ifEmpty { " nada legible" })
     }

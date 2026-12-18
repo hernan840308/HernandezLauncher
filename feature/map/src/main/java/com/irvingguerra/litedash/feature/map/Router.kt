@@ -25,12 +25,14 @@ class Route(
     val limits: SpeedLimits = SpeedLimits.NONE,
     /** Lo que hay en el camino (altos, topes, radares, casetas), en orden; de las calles bajadas con marcas. */
     val alerts: List<RoadAlert> = emptyList(),
+    /** Cuántos carriles hay a lo largo de la ruta (de las calles bajadas; para pintarlos en la vista Auto). */
+    val lanes: RouteLanes = RouteLanes.NONE,
 ) {
     val pointCount get() = points.size / 2
 
     /** La misma ruta terminando a [m] metros del destino; [moved] = no termina en la calle más cercana a él. */
     internal fun walking(m: Double, moved: Boolean) =
-        Route(points, distanceM, seconds, mainRoad, maneuvers, atM, atS, online, m, moved || m >= WALK_REST_M, limits, alerts)
+        Route(points, distanceM, seconds, mainRoad, maneuvers, atM, atS, online, m, moved || m >= WALK_REST_M, limits, alerts, lanes)
 
     /** El rumbo con que sale la ruta (grados desde el norte; null si no se mueve): orienta el mapa antes de la primera lectura del GPS. */
     val startBearing: Float? get() {
@@ -39,10 +41,6 @@ class Route(
     }
 }
 
-/**
- * El límite de velocidad (km/h; 0 = la calle no lo dice) a lo largo de una ruta: desde [startsM] metros vale [kmh] hasta
- * el siguiente cambio. Sin cambios repetidos.
- */
 /** Qué hay en el camino: alto, tope (o reductor), radar de velocidad o caseta de cobro. */
 enum class AlertKind { STOP, BUMP, CAMERA, TOLL }
 
@@ -70,6 +68,10 @@ private const val MARK_POS_MAX = 65535.0
 /** Lo que una marca puede pasarse del final de su parte de la ruta (redondeos): se pega al final. */
 private const val MARK_SLACK_M = 2.0
 
+/**
+ * El límite de velocidad (km/h; 0 = la calle no lo dice) a lo largo de una ruta: desde [startsM] metros vale [kmh] hasta
+ * el siguiente cambio. Sin cambios repetidos.
+ */
 class SpeedLimits private constructor(private val startsM: DoubleArray, private val kmh: IntArray) {
     /** El límite a [m] metros de la salida (0 = no se sabe). */
     fun at(m: Double): Int {
@@ -131,6 +133,9 @@ class Router internal constructor(
     switchToDense: Boolean = true,
 ) {
     constructor(graph: RoadGraph) : this(graph, denseFits(graph.vertexCount), SPARSE_START)
+
+    /** ¿Se maneja por la izquierda? (Lo pone quien lo crea por el país de la región; o lo dice el mapa.) */
+    var leftHand = false
 
     private val room = Room()
     private val labels = Labels(graph.vertexCount, dense, sparseStart, switchToDense, room)
@@ -500,7 +505,11 @@ class Router internal constructor(
         if (atS[n - 1] > 0) for (i in 0 until n) atS[i] *= seconds / atS[n - 1]
         // El límite de cada tramo desde donde empieza (en metros de la ruta, ya ajustados al total).
         val limits = SpeedLimits.of(DoubleArray(segs.size) { atM[segs[it].start.coerceIn(0, n - 1)] }, IntArray(segs.size) { graph.maxKmh(segs[it].edge) })
-        return Route(points, meters, seconds, main, maneuvers(points, segs, atM), atM, atS, limits = limits, alerts = alerts(segs, atM, meters))
+        val lanes = RouteLanes.of(DoubleArray(segs.size) { atM[segs[it].start.coerceIn(0, n - 1)] }, IntArray(segs.size) { lanesOf(segs[it]) })
+        return Route(
+            points, meters, seconds, main, maneuvers(points, segs, atM), atM, atS, limits = limits, alerts = alerts(segs, atM, meters),
+            lanes = lanes,
+        )
     }
 
     /** La ruta que no sale del tramo de [a]: se recorre de [a] hacia su cruce de llegada si [toward]. */
@@ -553,8 +562,25 @@ class Router internal constructor(
     private fun maneuvers(points: IntArray, segs: List<Seg>, atM: DoubleArray): List<Maneuver> {
         val out = ArrayList<Maneuver>()
         out += Maneuver(ManeuverType.DEPART, 0f, graph.name(segs[0].edge), 0, 0.0)
-        for (k in 1 until segs.size) {
+        var k = 0
+        while (++k < segs.size) {
             val s = segs[k]
+            // Una glorieta: una sola indicación al entrar («toma la salida N») y nada dentro ni al salir (#125).
+            if (graph.roundabout(s.edge)) {
+                if (graph.roundabout(segs[k - 1].edge)) continue
+                // Si la ruta termina dentro del anillo (el destino está en la glorieta) no hay salida que contar: se avisa
+                // al entrar con «Entra a la glorieta» y lo de dentro se salta solo (auditoría 1.12.1, 11-A1).
+                val exitK = (k + 1 until segs.size).firstOrNull { !graph.roundabout(segs[it].edge) }
+                if (exitK == null) {
+                    out += Maneuver(ManeuverType.ROUNDABOUT, 0f, "", s.start, atM[s.start], Maneuver.EXIT_INSIDE)
+                    continue
+                }
+                val exit = (k + 1..exitK).count { exitsAt(segs[it].via) }
+                val turn = turnBetween(points, s.start, segs[exitK].start)
+                out += Maneuver(ManeuverType.ROUNDABOUT, turn, graph.name(segs[exitK].edge), s.start, atM[s.start], exit)
+                k = exitK
+                continue
+            }
             val j = s.start
             val before = graph.name(segs[k - 1].edge)
             val name = graph.name(s.edge)
@@ -574,28 +600,64 @@ class Router internal constructor(
                 name.isNotEmpty() -> ManeuverType.STRAIGHT
                 else -> null
             } ?: continue
-            out += Maneuver(type, turn, name, j, atM[j])
+            out += Maneuver(type, turn, name, j, atM[j], lanes = laneGuide(type, segs[k - 1]), sign = signOf(s))
         }
         val last = points.size / 2 - 1
         out += Maneuver(ManeuverType.ARRIVE, 0f, "", last, atM[last])
         return out
     }
 
-    /** Cuánto se da vuelta en el punto [j] (grados, + a la derecha): rumbo de unos 15 m antes contra unos 15 m después. */
-    private fun turnAngle(points: IntArray, j: Int): Float {
+    /** Cuántos carriles tiene el tramo de la ruta [s] en el sentido en que se maneja; sin dato, los de su clase ([CLASS_LANES]). */
+    private fun lanesOf(s: Seg): Int =
+        graph.laneCount(s.edge, s.forward).let { n ->
+            // Más de los que caben en la fila: mejor nada que pintar de menos.
+            if (n > MAX_LANES) 0 else n.takeIf { it >= 1 } ?: CLASS_LANES.getOrElse(graph.roadClass(s.edge)) { 1 }
+        }
+
+    /** Los carriles al llegar por [before] a una vuelta [type]: con las flechas del mapa o deducidos (ver [LaneGuide.of]). */
+    private fun laneGuide(type: ManeuverType, before: Seg): LaneGuide? {
+        val arrows = LaneTurn.parse(graph.laneTurns(before.edge, before.forward))
+        // Todos sirven: la fila no dice nada (igual que con la ruta en línea).
+        return LaneGuide.of(type, arrows, LaneSource.MAP, lanesOf(before), leftHand || graph.leftHand)?.takeUnless { it.all }
+    }
+
+    /**
+     * El letrero al entrar al tramo [s]: el número de la salida (del cruce, `motorway_junction`) y la carretera y el lugar
+     * a donde lleva (del tramo, `destination`). Solo al entrar a una autopista, troncal o salida (`*_link`): la marca de
+     * salida es del cruce y también la pasa quien sigue por la autopista o da vuelta a otra calle.
+     */
+    private fun signOf(s: Seg): ExitSign? {
+        if (graph.roadClass(s.edge) !in SIGN_CLASSES) return null
+        val exit = graph.exitAt(s.via).split('\u001f')
+        // El número es de la salida que se toma: solo al entrar a la rampa, no al seguir por la autopista en ese cruce.
+        val number = if (graph.roadClass(s.edge) in LINK_CLASSES) exit[0].trim() else ""
+        val (ref, to) = graph.destination(s.edge)
+        val sign = ExitSign(number, ref.trim(), to.ifEmpty { exit.getOrElse(1) { "" } }.trim())
+        return sign.takeUnless { it.empty }
+    }
+
+    /** ¿En el cruce [v] de una glorieta se puede salir de ella (alguna calle que no es la glorieta deja salir)? */
+    private fun exitsAt(v: Int): Boolean {
+        if (v < 0) return false
+        return (graph.firstHalf(v) until graph.firstHalf(v + 1)).any { graph.canLeave(it) && !graph.roundabout(graph.halfEdge(it)) }
+    }
+
+    /** Cuánto se gira de entrar en el punto [inAt] a salir en el [outAt] (grados, + a la derecha), a unos 15 m de cada uno. */
+    private fun turnBetween(points: IntArray, inAt: Int, outAt: Int): Float {
         val n = points.size / 2
-        var a = j - 1
-        while (a > 0 && flatMeters(points, a, j) < TURN_LOOK_M) a--
-        var b = j + 1
-        while (b < n - 1 && flatMeters(points, j, b) < TURN_LOOK_M) b++
+        var a = inAt - 1
+        while (a > 0 && flatMeters(points, a, inAt) < TURN_LOOK_M) a--
+        var b = outAt + 1
+        while (b < n - 1 && flatMeters(points, outAt, b) < TURN_LOOK_M) b++
         if (a < 0 || b >= n) return 0f
-        val inB = bearing(points, a, j)
-        val outB = bearing(points, j, b)
-        var d = outB - inB
+        var d = bearing(points, outAt, b) - bearing(points, a, inAt)
         while (d > 180) d -= 360
         while (d < -180) d += 360
         return d.toFloat()
     }
+
+    /** Cuánto se da vuelta en el punto [j] (grados, + a la derecha): rumbo de unos 15 m antes contra unos 15 m después. */
+    private fun turnAngle(points: IntArray, j: Int): Float = turnBetween(points, j, j)
 
     /**
      * Los puntos de forma del tramo de [s] entre [fromM] y [toM] metros desde su cruce de salida (en ese orden: si
@@ -635,6 +697,15 @@ class Router internal constructor(
 
         /** Lo que cuesta (segundos) salir en sentido contrario a tu rumbo: dar una vuelta en U o rodear la manzana. */
         private const val UTURN_S = 60f
+
+        /** Carriles por sentido que se suponen por clase cuando el mapa no dice (autopista, troncal y primaria: 2). */
+        private val CLASS_LANES = intArrayOf(2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+
+        /** Clases con letrero de salida: autopista, troncal y las salidas (`*_link`). */
+        private val SIGN_CLASSES = setOf(0, 1, 8, 9, 10, 11, 12)
+
+        /** Las salidas y entradas (`*_link`): solo ahí el letrero lleva el número de la salida. */
+        private val LINK_CLASSES = 8..12
 
         /** km/h por clase (el orden de CLASSES en armar_mapa.py), para calles de México sin velocidad marcada. */
         private val CLASS_KMH = intArrayOf(95, 75, 55, 45, 38, 32, 25, 12, 55, 45, 35, 30, 28, 25, 12)
@@ -955,9 +1026,24 @@ enum class ManeuverType { DEPART, STRAIGHT, SLIGHT_LEFT, LEFT, SHARP_LEFT, SLIGH
 /**
  * Una vuelta de la ruta: su tipo, cuánto se gira ([angle], grados, + a la derecha, para dibujar la flecha), la calle a la
  * que se entra ([road], "" sin nombre), en qué punto de la ruta está y a cuántos metros de la salida. En una glorieta
- * ([ManeuverType.ROUNDABOUT]), [exit] = qué salida se toma (1 = la primera; 0 = no se sabe).
+ * ([ManeuverType.ROUNDABOUT]), [exit] = qué salida se toma (1 = la primera; 0 = no se sabe; [EXIT_INSIDE] = la ruta
+ * termina dentro de la glorieta).
  */
-class Maneuver(val type: ManeuverType, val angle: Float, val road: String, val point: Int, val atM: Double, val exit: Int = 0)
+class Maneuver(
+    val type: ManeuverType, val angle: Float, val road: String, val point: Int, val atM: Double, val exit: Int = 0,
+    /** Los carriles al llegar y cuáles sirven (null = nada que mostrar). */
+    val lanes: LaneGuide? = null,
+    /** El letrero de la salida (autopista) a la que se entra; null = no trae. */
+    val sign: ExitSign? = null,
+) {
+    /** La misma vuelta en otro punto de la ruta (al redondear las esquinas cambian los índices). */
+    internal fun at(point: Int, atM: Double) = Maneuver(type, angle, road, point, atM, exit, lanes, sign)
+
+    companion object {
+        /** [exit] de una glorieta donde está el destino: no se sale de ella. */
+        const val EXIT_INSIDE = -1
+    }
+}
 
 /** Metros entre los puntos [i] y [j] de [points] (pares lat, lon en millonésimas), en plano (tramos cortos). */
 internal fun flatMeters(points: IntArray, i: Int, j: Int): Double {

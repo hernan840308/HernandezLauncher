@@ -55,4 +55,26 @@
     <string name="phone_job_unexpected">L\'écran n\'a pas demandé ce fichier</string>
     <string name="phone_job_busy">L\'écran télécharge autre chose ; réessayez dans un instant</string>
     <string name="phone_job_install_failed">L\'écran n\'a pas pu l\'installer</string>
+    <string name="tile_phone_screen">Écran du téléphone</string>
+    <string name="tile_phone_screen_help">Ce qui est sur votre téléphone, via LiteDash Connect. Lecture seule</string>
+    <string name="phone_screen_pair">Associez votre téléphone dans Paramètres → Téléphone</string>
+    <string name="phone_screen_offline">Ouvrez LiteDash Connect sur votre téléphone</string>
+    <string name="phone_screen_update">Mettez à jour LiteDash Connect pour le voir ici</string>
+    <string name="phone_screen_start">Touchez « Show » dans LiteDash Connect</string>
+    <string name="phone_screen_loading">Connexion…</string>
+    <string name="phone_screen_notice">Utilisez-le pour les cartes et la musique</string>
+    <string name="option_phone_screen_view">Image</string>
+    <string name="option_phone_screen_fit">Entière</string>
+    <string name="option_phone_screen_fill">Remplir le widget</string>
+    <string name="tile_app_window">Appli en fenêtre</string>
+    <string name="tile_app_window_help">Waze, Maps ou n\'importe quelle appli, en direct dans le widget. Votre écran doit autoriser les fenêtres de forme libre</string>
+    <string name="app_window_open">Touchez pour ouvrir %1$s</string>
+    <string name="app_window_failed">%1$s ne s\'est pas ouvert en fenêtre. Touchez pour réessayer</string>
+    <string name="app_window_outside">%1$s était déjà ouvert. Fermez-le dans Récents et touchez ici</string>
+    <string name="app_window_busy">Cette page a déjà une appli en fenêtre</string>
+    <string name="app_window_small">Agrandissez le widget</string>
+    <string name="app_window_off_title">Les fenêtres de forme libre sont désactivées sur votre écran</string>
+    <string name="app_window_off_steps">Dans Options pour les développeurs, activez « Activer les fenêtres de forme libre » et redémarrez l\'écran</string>
+    <string name="app_window_developer">Options pour les développeurs</string>
+    <string name="app_window_try">Essayer quand même</string>
 </resources>

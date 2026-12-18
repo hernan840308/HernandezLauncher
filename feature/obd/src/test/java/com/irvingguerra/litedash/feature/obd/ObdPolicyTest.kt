@@ -1,6 +1,9 @@
 package com.irvingguerra.litedash.feature.obd
 
+import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -153,5 +156,69 @@ class ObdPolicyTest {
         q.close()
         assertTrue(done.await(2, TimeUnit.SECONDS))
         assertNull(got)
+    }
+
+    /** Adaptador falso: anota cada comando y contesta con [answer]. */
+    private class Scripted(private val answer: (String) -> String) : ElmLink {
+        val sent = mutableListOf<String>()
+        private var reply = ByteArrayInputStream(ByteArray(0))
+        private val line = StringBuilder()
+        override val input = object : InputStream() {
+            override fun read() = reply.read()
+            override fun available() = reply.available()
+        }
+        override val output = object : OutputStream() {
+            override fun write(b: Int) {
+                if (b != '\r'.code) return run { line.append(b.toChar()) }
+                val cmd = line.toString().also { line.clear() }
+                sent += cmd
+                reply = ByteArrayInputStream(answer(cmd).toByteArray())
+            }
+        }
+        override fun close() {}
+    }
+
+    /**
+     * Issue #82 (y reportes 002D43, 6E75BB, 3178B8): un Renegade/Patriot (VIN «ZAC…» o «1C4…») cuyo módulo de llantas
+     * no contesta ninguna receta. Cada búsqueda prueba todas y deja el motor como estaba ([RESTORE_ENGINE]); entre
+     * búsquedas se espera, y a la tercera queda [FactoryTires.Unsupported] sin volver a preguntar.
+     */
+    @Test fun issue82_moduleThatNeverAnswersEndsUnsupportedAfterThreeSearches() {
+        val link = Scripted { cmd -> if (cmd.startsWith("AT")) "OK\r>" else "NO DATA\r>" }
+        val elm = Elm327(link)
+        // Lo mismo que ObdRepository.readTires: una receta vale si su módulo contestó a todas sus peticiones.
+        fun searchFindsNothing(vin: String): Boolean = ordered(vin, bodyNetwork = false).none { p ->
+            val replies = elm.module(p.setup, p.requests, RESTORE_ENGINE)
+            assertEquals(p.id, RESTORE_ENGINE, link.sent.takeLast(RESTORE_ENGINE.size))
+            replies.size >= p.requests.size && replies.all { it != null }
+        }
+        for (vin in listOf("ZACCJABT0FPB00000", "1C4NJRBB0GD000000")) {
+            var searches = 0
+            var since = Long.MAX_VALUE
+            val verdicts = mutableListOf<FactoryTires>()
+            repeat(ObdTiming.TIRE_SEARCHES) {
+                assertNull(tireSearchGate(searches, since))
+                searches++
+                assertTrue(searchFindsNothing(vin))
+                verdicts += tireSearchFailed(searches)
+                // Recién buscó: aún no toca otra (se contesta lo mismo que dio la búsqueda).
+                assertEquals(tireSearchFailed(searches), tireSearchGate(searches, 0L))
+                since = ObdTiming.TIRE_SEARCH_GAP_MS
+            }
+            assertEquals(listOf(FactoryTires.Waiting, FactoryTires.Waiting, FactoryTires.Unsupported), verdicts)
+            // Ya no se busca más en esta conexión, pase el tiempo que pase.
+            assertEquals(FactoryTires.Unsupported, tireSearchGate(searches, Long.MAX_VALUE))
+        }
+        assertEquals("ATSH7DF", RESTORE_ENGINE.first())
+    }
+
+    /** Auditoría 1.12.1: un motor en 29 bits sin receta no alterna entre «no la da» y «Buscando». */
+    @Test fun wideEngineWithoutRecipeIsFinalOnceTheVinIsKnown() {
+        // Con VIN: definitivo, y con la cuenta llena la compuerta contesta lo mismo pase el tiempo que pase.
+        assertEquals(FactoryTires.Unsupported, wideWithoutRecipe(vinKnown = true, searches = 1))
+        assertEquals(FactoryTires.Unsupported, tireSearchGate(ObdTiming.TIRE_SEARCHES, 0L))
+        // Sin VIN aún puede ser un Renegade: es una búsqueda sin respuesta más.
+        assertEquals(FactoryTires.Waiting, wideWithoutRecipe(vinKnown = false, searches = 1))
+        assertEquals(FactoryTires.Unsupported, wideWithoutRecipe(vinKnown = false, searches = ObdTiming.TIRE_SEARCHES))
     }
 }

@@ -16,10 +16,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -51,7 +53,11 @@ class MainActivity : ComponentActivity() {
         val theme = dependencies.prefs.theme
         edgeToEdge(if (theme == ThemeMode.SUN || theme == ThemeMode.SYSTEM) isSystemNight() else theme == ThemeMode.DARK)
         setContent {
-            LiteDashContent(dependencies, revision.intValue) { Home(dependencies, revision.intValue, homePressed.intValue) }
+            LiteDashContent(dependencies, revision.intValue) {
+                // La barra y el cajón viven en el inicio: solo aquí se siguen los avisos para sus insignias.
+                FollowNotificationBadges(dependencies.prefs)
+                Home(dependencies, revision.intValue, homePressed.intValue)
+            }
         }
         // AI Taller: arranca la captura y la cola local (idempotente; respeta el interruptor
         // y solo conecta si hay adaptador y el módulo OBD está prendido).
@@ -111,7 +117,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) homePressed.intValue++
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            homePressed.intValue++
+            AppWindow.homePressed()
+        }
         if (intent.action == Intent.ACTION_VIEW) PlaceRequests.fromGeo(intent.data)
     }
 
@@ -127,11 +136,26 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (visibleWindows++ == 0) (application as LiteDashApp).phoneIfCreated()?.visible(true)
+        HostWidgets.visibility(true)
     }
 
     override fun onStop() {
         super.onStop()
         if (--visibleWindows == 0) (application as LiteDashApp).phoneIfCreated()?.visible(false)
+        HostWidgets.visibility(visibleWindows > 0)
+    }
+
+    // La pantalla de configuración de un widget de otra app regresa aquí (Android la abre con startIntentSenderForResult,
+    // que no pasa por los lanzadores de Compose). Si Android cerró LiteDash mientras tanto, lo pendiente está guardado.
+    @Deprecated("Solo para la configuración de los widgets de otras apps")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        when (requestCode) {
+            HostWidgets.REQUEST_CONFIGURE -> HostWidgets.configured(dependencies, resultCode == RESULT_OK)
+            // El widget ya puesto se redibuja solo con lo nuevo.
+            HostWidgets.REQUEST_RECONFIGURE -> Unit
+            else -> super.onActivityResult(requestCode, resultCode, data)
+        }
     }
 
     override fun onResume() {
@@ -156,6 +180,13 @@ class MainActivity : ComponentActivity() {
         inFront = false
     }
 
+    // Android 10+: con una app en ventana encima ([AppWindow]) LiteDash sigue a la vista y reanudado, pero ya no es el de arriba.
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        topResumed = isTopResumedActivity
+        AppWindow.onTop(isTopResumedActivity)
+    }
+
     companion object {
         /** Cuántas [MainActivity] se ven ahora (onStart/onStop; solo en el hilo principal). */
         private var visibleWindows = 0
@@ -165,6 +196,10 @@ class MainActivity : ComponentActivity() {
 
         /** LiteDash está al frente (para no traerlo de nuevo si ya lo está). */
         @Volatile var inFront = false
+            private set
+
+        /** LiteDash es la actividad de arriba (Android 10+; antes no se sabe y queda en false). */
+        @Volatile var topResumed = false
             private set
 
         /** El tamaño de la ventana y lo que ocupan las barras del sistema, la última vez que se midió (para los reportes). */
@@ -240,6 +275,14 @@ internal fun ComponentActivity.LiteDashContent(d: Dependencies, revision: Int, c
     val hideStatusBar = d.prefs.hideStatusBar
     LaunchedEffect(hideStatusBar, revision) { applyStatusBar(window, hideStatusBar) }
     ApplyBrightness(d.prefs, night, revision)
+    // «Mantener la pantalla encendida»: solo la bandera de esta ventana (sin permiso ni wakelock); vale mientras se ve.
+    if (d.prefs.keepScreenOn) {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            view.keepScreenOn = true
+            onDispose { view.keepScreenOn = false }
+        }
+    }
     // La piel de las tarjetas (lisas o de vidrio) vale para toda la app; el inicio le suma tu fondo desenfocado.
     val look = remember(d.prefs.cardStyle, d.prefs.cardOpacity, d.prefs.glassDepth) { CardLook(d.prefs.cardStyle, d.prefs.cardOpacity, depth = d.prefs.glassDepth) }
     LiteDashTheme(dark = dark, scale = d.prefs.scale, accent = d.prefs.accentColor, cards = d.prefs.cardColor) {

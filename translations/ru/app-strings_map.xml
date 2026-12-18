@@ -3,6 +3,14 @@
     <string name="tile_map">Карта</string>
     <string name="tile_map_help">OpenStreetMap с твоим местоположением · GPS только пока карта на экране</string>
     <string name="map_waiting">Ищем, где ты…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Ищем, где ты… (%1$d спутник)</item>
+        <item quantity="few">Ищем, где ты… (%1$d спутника)</item>
+        <item quantity="many">Ищем, где ты… (%1$d спутников)</item>
+        <item quantity="other">Ищем, где ты… (%1$d спутника)</item>
+    </plurals>
+    <string name="map_location_off">Геолокация Android выключена: включи её, чтобы карта нашла тебя.</string>
+    <string name="map_precise_missing">Нет точного местоположения: с приблизительным карта может тебя не найти.</string>
     <string name="map_customize">Настроить карту</string>
     <string name="map_orientation">Ориентация</string>
     <string name="map_north">Авто</string>
@@ -23,6 +31,8 @@
     <string name="map_palette_custom">Свой цвет</string>
     <string name="map_route_flow">Анимировать маршрут</string>
     <string name="map_route_flow_help">Стрелки маршрута движутся в сторону движения. На экранах с малым объёмом памяти они неподвижны.</string>
+    <string name="map_cross">Пересекаемые улицы</string>
+    <string name="map_cross_help">Названия улиц, которые вы скоро пересечёте, на карте во время езды. Берутся из ваших офлайн-карт.</string>
     <string name="map_offline">Офлайн</string>
     <string name="map_offline_help">Сохрани карту района, чтобы видеть её без интернета. Для поиска и маршрутов скачай свой регион.</string>
     <string name="map_offline_here">Твой район</string>
@@ -67,6 +77,9 @@
     <string name="map_offline_by_state">По региону</string>
     <string name="map_offline_by_zone">По району</string>
     <string name="map_request_country">Нет вашей страны? Запросите её</string>
+    <string name="map_pack_no_match">Не нашли «%1$s». Попробуй название своего региона или страны.</string>
+    <string name="map_request_found">Уже есть в LiteDash, запрашивать не нужно:</string>
+    <string name="map_request_see_states">Посмотреть регионы</string>
     <string name="search_hint">Куда едем?</string>
     <string name="search_clear">Очистить</string>
     <string name="search_recent">Недавние</string>
@@ -200,6 +213,7 @@
     <string name="guide_view_car">Вид с машиной</string>
     <string name="guide_roundabout">На кольце съезд %1$d</string>
     <string name="guide_roundabout_onto">На кольце съезд %1$d на %2$s</string>
+    <string name="guide_roundabout_enter">Въезжайте на кольцо</string>
     <string name="map_you">Твоё положение</string>
     <string name="map_you_arrow">Стрелка</string>
     <string name="map_you_car">Твоя машина</string>
@@ -213,20 +227,36 @@
     <string name="speed_alert_off">Никогда</string>
     <string name="speed_alert_at">На пределе</string>
     <string name="speed_beep">Сигнал при превышении</string>
-    <string name="speed_beep_help">Один сигнал, когда знак станет красным, и ещё каждые 5 секунд, если едете на %1$s быстрее.</string>
+    <string name="speed_beep_help">Один сигнал, когда знак станет красным, и ещё каждые 5 секунд, если едете ещё на %1$s быстрее.</string>
+    <string name="speed_beep_test">Проверить сигнал</string>
+    <string name="speed_beep_path">Сигнал звучит через</string>
+    <string name="speed_beep_path_help">Если его не слышно поверх штатного радио, выберите «Навигация».</string>
+    <string name="speed_beep_quiet">Заглушить повторные сигналы через</string>
+    <string name="speed_beep_keep">Продолжать сигналить</string>
     <string name="speed_limit_sign">Ограничение скорости: %1$s</string>
     <string name="road_alerts_title">Предупреждения в пути</string>
     <string name="road_alerts_help">Во время навигации предупреждает о том, что впереди на маршруте, по твоим загруженным картам.</string>
     <string name="road_alert_stop">Знаки «Стоп»</string>
     <string name="road_alert_bump">Лежачие полицейские</string>
     <string name="road_alert_camera">Камеры скорости</string>
-    <string name="road_alert_camera_help">В некоторых странах предупреждения о камерах запрещены: проверь перед включением.</string>
+    <string name="road_alert_camera_help">Камеры видны и на карте, а с включёнными голосовыми подсказками о них сообщается даже без маршрута. В некоторых странах предупреждения о камерах запрещены: проверь перед включением.</string>
     <string name="road_alert_toll">Пункты оплаты</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">ОПЛАТА</string>
     <string name="voice_guide">Голосовые подсказки</string>
     <string name="voice_guide_help">Голосом вашего экрана сообщает о поворотах, прибытии и предупреждениях на дороге, приглушая музыку, пока говорит.</string>
     <string name="voice_guide_on">Говорить при ведении</string>
+    <string name="guide_lanes">Полосы</string>
+    <string name="guide_lanes_help">Перед каждым поворотом показывает, в какой полосе ехать, и указатели съездов. Данные берутся из скачанных карт и онлайн-маршрута; где на карте нет стрелок, полоса определяется по повороту.</string>
+    <string name="guide_lanes_on">Показывать полосы</string>
+    <string name="guide_exit_number">Съезд %1$s</string>
+    <string name="guide_lanes_keep_right">держитесь правой полосы</string>
+    <string name="guide_lanes_keep_left">держитесь левой полосы</string>
+    <string name="guide_lanes_keep_right_n">держитесь правых полос (%1$d)</string>
+    <string name="guide_lanes_keep_left_n">держитесь левых полос (%1$d)</string>
+    <string name="voice_guide_no_engine">На вашем экране не установлен синтезатор речи, поэтому ведение не может говорить. Установите его (например, Speech Services by Google) и выберите в Android.</string>
+    <string name="voice_guide_engine_settings">Настройки голоса Android</string>
+    <string name="voice_guide_test">Проверить голос</string>
     <string name="voice_in_m">Через %1$d метров</string>
     <string name="voice_in_km">Через %1$s километра</string>
     <string name="voice_in_ft">Через %1$d футов</string>
@@ -235,4 +265,5 @@
     <string name="voice_alert_bump">Впереди лежачий полицейский</string>
     <string name="voice_alert_camera">Впереди камера скорости</string>
     <string name="voice_alert_toll">Впереди пункт оплаты</string>
+    <string name="offline_delete_failed">Не удалось удалить. Освободите место на экране и попробуйте ещё раз.</string>
 </resources>

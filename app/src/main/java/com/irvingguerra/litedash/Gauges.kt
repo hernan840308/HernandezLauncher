@@ -12,6 +12,7 @@ import com.irvingguerra.litedash.core.vehicle.watch
 import com.irvingguerra.litedash.feature.car.CarStill
 import com.irvingguerra.litedash.feature.obd.CHARGING_MAX_V
 import com.irvingguerra.litedash.feature.obd.HOT_COOLANT_C
+import com.irvingguerra.litedash.feature.obd.ObdRepository
 import com.irvingguerra.litedash.feature.obd.ObdState
 import com.irvingguerra.litedash.feature.obd.RESTING_MIN_V
 import java.util.Locale
@@ -112,6 +113,8 @@ class GaugeSpec(
     val red: Float? = null,
     /** En unidades de EE. UU., un rango propio con números redondos (convertido tal cual salían 12, 24, 35…). */
     val imperial: ImperialScale? = null,
+    /** Las marcas van en miles (las rpm: «8» por 8000). */
+    val thousands: Boolean = false,
 ) {
     /** Hasta dónde llega el arco (unidad del bus) con estas unidades. */
     fun maxFor(units: UnitChoice) = imperial?.takeIf { units.miles }?.max ?: max
@@ -128,7 +131,7 @@ class GaugeSpec(
     /** El número de la marca [i], en la unidad que se ve (las rpm en miles). */
     fun label(i: Int, units: UnitChoice, locale: Locale): String {
         val max = maxFor(units)
-        val v = shown(min + (max - min) * i / ticksFor(units), units).let { if (shown(max, units) >= 1000f) it / 1000f else it }
+        val v = shown(min + (max - min) * i / ticksFor(units), units).let { if (thousands) it / 1000f else it }
         // Un cero con error de redondeo (-0.000001) no sale como "-0".
         return String.format(locale, "%.0f", if (kotlin.math.abs(v) < 0.5f) 0f else v)
     }
@@ -137,15 +140,14 @@ class GaugeSpec(
 /** El rango en millas de un medidor: hasta [max] (unidad del bus) en [ticks] marcas. */
 class ImperialScale(val max: Float, val ticks: Int)
 
-// km/l → millas por galón y litros → galones (EE. UU.).
+// km/l → millas por galón.
 private const val MPG_PER_KML = 2.352f
-private const val GAL_PER_L = 0.2642f
 
 val GaugeSpecs = listOf(
     GaugeSpec(
         Signal.RPM, R.string.gauge_rpm, null, Icons.tachometer, ticks = 8,
         shown = { v, _ -> v }, unit = { R.string.unit_rpm }, decimals = 0,
-        min = 0f, max = 8000f, warning = { it >= 6500f }, red = 6500f,
+        min = 0f, max = 8000f, warning = { it >= 6500f }, red = 6500f, thousands = true,
     ),
     GaugeSpec(
         Signal.COOLANT, R.string.gauge_coolant, R.string.gauge_coolant_tag, Icons.thermometer, ticks = 9,
@@ -154,7 +156,8 @@ val GaugeSpecs = listOf(
     ),
     GaugeSpec(
         Signal.FUEL, R.string.gauge_fuel, R.string.gauge_fuel_tag, Icons.fuel, ticks = 4,
-        shown = { v, _ -> v }, unit = { R.string.unit_percent }, decimals = 0,
+        // En % o, con el tamaño del tanque, un estimado en litros o galones (D#120); el arco sigue en %.
+        shown = ::fuelShown, unit = { if (it.fuelTankL <= 0f) R.string.unit_percent else if (it.miles) R.string.unit_gal else R.string.unit_l }, decimals = 0,
         min = 0f, max = 100f, warning = { it <= 12f },
     ),
     GaugeSpec(
@@ -166,6 +169,12 @@ val GaugeSpecs = listOf(
         Signal.CONSUMPTION, R.string.gauge_consumption, R.string.gauge_consumption_tag, Icons.drop, ticks = 6,
         shown = { v, u -> if (u.miles) v * MPG_PER_KML else v }, unit = { if (it.miles) R.string.unit_mpg else R.string.unit_kml }, decimals = 1,
         // 0–70 mpg de 10 en 10.
+        min = 0f, max = 30f, imperial = ImperialScale(70f / MPG_PER_KML, 7),
+    ),
+    // El promedio del viaje en curso: igual que el instantáneo (unidades, marcas y rango).
+    GaugeSpec(
+        Signal.TRIP_CONSUMPTION, R.string.gauge_trip_consumption, R.string.gauge_trip_consumption_tag, Icons.drop, ticks = 6,
+        shown = { v, u -> if (u.miles) v * MPG_PER_KML else v }, unit = { if (it.miles) R.string.unit_mpg else R.string.unit_kml }, decimals = 1,
         min = 0f, max = 30f, imperial = ImperialScale(70f / MPG_PER_KML, 7),
     ),
     GaugeSpec(
@@ -194,6 +203,9 @@ val GaugeSpecs = listOf(
 
 fun gaugeOf(signal: String) = GaugeSpecs.firstOrNull { it.signal == signal }
 
+/** ¿Este auto da lo que hace falta para el medidor? El consumo del viaje sale de lo mismo que el instantáneo. */
+fun ObdRepository.canShow(signal: String) = canRead(if (signal == Signal.TRIP_CONSUMPTION) Signal.CONSUMPTION else signal)
+
 /**
  * Pieza "Medidor": un dato del auto por OBD (el que guarda [signal]). Vacía invita a
  * elegir; sin adaptador lleva al Taller; si el auto no da ese dato, lo dice.
@@ -209,7 +221,7 @@ fun GaugeTile(d: Dependencies, signal: String, look: GaugeLook, onPick: () -> Un
         val note = stringResource(if (obd?.state == ObdState.CONNECTING) R.string.obd_connecting_short else R.string.gauge_no_obd)
         return SpecGaugeCard(spec, null, d.prefs.units, look, d.prefs.carColor, onClick = onWorkshop, note = note)
     }
-    if (!obd.canRead(spec.signal)) return SpecGaugeCard(spec, null, d.prefs.units, look, d.prefs.carColor, onClick = onPick, note = stringResource(R.string.gauge_no_data))
+    if (!obd.canShow(spec.signal)) return SpecGaugeCard(spec, null, d.prefs.units, look, d.prefs.carColor, onClick = onPick, note = stringResource(R.string.gauge_no_data))
     val value = d.bus.watch(spec.signal)
     // Un toque cambia qué dato muestra.
     SpecGaugeCard(spec, value, d.prefs.units, look, d.prefs.carColor, onClick = onPick)
@@ -237,8 +249,13 @@ fun SpecGaugeCard(spec: GaugeSpec, value: Float?, units: UnitChoice, look: Gauge
         warning = value != null && spec.warning(value),
         onClick = onClick,
         title = stringResource(spec.name),
+        // Los dos consumos se ven iguales: sin la etiqueta no sabrías cuál es cuál.
+        tagBeside = note == null && spec.signal in TAGGED_BESIDE,
     )
 }
+
+/** Medidores que siempre dicen su etiqueta, aunque sea junto a la unidad. */
+internal val TAGGED_BESIDE = setOf(Signal.CONSUMPTION, Signal.TRIP_CONSUMPTION)
 
 /** El número como se lee en la tarjeta (sin unidad). */
 fun gaugeText(spec: GaugeSpec, value: Float, units: UnitChoice, locale: Locale): String =

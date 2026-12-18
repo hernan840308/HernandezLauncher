@@ -27,9 +27,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +58,7 @@ import com.irvingguerra.litedash.core.ui.Icons
 import com.irvingguerra.litedash.core.ui.Label
 import com.irvingguerra.litedash.core.ui.LocalColors
 import com.irvingguerra.litedash.core.ui.Radius
+import com.irvingguerra.litedash.core.ui.Segmented
 import com.irvingguerra.litedash.core.ui.SwitchRow
 import com.irvingguerra.litedash.core.ui.TextInput
 import com.irvingguerra.litedash.core.ui.Typography
@@ -166,8 +169,12 @@ internal fun Workshop(d: Dependencies, onTires: () -> Unit) {
         tab == ADAPTER_TAB -> {
             Connection(d, permitted) { permitted = it }
             alerts()
+            FuelCard(d.prefs)
             AccelTimerCard(d)
             TripsCard(d)
+            EngineHoursCard(d)
+            // Debajo del horómetro: al prenderlo, su botón aparece justo aquí, a la vista.
+            TopCarDataCard(d.prefs)
         }
         // AI Taller se puede configurar aunque el adaptador no esté conectado.
         tab == AI_TALLER_TAB -> TallerCloudSettings(d)
@@ -190,6 +197,51 @@ internal fun Workshop(d: Dependencies, onTires: () -> Unit) {
         else -> LiveCharts(d)
     }
 }
+
+/**
+ * Cómo se ve la gasolina (D#120): el % que da el auto (de fábrica) o un estimado en litros (galones con unidades
+ * de EE. UU.) con el tamaño del tanque. Sin tamaño válido sigue en %. El tanque se guarda en litros.
+ */
+@Composable
+private fun FuelCard(prefs: Preferences) {
+    val c = LocalColors.current
+    val miles = prefs.units.miles
+    SettingsCard(stringResource(R.string.gauge_fuel)) {
+        Segmented(
+            listOf(
+                FuelShow.PERCENT to stringResource(R.string.fuel_percent),
+                FuelShow.VOLUME to stringResource(if (miles) R.string.fuel_gallons else R.string.fuel_liters),
+            ),
+            prefs.fuelShow,
+            { prefs.fuelShow = it },
+        )
+        if (prefs.fuelShow != FuelShow.VOLUME) return@SettingsCard
+        // Lo escrito tal cual (con "5" a medio escribir "50" no se borra); se guarda en litros si es un tamaño válido.
+        val locale = currentLocale()
+        var text by remember(miles) { mutableStateOf(tankText(prefs.fuelTankL, miles, locale)) }
+        Label(stringResource(R.string.fuel_tank), Typography.label, c.textMuted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextInput(
+                text,
+                { t ->
+                    // Se guarda lo que se ve: lo recortado, no lo pegado completo.
+                    val cut = t.take(TANK_TEXT_MAX)
+                    text = cut
+                    prefs.fuelTankL = parseTank(cut, miles) ?: 0f
+                },
+                stringResource(R.string.fuel_tank_hint),
+                Modifier.width(160.dp),
+                number = true,
+            )
+            Spacer(Modifier.width(12.dp))
+            Label(stringResource(if (miles) R.string.unit_gal else R.string.unit_l), Typography.body, c.text)
+        }
+        Label(stringResource(R.string.fuel_volume_help), Typography.small, c.textMuted)
+    }
+}
+
+/** Lo más que se escribe en el campo del tanque ("1234.5"). */
+private const val TANK_TEXT_MAX = 6
 
 /** Una alerta ya resuelta se olvida tras esto (un dato perdido no la "resuelve"). */
 private const val ALERT_CLEAR_MS = 30_000L
@@ -390,7 +442,7 @@ private fun Connection(d: Dependencies, permitted: Boolean, onPermitted: (Boolea
                 }
                 // Los adaptadores Bluetooth LE no se emparejan: aparecen al buscar.
                 if (obd.found.isNotEmpty()) {
-                    Label(stringResource(R.string.obd_ble_found), Typography.label, c.textMuted)
+                    Label(stringResource(R.string.obd_ble_found).uppercase(currentLocale()), Typography.label, c.textMuted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         for (dev in obd.found) Button(dev.name, { obd.connect(dev) }, primary = dev == obd.target)
                     }

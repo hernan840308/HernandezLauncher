@@ -72,8 +72,12 @@ internal fun MusicRepository.start() {
     if (avrcp != null) startAvrcp()
     // Son avisos de otras apps: el receptor debe aceptar avisos de fuera. Cualquier app podría mandar
     // un título falso; solo se muestra (sin sesión de por medio) y la sesión real siempre manda.
-    val filter = IntentFilter().apply { BroadcastMeta.ACTIONS.forEach(::addAction) }
+    val filter = IntentFilter().apply { (BroadcastMeta.ACTIONS + ProjectionClues.ACTIONS).forEach(::addAction) }
     ContextCompat.registerReceiver(context, broadcasts, filter, ContextCompat.RECEIVER_EXPORTED)
+    // FYT: la música del celular por el módulo Bluetooth de com.syu.ms y lo que sus apps le avisan al launcher. La
+    // primera vez el módulo se arma y se conecta en [MusicRepository.warmUp] (consulta al instalador); ya armado, aquí.
+    if (fytReady) fytBluetooth?.open()
+    FytLauncherService.sink = ::hear
     NotificationService.media = notifications
     loadSourceNotes()
     listen()
@@ -103,6 +107,8 @@ internal fun MusicRepository.stop() {
     avrcpController?.unregisterCallback(avrcpWatch)
     avrcpController = null
     runCatching { context.unregisterReceiver(broadcasts) }
+    if (fytReady) fytBluetooth?.close()
+    FytLauncherService.sink = null
     if (NotificationService.media === notifications) NotificationService.media = null
     if (listening) runCatching { sessionManager.removeOnActiveSessionsChangedListener(onSessionsChanged) }
     listening = false
@@ -125,16 +131,12 @@ internal fun MusicRepository.stop() {
 internal fun MusicRepository.sessions(): List<MediaController> {
     val active = runCatching { sessionManager.getActiveSessions(component) }.getOrDefault(emptyList())
     // Avisos de las apps enlazadas y de cualquier otra app con música (sin repetir la que ya tiene uno enlazado).
-    val notes = sourceNotes.values + liveNotes.values.filter { n -> !sourceNotes.containsKey(n.packageName) }
-    val extra = notes.filter { n -> active.none { it.packageName == n.packageName } }.mapNotNull { n ->
-        n.sessionToken()?.let { runCatching { MediaController(context, it) }.getOrNull() }
+    val notes = (sourceNotes.values + liveNotes.values.filter { n -> !sourceNotes.containsKey(n.packageName) }).associate { n ->
+        n.packageName to { n.sessionToken()?.let { runCatching { MediaController(context, it) }.getOrNull() } }
     }
-    val own = ownSession?.invoke()?.takeIf { t -> (active + extra).none { it.sessionToken == t } }
-        ?.let { runCatching { MediaController(context, it) }.getOrNull() }
-    val all = active + extra + listOfNotNull(own)
+    val own = ownSession?.invoke()?.let { t -> t to { runCatching { MediaController(context, t) }.getOrNull() } }
     // El Bluetooth de Android (AVRCP) no sale entre las sesiones activas: se agrega.
-    val av = avrcpController ?: return all
-    return if (all.any { it.packageName == av.packageName }) all else all + av
+    return withExtras(active, notes, own, avrcpController, { it.packageName }, { it.sessionToken })
 }
 
 /** La sesión de [pkg]: la que ve [lens] si es suya, si no la primera de las activas. */

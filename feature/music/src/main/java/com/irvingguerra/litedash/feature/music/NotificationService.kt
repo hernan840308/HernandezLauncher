@@ -13,6 +13,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.irvingguerra.litedash.feature.music.NotificationBadges
+import com.irvingguerra.litedash.feature.music.ProjectionClues
 import com.irvingguerra.litedash.feature.music.NotificationListener
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
@@ -28,11 +30,13 @@ private const val REBIND_MIN_GAP_MS = 60_000L
  * pasa los avisos al [listener] (la app solo mira los de navegación, para la
  * siguiente vuelta) y a [media] (los de las apps de Bluetooth y radio); si nadie
  * los quiere ([NotificationListener.wanted]), no hace nada: Android lo conecta aunque la app no esté abierta y ahí no debe armarla.
- * La pieza de navegación y la música piden los avisos que ya hay ([active]).
+ * La pieza de navegación y la música piden los avisos que ya hay ([active]). Con las insignias prendidas, también
+ * pone al día [NotificationBadges] (apagadas, no hace nada).
  */
 class ServicioMusica : NotificationListenerService() {
     override fun onListenerConnected() {
         connected = WeakReference(this)
+        NotificationBadges.reload()
         media?.takeIf { it.wanted }?.onConnected()
         val l = listener?.takeIf { it.wanted } ?: return
         active().forEach(l::onPosted)
@@ -40,17 +44,22 @@ class ServicioMusica : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         connected = null
+        NotificationBadges.clear()
         // Android lo soltó con el acceso dado: se le pide que lo vuelva a conectar (sin acceso, Android lo ignora).
         rebind(this)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
+        NotificationBadges.posted(sbn)
+        // Solo con la música en uso (su oyente puesto): con el módulo apagado no corre nada.
+        if (media != null) ProjectionClues.posted(sbn)
         for (l in wanted()) l.onPosted(sbn)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         if (sbn == null) return
+        NotificationBadges.removed(sbn)
         for (l in wanted()) l.onRemoved(sbn)
     }
 
@@ -70,8 +79,8 @@ class ServicioMusica : NotificationListenerService() {
 
         /**
          * Con el acceso dado, algunas pantallas no conectan el servicio: se le pide a Android una vez por
-         * arranque, cuando la música empieza a escuchar, y solo si unos segundos después sigue sin conectar (al arrancar el
-         * proceso Android lo conecta solo: pedirlo antes era de más).
+         * arranque, cuando la música o las insignias ([NotificationBadges]) empiezan a escuchar, y solo si unos segundos
+         * después sigue sin conectar (al arrancar el proceso Android lo conecta solo: pedirlo antes era de más).
          */
         fun rebindIfNeeded(context: Context) {
             if (isConnected || !rebindAsked.compareAndSet(false, true)) return

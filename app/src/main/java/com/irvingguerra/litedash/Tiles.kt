@@ -55,9 +55,12 @@ import com.irvingguerra.litedash.core.ui.floatingGlass
 import com.irvingguerra.litedash.core.ui.LocalCardLook
 import com.irvingguerra.litedash.core.ui.Button
 import com.irvingguerra.litedash.core.ui.Card
+import com.irvingguerra.litedash.core.ui.CardOrBare
 import com.irvingguerra.litedash.core.ui.Icon
 import com.irvingguerra.litedash.core.ui.Icons
 import com.irvingguerra.litedash.core.ui.Label
+import com.irvingguerra.litedash.core.ui.solid
+import com.irvingguerra.litedash.core.ui.OnSolid
 import com.irvingguerra.litedash.core.ui.LocalColors
 import com.irvingguerra.litedash.core.ui.LocalPlainCard
 import com.irvingguerra.litedash.core.ui.Radius
@@ -98,9 +101,12 @@ val TileSpecs = listOf(
     TileSpec(TileTypes.SPEEDOMETER, R.string.tile_speedometer, SizeLimits(4, 2), 6 to 4, R.string.tile_speedometer_help),
     TileSpec(TileTypes.GAUGE, R.string.tile_gauge, SizeLimits(4, 2), 6 to 4, R.string.tile_gauge_help),
     TileSpec(TileTypes.WORKSHOP, R.string.workshop, SizeLimits(2, 2), 4 to 2, R.string.tile_workshop_help),
+    TileSpec(TileTypes.PHONE_SCREEN, R.string.tile_phone_screen, SizeLimits(4, 3), 6 to 4, R.string.tile_phone_screen_help),
+    TileSpec(TileTypes.APP_WINDOW, R.string.tile_app_window, SizeLimits(5, 4), 10 to 7, R.string.tile_app_window_help),
     TileSpec(TileTypes.PROJECTION, R.string.tile_projection, SizeLimits(4, 2), 6 to 2, R.string.tile_projection_help),
     TileSpec(TileTypes.TIRES, R.string.tile_tires, SizeLimits(2, 2), 4 to 4, R.string.tile_tires_help),
     TileSpec(TileTypes.APP, R.string.tile_app, SizeLimits(2, 2), 2 to 2, R.string.tile_app_help),
+    TileSpec(TileTypes.HOST_WIDGET, R.string.tile_host_widget, SizeLimits(HostWidgets.MIN_CELLS, HostWidgets.MIN_CELLS), 4 to 4, R.string.tile_host_widget_help),
 )
 
 fun limitsOf(type: String) = TileSpecs.firstOrNull { it.type == type }?.limits ?: SizeLimits(FINE, FINE)
@@ -234,37 +240,39 @@ fun ClockTile(driverName: String? = null, weather: WeatherRepository? = null, da
     // Solo si ya hay temperatura vigente (con permiso y ya bajada): si no, ni esquina ni píldora vacía.
     val current = if (weather != null && weather.active) rememberWeather(weather) else null
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.CenterStart) {
-        // El reloj crece con la pieza: en 1 fila es discreto, en 2 o más es protagonista; lo limita lo que
-        // quepa a lo ancho (con la a.m./p.m.) y a lo alto (con la fecha y el clima), para que nunca se corte.
-        val tall = maxHeight > 120.dp
-        val hasWeather = current?.temperature != null
-        val extra = if (clock.marker != null) 1.6f else 0.3f
-        val grow = fontScale.coerceAtLeast(1f)
-        val dateHeight = if (line.isNotEmpty()) CLOCK_DATE_HEIGHT * grow else 0f
-        // Lo que queda a lo alto para la hora, con o sin la píldora del clima abajo.
-        fun room(pill: Boolean) = maxHeight.value - dateHeight - if (pill) CLOCK_PILL_HEIGHT * grow else 0f
-        // En una fila el clima va en la esquina y la hora le deja libre su ancho; con lugar, en una píldora bajo
-        // la fecha. Si la hora con su letra más chica no cabe junto a él (o encima de él), va sola: antes se encimaban.
-        val corner = CLOCK_WEATHER_WIDTH * grow
-        // Ancho (dp) de la hora a cierta letra (dp), con la a.m./p.m. como la dibuja BigTime: su letra no baja de 14.
-        fun width(letter: Float) = clock.time.length * 0.6f * letter +
-            (clock.marker?.let { it.length * 0.6f * maxOf(letter * 0.32f, 14f * fontScale) + 6f } ?: 0f)
-        val withWeather = hasWeather &&
-            if (tall) room(pill = true) >= CLOCK_MIN_FONT * CLOCK_LINE else maxWidth.value - corner.value >= width(CLOCK_MIN_FONT)
-        val timeWidth = if (withWeather && !tall) maxWidth - corner else maxWidth
-        val fits = fitFont(clock.time, timeWidth, maxHeight, if (tall) 0.42f else 0.5f, min = CLOCK_MIN_FONT, max = 104f, extraChars = extra)
-        // Que la hora, la fecha y la píldora quepan juntas a lo alto (sin bajar de la letra más chica)…
-        var size = minOf(fits, room(withWeather && tall) / CLOCK_LINE / fontScale).coerceAtLeast(CLOCK_MIN_FONT / fontScale)
-        // …y a lo ancho con la a.m./p.m. a su tamaño real (con letra chica pesa más de lo que supone fitFont).
-        while (size * fontScale > CLOCK_MIN_FONT && width(size * fontScale) > timeWidth.value) size -= 1f
-        if (withWeather && !tall) Box(Modifier.align(Alignment.TopEnd)) { WeatherChip(current!!) }
-        Column {
-            BigTime(clock, Typography.clock.copy(fontSize = size.sp))
-            if (line.isNotEmpty()) Label(line, Typography.body, c.textMuted, maxLines = 1)
-            if (withWeather && tall) Box(
-                Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).background(c.surfaceHigh).padding(horizontal = 12.dp, vertical = 4.dp),
-            ) { WeatherChip(current!!) }
+    CardOrBare(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.CenterStart) {
+            // El reloj crece con la pieza: en 1 fila es discreto, en 2 o más es protagonista; lo limita lo que
+            // quepa a lo ancho (con la a.m./p.m.) y a lo alto (con la fecha y el clima), para que nunca se corte.
+            val tall = maxHeight > 120.dp
+            val hasWeather = current?.temperature != null
+            val extra = if (clock.marker != null) 1.6f else 0.3f
+            val grow = fontScale.coerceAtLeast(1f)
+            val dateHeight = if (line.isNotEmpty()) CLOCK_DATE_HEIGHT * grow else 0f
+            // Lo que queda a lo alto para la hora, con o sin la píldora del clima abajo.
+            fun room(pill: Boolean) = maxHeight.value - dateHeight - if (pill) CLOCK_PILL_HEIGHT * grow else 0f
+            // En una fila el clima va en la esquina y la hora le deja libre su ancho; con lugar, en una píldora bajo
+            // la fecha. Si la hora con su letra más chica no cabe junto a él (o encima de él), va sola: antes se encimaban.
+            val corner = CLOCK_WEATHER_WIDTH * grow
+            // Ancho (dp) de la hora a cierta letra (dp), con la a.m./p.m. como la dibuja BigTime: su letra no baja de 14.
+            fun width(letter: Float) = clock.time.length * 0.6f * letter +
+                (clock.marker?.let { it.length * 0.6f * maxOf(letter * 0.32f, 14f * fontScale) + 6f } ?: 0f)
+            val withWeather = hasWeather &&
+                if (tall) room(pill = true) >= CLOCK_MIN_FONT * CLOCK_LINE else maxWidth.value - corner.value >= width(CLOCK_MIN_FONT)
+            val timeWidth = if (withWeather && !tall) maxWidth - corner else maxWidth
+            val fits = fitFont(clock.time, timeWidth, maxHeight, if (tall) 0.42f else 0.5f, min = CLOCK_MIN_FONT, max = 104f, extraChars = extra)
+            // Que la hora, la fecha y la píldora quepan juntas a lo alto (sin bajar de la letra más chica)…
+            var size = minOf(fits, room(withWeather && tall) / CLOCK_LINE / fontScale).coerceAtLeast(CLOCK_MIN_FONT / fontScale)
+            // …y a lo ancho con la a.m./p.m. a su tamaño real (con letra chica pesa más de lo que supone fitFont).
+            while (size * fontScale > CLOCK_MIN_FONT && width(size * fontScale) > timeWidth.value) size -= 1f
+            if (withWeather && !tall) Box(Modifier.align(Alignment.TopEnd)) { WeatherChip(current!!) }
+            Column {
+                BigTime(clock, Typography.clock.copy(fontSize = size.sp))
+                if (line.isNotEmpty()) Label(line, Typography.body, c.textMuted, maxLines = 1)
+                if (withWeather && tall) Box(
+                    Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).background(c.surfaceHigh).padding(horizontal = 12.dp, vertical = 4.dp),
+                ) { WeatherChip(current!!) }
+            }
         }
     }
 }
@@ -548,7 +556,7 @@ private fun PlacePill(text: String, background: Color, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.navigate, c.accent, 14.dp)
-        Label(text, Typography.small.copy(fontWeight = FontWeight.Medium), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+        OnSolid(background.solid) { Label(text, Typography.small.copy(fontWeight = FontWeight.Medium), maxLines = 1, modifier = Modifier.padding(start = 6.dp)) }
     }
 }
 

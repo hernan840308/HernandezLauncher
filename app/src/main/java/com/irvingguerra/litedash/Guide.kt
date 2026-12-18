@@ -1,5 +1,6 @@
 package com.irvingguerra.litedash
 
+import android.content.res.Resources
 import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,10 +45,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -64,12 +69,19 @@ import com.irvingguerra.litedash.core.ui.Icon
 import com.irvingguerra.litedash.core.ui.IconButton
 import com.irvingguerra.litedash.core.ui.Icons
 import com.irvingguerra.litedash.core.ui.Label
+import com.irvingguerra.litedash.core.ui.OnSolid
 import com.irvingguerra.litedash.core.ui.LocalColors
 import com.irvingguerra.litedash.core.ui.Radius
 import com.irvingguerra.litedash.core.ui.Typography
 import com.irvingguerra.litedash.core.vehicle.Signal
 import com.irvingguerra.litedash.core.vehicle.watch
+import com.irvingguerra.litedash.feature.map.rememberSteadyHeading
 import com.irvingguerra.litedash.feature.map.GuidanceState
+import com.irvingguerra.litedash.feature.map.ExitSign
+import com.irvingguerra.litedash.feature.map.LaneGuide
+import com.irvingguerra.litedash.feature.map.LaneLayout
+import com.irvingguerra.litedash.feature.map.LANE_NEAR_M
+import com.irvingguerra.litedash.feature.map.LaneTurn
 import com.irvingguerra.litedash.feature.map.Maneuver
 import com.irvingguerra.litedash.feature.map.ManeuverType
 import com.irvingguerra.litedash.feature.map.MapCamera
@@ -87,6 +99,7 @@ import com.irvingguerra.litedash.feature.map.rememberMapCamera
 import kotlinx.coroutines.delay
 import java.util.Date
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -166,7 +179,8 @@ internal fun GuideView(
     var topH by remember { mutableIntStateOf(0) }
     var bottomH by remember { mutableIntStateOf(0) }
     var sideW by remember { mutableIntStateOf(0) }
-    BoxWithConstraints(modifier.clipToBounds()) {
+    // Todo va sobre el mapa (un relleno propio): sin la sombra del vidrio.
+    OnSolid { BoxWithConstraints(modifier.clipToBounds()) {
         val density = LocalDensity.current
         val moving = active && !LocalHomeCovered.current
         // Con poco alto (1024×600, widget mediano) las tarjetas van compactas.
@@ -194,7 +208,7 @@ internal fun GuideView(
         // celular de pie), va a todo lo ancho y tu flecha y los botones debajo.
         val turnMax = if (size == GuideSize.MEDIUM) maxWidth / 2 - ARROW_CLEARANCE - gap else maxWidth - side - gap * 3
         TurnCard(
-            d, session, compact, then = big,
+            d, session, compact, then = big, room = turnRoom(maxHeight, with(density) { bottomH.toDp() }, gap, compact, big),
             modifier = Modifier.align(Alignment.TopStart).padding(gap)
                 .then(if (stacked) Modifier.fillMaxWidth() else Modifier.widthIn(max = minOf(TURN_MAX_WIDTH, turnMax)))
                 .onSizeChanged { topH = it.height + with(density) { gap.roundToPx() } },
@@ -228,9 +242,11 @@ internal fun GuideView(
             val youCar = MapLook.parse(d.prefs.mapLook.orEmpty()).car && d.cars.pkg(d.prefs.carModel) != null
             if (big && !carView && !session.overview && !youCar) {
                 val heading = !d.prefs.guideMapNorth
+                // La aguja con el mismo rumbo quieto con el que gira el mapa.
                 val s = session.state
+                val bearing = rememberSteadyHeading(youBearing(d, session, s), steady = s == null || s.offRoute)
                 CompassButton(
-                    if (heading) -(((if (s != null && !s.offRoute) s.heading else null) ?: d.trip.bearing) ?: 0f) else 0f,
+                    if (heading) -(bearing ?: 0f) else 0f,
                     northUp = !heading, onClick = { d.prefs.guideMapNorth = !d.prefs.guideMapNorth }, size = round,
                     background = c.surface.copy(alpha = CARD_ALPHA),
                 )
@@ -242,12 +258,25 @@ internal fun GuideView(
                 .onSizeChanged { bottomH = it.height + with(density) { gap.roundToPx() } },
         )
         // El límite de la calle y lo que viene en el camino, arriba de la llegada.
-        GuideSigns(
-            d, if (compact) LIMIT_SIGN_SMALL else LIMIT_SIGN,
-            Modifier.align(Alignment.BottomStart).padding(start = gap, bottom = with(density) { bottomH.toDp() } + CREDITS_CLEARANCE),
-        )
-    }
+        val sign = if (compact) LIMIT_SIGN_SMALL else LIMIT_SIGN
+        GuideSigns(d, sign, signsPlace(maxHeight, with(density) { topH.toDp() }, with(density) { bottomH.toDp() }, sign, gap))
+    } }
 }
+
+/**
+ * Dónde van los letreros (límite y aviso del camino): abajo a la izquierda, arriba del crédito del mapa y de la llegada.
+ * Si ahí no caben entre la vuelta y la llegada (widget bajito: tapaban la flecha de la vuelta), abajo a la derecha,
+ * arriba de la llegada (ahí no va el crédito).
+ */
+private fun BoxScope.signsPlace(height: Dp, top: Dp, bottom: Dp, sign: Dp, gap: Dp): Modifier =
+    if (height - top - bottom - CREDITS_CLEARANCE >= signsHeight(sign)) {
+        Modifier.align(Alignment.BottomStart).padding(start = gap, bottom = bottom + CREDITS_CLEARANCE)
+    } else {
+        Modifier.align(Alignment.BottomEnd).padding(end = gap, bottom = bottom + gap)
+    }
+
+/** Lo alto de los letreros: el límite (el de EUA es más alto que ancho) o el aviso con su distancia abajo. */
+private fun signsHeight(sign: Dp): Dp = sign * 1.25f + 26.dp
 
 /** Lo que mide el crédito del mapa (abajo a la izquierda, arriba de la llegada): los letreros van arriba de él. */
 private val CREDITS_CLEARANCE = 30.dp
@@ -285,7 +314,7 @@ private fun ArrowView(
             if (fit != null) camera.show(fit.lat, fit.lon) else if (active && camera.showingPlace) camera.recenter()
         }
         if (position == null) {
-            Label(stringResource(R.string.map_waiting), Typography.body, c.textMuted, maxLines = 2, modifier = Modifier.align(Alignment.Center).padding(16.dp))
+            MapWaiting(d.trip, Modifier.fillMaxSize())
             return@BoxWithConstraints
         }
         val onRoute = s != null && !s.offRoute
@@ -293,12 +322,12 @@ private fun ArrowView(
         val marker = if (look.car) rememberRearMarker(d, d.cars.pkg(d.prefs.carModel)) else null
         MapCanvas(
             store, if (onRoute) s.lat else position.latitude, if (onRoute) s.lon else position.longitude,
-            youBearing(d, session, s), kmh, look, Modifier.fillMaxSize(), camera,
+            youBearing(d, session, s), kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
             fixedZoom = fit?.whole, interactive = interactive && !session.overview, navigation = true,
             active = active, onTap = onTap,
             turnAhead = onRoute && turnAhead(session.route, s),
             route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f,
-            focus = view, marker = marker,
+            focus = view, marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
         )
     }
 }
@@ -369,18 +398,30 @@ private fun CarView(d: Dependencies, session: DriveSession, modifier: Modifier, 
             }
         } else if (position != null) {
             val onRoute = s != null && !s.offRoute
+            // Los carriles en el camino (L3): en cada punto cuántos y en cuál vas; cerca de la vuelta, en el que sirve.
+            val route = session.route
+            val next = s?.next ?: -1
+            val near = s != null && s.toNextM <= LANE_NEAR_M
+            val lanes = remember(route, next, near, d.prefs.guideLanes) {
+                if (!d.prefs.guideLanes || !route.lanes.known) null
+                else {
+                    val m = route.maneuvers.getOrNull(next)
+                    LaneLayout(route.lanes, route.atM, m?.atM ?: 0.0, m?.lanes?.takeIf { near })
+                }
+            }
             MapCanvas(
                 store, if (onRoute) s.lat else position.latitude, if (onRoute) s.lon else position.longitude,
-                youBearing(d, session, s), kmh, look, Modifier.fillMaxSize(), camera,
+                youBearing(d, session, s), kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
                 navigating = true, interactive = false, marker = marker, active = active,
-                route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f, routeWidth = carDp.dp,
+                route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f, routeWidth = carDp.dp, lanes = lanes,
                 focus = guideFocus(0, bottomPx, constraints.maxHeight),
             )
         }
         // La velocidad, grande, a la izquierda debajo de la vuelta; sin dato, una raya (no «0»: parecería que vas parado).
         Column(Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = topDp + 8.dp)) {
             val miles = d.prefs.units.miles
-            val speed = kmh?.let { "${(it * if (miles) 0.621371f else 1f).toInt()}" } ?: NO_SPEED
+            // Mismo número que el velocímetro: la misma conversión (Units.kt) y redondeado igual.
+            val speed = kmh?.takeIf { it.isFinite() }?.let { "${it.toMiles(miles).roundToInt()}" } ?: NO_SPEED
             Label(speed, Typography.clock.copy(fontSize = 52.sp, fontWeight = FontWeight.Bold), maxLines = 1)
             Label(stringResource(if (miles) R.string.unit_mph else R.string.unit_kmh), Typography.small, c.textMuted, maxLines = 1)
         }
@@ -400,6 +441,8 @@ private fun GetMapCard(packs: MapPacks, lat: Double, lon: Double, cellLat: Long?
     val region = remember(regions, cellLat, cellLon) { regions.firstOrNull { it.contains(lat, lon) } }
     // Si tu país aún no se carga, se pide (fuera del dibujo); al llegar cambia [MapPacks.regions].
     LaunchedEffect(cellLat, cellLon, region == null) { if (region == null) packs.regionAt(lat, lon) }
+    // Como al salir de Ajustes → Sin conexión: al irse la tarjeta deja de esperar la red para seguir sola (11-A4).
+    DisposableEffect(packs) { onDispose { packs.stopWaitingForNetwork() } }
     // Con poco alto (entre la vuelta y la llegada) va más junta y sin ícono; si aun así no cabe, se desplaza.
     Column(
         modifier.clip(RoundedCornerShape(Radius.card)).background(c.surface.copy(alpha = CARD_ALPHA))
@@ -471,9 +514,20 @@ private fun nextManeuver(session: DriveSession, s: GuidanceState): Maneuver =
 
 /** «Llegaste» o «Llegaste a <lugar>»; si el último tramo es a pie (zona peatonal), que sigas a pie. */
 @Composable
-internal fun arrivedText(session: DriveSession): String = when {
-    session.route.walkRest -> stringResource(R.string.guide_walk_rest)
-    else -> session.to.name.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.guide_arrived_to, it) } ?: stringResource(R.string.guide_arrived)
+internal fun arrivedText(session: DriveSession): String = arrivedText(guideResources(), session)
+
+/** Lo mismo sin composición, con los textos de [res]. */
+internal fun arrivedText(res: Resources, session: DriveSession): String = when {
+    session.route.walkRest -> res.getString(R.string.guide_walk_rest)
+    else -> session.to.name.takeIf { it.isNotEmpty() }?.let { res.getString(R.string.guide_arrived_to, it) } ?: res.getString(R.string.guide_arrived)
+}
+
+/** Los textos de la ventana, como [stringResource] (se vuelven a leer si cambia la configuración: el idioma). */
+@Composable
+@ReadOnlyComposable
+internal fun guideResources(): Resources {
+    LocalConfiguration.current
+    return LocalContext.current.resources
 }
 
 /**
@@ -481,7 +535,10 @@ internal fun arrivedText(session: DriveSession): String = when {
  * [compact] = más chica (poco alto).
  */
 @Composable
-private fun TurnCard(d: Dependencies, session: DriveSession, compact: Boolean, then: Boolean, modifier: Modifier, backdrop: Boolean = false) {
+private fun TurnCard(
+    d: Dependencies, session: DriveSession, compact: Boolean, then: Boolean, modifier: Modifier, backdrop: Boolean = false,
+    room: Dp = Dp.Infinity,
+) {
     val c = LocalColors.current
     val s = session.state
     val status = guideStatus(session)
@@ -503,7 +560,13 @@ private fun TurnCard(d: Dependencies, session: DriveSession, compact: Boolean, t
                 ArrowBox(m, arrow)
                 Column(Modifier.padding(start = if (compact) 12.dp else 14.dp)) {
                     Label(distanceLabel(s.toNextM / 1000, d.prefs.units.miles), Typography.clock.copy(fontSize = if (backdrop) 22.sp else if (compact) 26.sp else 30.sp), maxLines = 1)
+                    // Carriles y letrero solo si caben sin taparse con la llegada ([room]); primero los carriles.
+                    val laneH = if (backdrop) 22.dp else if (compact) 26.dp else 32.dp
+                    val lanes = m.lanes?.takeIf { d.prefs.guideLanes && s.toNextM <= LANES_SHOW_M && room >= laneH + 6.dp }
+                    val signRoom = room - (if (lanes != null) laneH + 6.dp else 0.dp)
+                    m.sign?.takeIf { d.prefs.guideLanes && signRoom >= SIGN_ROW_HEIGHT }?.let { ExitSignRow(it, compact || backdrop) }
                     Label(maneuverText(m, session), if (backdrop) Typography.small else Typography.body, maxLines = if (compact && !backdrop) 1 else 2)
+                    if (lanes != null) LaneRow(lanes, laneH, Modifier.padding(top = 6.dp))
                     val next = s.then?.let { session.route.maneuvers[it] }
                     if (then && next != null && next.type != ManeuverType.ARRIVE) {
                         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -598,7 +661,7 @@ internal fun GuideCards(d: Dependencies, session: DriveSession, modifier: Modifi
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TurnCard(d, session, compact = true, then = false, modifier = Modifier.weight(1f, fill = false), backdrop = true)
+                TurnCard(d, session, compact = true, then = false, modifier = Modifier.weight(1f, fill = false), backdrop = true, room = 0.dp)
                 IconButton(Icons.close, endGuide, size = ROUND_SMALL, background = c.danger, color = Color.White, label = stringResource(R.string.guide_end))
             }
             return@BoxWithConstraints
@@ -607,7 +670,13 @@ internal fun GuideCards(d: Dependencies, session: DriveSession, modifier: Modifi
         val gap = if (compact) 8.dp else 12.dp
         val density = LocalDensity.current
         var arrivalH by remember { mutableIntStateOf(0) }
-        TurnCard(d, session, compact, then = !compact, modifier = Modifier.align(Alignment.TopStart).padding(gap).widthIn(max = TURN_MAX_WIDTH), backdrop = true)
+        var turnH by remember { mutableIntStateOf(0) }
+        TurnCard(
+            d, session, compact, then = !compact, backdrop = true,
+            room = turnRoom(maxHeight, with(density) { arrivalH.toDp() }, gap, compact, !compact),
+            modifier = Modifier.align(Alignment.TopStart).padding(gap).widthIn(max = TURN_MAX_WIDTH)
+                .onSizeChanged { turnH = it.height + with(density) { gap.roundToPx() } },
+        )
         ArrivalCard(
             d, session, compact, progress = !compact, onEnd = endGuide,
             modifier = Modifier.align(Alignment.BottomStart).padding(gap).widthIn(max = TURN_MAX_WIDTH).fillMaxWidth()
@@ -616,7 +685,7 @@ internal fun GuideCards(d: Dependencies, session: DriveSession, modifier: Modifi
                     onBottom(arrivalH)
                 },
         )
-        GuideSigns(d, LIMIT_SIGN_SMALL, Modifier.align(Alignment.BottomStart).padding(start = gap, bottom = with(density) { arrivalH.toDp() } + CREDITS_CLEARANCE))
+        GuideSigns(d, LIMIT_SIGN_SMALL, signsPlace(maxHeight, with(density) { turnH.toDp() }, with(density) { arrivalH.toDp() }, LIMIT_SIGN_SMALL, gap))
     }
 }
 
@@ -669,6 +738,110 @@ private fun ArrowBox(m: Maneuver, side: Dp, radius: Dp = Radius.inner) {
     }
 }
 
+/**
+ * Cuánto alto le sobra a la tarjeta de la vuelta para los carriles y el letrero: el hueco ([height]) menos la llegada
+ * ([bottom]), los márgenes y lo que ya ocupa la tarjeta sin ellos (flecha o tres renglones, y «Luego» si va [then]).
+ */
+internal fun turnRoom(height: Dp, bottom: Dp, gap: Dp, compact: Boolean, then: Boolean): Dp =
+    height - bottom - gap * 3 - (if (compact) TURN_BASE_COMPACT else TURN_BASE) - (if (then) THEN_ROW_HEIGHT else 0.dp)
+
+/** Alto de la tarjeta de la vuelta sin carriles ni letrero, y lo que suman «Luego» y el letrero. */
+private val TURN_BASE_COMPACT = 80.dp
+private val TURN_BASE = 100.dp
+private val THEN_ROW_HEIGHT = 24.dp
+private val SIGN_ROW_HEIGHT = 30.dp
+
+/** Desde cuántos metros antes de la vuelta se ven los carriles. */
+internal const val LANES_SHOW_M = 800.0
+
+/**
+ * La fila de carriles (como Tesla): una flecha por carril, de izquierda a derecha, con rayas finas entre ellos; los que
+ * sirven para la vuelta en el color del texto y los demás tenues. [height] = alto de la fila.
+ */
+@Composable
+internal fun LaneRow(lanes: LaneGuide, height: Dp, modifier: Modifier = Modifier) {
+    val c = LocalColors.current
+    val on = c.text
+    val off = c.textMuted.copy(alpha = 0.45f)
+    val divider = c.textMuted.copy(alpha = 0.3f)
+    Canvas(modifier.size(height * LANE_CELL * lanes.count, height)) {
+        val cell = size.width / lanes.count
+        for (i in 0 until lanes.count) {
+            if (i > 0) drawLine(divider, Offset(cell * i, size.height * 0.1f), Offset(cell * i, size.height * 0.9f), size.height * 0.04f)
+            val good = lanes.isGood(i)
+            drawLaneArrow(lanes.arrows[i], Offset(cell * i + cell / 2, 0f), size.height, if (good) on else off)
+        }
+    }
+}
+
+/** Ancho de cada carril de [LaneRow], en altos de la fila. */
+private const val LANE_CELL = 0.9f
+
+/** Los grados (desde derecho, + a la derecha) de cada flecha de [LaneTurn], en el orden de sus bits. */
+private val LANE_ANGLES = floatArrayOf(-135f, -90f, -45f, 0f, 45f, 90f, 135f)
+
+/**
+ * Una flecha de carril con todas sus puntas ([mask], 0 = derecho): un tallo que sube desde abajo de [top] (centro
+ * arriba) y una rama por cada flecha; en U, una curva que regresa.
+ */
+private fun DrawScope.drawLaneArrow(mask: Int, top: Offset, h: Float, color: Color) {
+    val m = if (mask == 0) LaneTurn.THROUGH else mask
+    val stroke = Stroke(h * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val base = Offset(top.x, h * 0.92f)
+    val joint = Offset(top.x, h * 0.5f)
+    val len = h * 0.34f
+    val head = h * 0.13f
+    drawLine(color, base, joint, stroke.width, StrokeCap.Round)
+    for (bit in LANE_ANGLES.indices) {
+        if (m and (1 shl bit) == 0) continue
+        val a = LANE_ANGLES[bit]
+        val r = Math.toRadians(a.toDouble())
+        val tip = Offset(joint.x + (len * sin(r)).toFloat(), joint.y - (len * cos(r)).toFloat())
+        drawLine(color, joint, tip, stroke.width, StrokeCap.Round)
+        rotate(a, tip) {
+            drawPath(Path().apply {
+                moveTo(tip.x, tip.y - head)
+                lineTo(tip.x + head * 0.85f, tip.y + head * 0.35f)
+                lineTo(tip.x - head * 0.85f, tip.y + head * 0.35f)
+                close()
+            }, color)
+        }
+    }
+    if (m and LaneTurn.REVERSE != 0) {
+        val w = h * 0.18f
+        val p = Path().apply {
+            moveTo(joint.x, joint.y)
+            cubicTo(joint.x, joint.y - h * 0.35f, joint.x - w * 2, joint.y - h * 0.35f, joint.x - w * 2, joint.y)
+            lineTo(joint.x - w * 2, joint.y + h * 0.12f)
+        }
+        drawPath(p, color, style = stroke)
+    }
+}
+
+/**
+ * El letrero de una salida (como los verdes de las autopistas): «Salida 12», la carretera y a dónde lleva (varios
+ * destinos de OSM vienen con «;»).
+ */
+@Composable
+internal fun ExitSignRow(sign: ExitSign, small: Boolean) {
+    val text = listOfNotNull(
+        sign.number.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.guide_exit_number, it) },
+        sign.ref.takeIf { it.isNotEmpty() },
+        sign.to.split(';').map { it.trim() }.filter { it.isNotEmpty() }.take(SIGN_PLACES).joinToString(" · ").takeIf { it.isNotEmpty() },
+    ).joinToString("  ")
+    Label(
+        text, (if (small) Typography.small else Typography.body).copy(fontWeight = FontWeight.SemiBold), Color.White, maxLines = 1,
+        modifier = Modifier.padding(bottom = 4.dp).clip(RoundedCornerShape(Radius.small)).background(EXIT_GREEN)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/** El verde de los letreros de autopista. */
+private val EXIT_GREEN = Color(0xFF0B6B3A)
+
+/** Cuántos lugares del letrero se muestran (OSM puede traer cinco). */
+private const val SIGN_PLACES = 2
+
 /** La flecha de una vuelta: sube derecho y dobla hacia donde se gira (en U, regresa). */
 @Composable
 internal fun ManeuverArrow(m: Maneuver, side: Dp, color: Color, modifier: Modifier = Modifier) {
@@ -686,12 +859,18 @@ internal fun ManeuverArrow(m: Maneuver, side: Dp, color: Color, modifier: Modifi
             drawCircle(color, r, center, style = Stroke(w * 0.08f))
             path.moveTo(w * 0.5f, w * 0.95f)
             path.lineTo(w * 0.5f, center.y + r)
-            val a = Math.toRadians(m.angle.coerceIn(-150f, 150f).toDouble())
-            val out = Offset((sin(a)).toFloat(), (-cos(a)).toFloat())
-            path.moveTo(center.x + out.x * r, center.y + out.y * r)
-            tip = Offset(center.x + out.x * (r + w * 0.22f), center.y + out.y * (r + w * 0.22f))
-            path.lineTo(tip.x, tip.y)
-            dir = m.angle.coerceIn(-150f, 150f)
+            if (m.exit == Maneuver.EXIT_INSIDE) {
+                // El destino está en la glorieta: la flecha entra al anillo y no sale de él.
+                tip = Offset(w * 0.5f, center.y + r)
+                dir = 0f
+            } else {
+                val a = Math.toRadians(m.angle.coerceIn(-150f, 150f).toDouble())
+                val out = Offset((sin(a)).toFloat(), (-cos(a)).toFloat())
+                path.moveTo(center.x + out.x * r, center.y + out.y * r)
+                tip = Offset(center.x + out.x * (r + w * 0.22f), center.y + out.y * (r + w * 0.22f))
+                path.lineTo(tip.x, tip.y)
+                dir = m.angle.coerceIn(-150f, 150f)
+            }
         } else if (m.type == ManeuverType.UTURN) {
             // Sube, da la vuelta y baja del otro lado (a la izquierda en México; al revés si gira a la derecha).
             val side = if (m.angle >= 0) 1f else -1f
@@ -728,15 +907,20 @@ internal fun ManeuverArrow(m: Maneuver, side: Dp, color: Color, modifier: Modifi
 
 /** Qué hacer en una vuelta, en palabras ("Gira a la izquierda hacia Av. Insurgentes"). */
 @Composable
-internal fun maneuverText(m: Maneuver, session: DriveSession): String {
+internal fun maneuverText(m: Maneuver, session: DriveSession): String = maneuverText(guideResources(), m, session)
+
+/** Lo mismo sin composición (la voz lo dice aunque la pantalla esté apagada), con los textos de [res]. */
+internal fun maneuverText(res: Resources, m: Maneuver, session: DriveSession): String {
     val to = session.to
     val road = m.road
     val plainId: Int
     val ontoId: Int
     when (m.type) {
-        ManeuverType.UTURN -> return stringResource(R.string.guide_uturn)
-        ManeuverType.ROUNDABOUT -> if (m.exit > 0) {
-            return if (road.isEmpty()) stringResource(R.string.guide_roundabout, m.exit) else stringResource(R.string.guide_roundabout_onto, m.exit, road)
+        ManeuverType.UTURN -> return res.getString(R.string.guide_uturn)
+        ManeuverType.ROUNDABOUT -> if (m.exit == Maneuver.EXIT_INSIDE) {
+            return res.getString(R.string.guide_roundabout_enter)
+        } else if (m.exit > 0) {
+            return if (road.isEmpty()) res.getString(R.string.guide_roundabout, m.exit) else res.getString(R.string.guide_roundabout_onto, m.exit, road)
         } else {
             // Sin el número de salida: lo que se gira al salir.
             val ids = TURN_TEXTS.getValue(
@@ -750,8 +934,8 @@ internal fun maneuverText(m: Maneuver, session: DriveSession): String {
             ontoId = ids.second
         }
         ManeuverType.ARRIVE -> return when {
-            session.route.walkRest -> stringResource(R.string.guide_walk_rest)
-            else -> to.name.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.guide_arrive_at, it) } ?: stringResource(R.string.guide_arrive)
+            session.route.walkRest -> res.getString(R.string.guide_walk_rest)
+            else -> to.name.takeIf { it.isNotEmpty() }?.let { res.getString(R.string.guide_arrive_at, it) } ?: res.getString(R.string.guide_arrive)
         }
         else -> {
             val ids = TURN_TEXTS.getValue(m.type)
@@ -759,7 +943,7 @@ internal fun maneuverText(m: Maneuver, session: DriveSession): String {
             ontoId = ids.second
         }
     }
-    return if (road.isEmpty()) stringResource(plainId) else stringResource(ontoId, road)
+    return if (road.isEmpty()) res.getString(plainId) else res.getString(ontoId, road)
 }
 
 /** El texto de cada vuelta: sin calle y con calle. */

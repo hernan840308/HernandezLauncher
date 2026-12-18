@@ -81,7 +81,7 @@ internal enum class SystemTab(val title: Int) {
  * estadísticas anónimas), atajos a Ajustes de Android y reportar un problema (tu pantalla, código y reporte).
  */
 @Composable
-internal fun SystemSettings(d: Dependencies) {
+internal fun SystemSettings(d: Dependencies, openMaps: (String) -> Unit) {
     when (SystemTab.entries[tabs(SystemTab.entries.map { it.title }, SYSTEM_TABS).coerceAtMost(SystemTab.entries.lastIndex)]) {
         SystemTab.ABOUT -> {
             About(d)
@@ -91,7 +91,7 @@ internal fun SystemSettings(d: Dependencies) {
             }
         }
         SystemTab.ANDROID -> AndroidSettings()
-        SystemTab.REPORT -> ScreenInfo(d)
+        SystemTab.REPORT -> ScreenInfo(d, openMaps)
     }
 }
 
@@ -100,16 +100,16 @@ internal fun SystemSettings(d: Dependencies) {
  * pidió un reporte ya elegido (sonido o mapa), la tarjeta del reporte va primero (abajo no se vería en pantallas bajitas).
  */
 @Composable
-private fun ScreenInfo(d: Dependencies) {
+private fun ScreenInfo(d: Dependencies, openMaps: (String) -> Unit) {
     val context = LocalContext.current
     val reportFirst = remember { reportPending() }
-    if (reportFirst) SendReport(d)
+    if (reportFirst) SendReport(d, openMaps)
     SettingsCard {
         val lines = remember { screenLines(context) }
         for (line in lines) Label(line, Typography.body, maxLines = 2)
     }
     ProCard(d.pro)
-    if (!reportFirst) SendReport(d)
+    if (!reportFirst) SendReport(d, openMaps)
 }
 
 /** «Código de desarrollador»: activarlo con un código o, si ya está, quitarlo de esta pantalla (solo lo local). */
@@ -203,7 +203,7 @@ internal fun Modules(d: Dependencies, revision: Int, open: (SettingsSection) -> 
             if (!on) tpms.source = null
             else tpms.lastSource?.let { tpms.source = it } ?: open(SettingsSection.TIRES)
         }) { open(SettingsSection.TIRES) }
-        // Clima: al prenderlo pide la ubicación aproximada (y lo trae al momento); apagado no usa ni red ni ubicación.
+        // Clima: al prenderlo pide la ubicación, precisa y aproximada como el mapa (y lo trae al momento); apagado no usa ni red ni ubicación.
         val enableWeather = rememberEnableWeather(d.weather)
         ModuleRow(Icons.sun, stringResource(R.string.weather_switch), d.weather.enabled, { on -> if (on) enableWeather() else d.weather.disable() })
     }
@@ -223,7 +223,7 @@ private fun Permissions(d: Dependencies, revision: Int) {
     val notifications = remember(revision) { d.music.hasPermission() }
     val (location, askLocation) = rememberGpsPermission(d, revision)
     // El acceso a notificaciones no está en la información de la app: se da y se quita en su propia pantalla de Android.
-    ModuleRow(Icons.bell, stringResource(R.string.module_notifications), notifications, { d.music.requestPermission() })
+    ModuleRow(Icons.bell, stringResource(R.string.module_notifications), notifications, { openNotificationAccess(context, d) })
     ModuleRow(Icons.location, stringResource(R.string.module_location), location, { on ->
         if (on) askLocation() else openAppSettings(context)
     })

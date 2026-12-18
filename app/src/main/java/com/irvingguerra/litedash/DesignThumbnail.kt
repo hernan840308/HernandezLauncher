@@ -101,6 +101,7 @@ internal class DesignColors(val ui: Colors, val base: Color, val glowA: Color, v
             "track" to Triple(Color(0xFF100C0E), Color(0xFF2B1418), Color(0xFF5A0F1A)),
             "neon" to Triple(Color(0xFF110E28), Color(0xFF55186E), Color(0xFF0D3657)),
             "emerald" to Triple(Color(0xFF061014), Color(0xFF0E4A44), Color(0xFF12303A)),
+            "christmas" to Triple(Color(0xFF07123A), Color(0xFF16307A), Color(0xFF2A4FA8)),
         )
     }
 }
@@ -165,7 +166,7 @@ private fun Thumbnail(grid: Grid, tiles: List<Tile>, k: DesignColors, photo: Ima
         val gap = size.width * 0.006f
         for (t in tiles) {
             val r = Rect(t.col * cw + gap, t.row * ch + gap, (t.col + t.width) * cw - gap, (t.row + t.height) * ch - gap)
-            val card = !t.plain && !t.cardless
+            val card = !t.plain && (!t.cardless || t.type == TileTypes.CAR && WidgetFlags.carCard(t.data))
             if (card) drawCard(r, k, onMap)
             drawWidget(t, r, k, text)
         }
@@ -226,6 +227,19 @@ private fun DrawScope.drawWidget(t: Tile, r: Rect, k: DesignColors, text: TextMe
                 val fill = inner.height * f
                 drawRoundRect(c.accent, Offset(x, inner.bottom - fill), Size(w, fill), CornerRadius(w / 2))
             }
+        }
+        TileTypes.PHONE_SCREEN -> {
+            // Un celular de pie sobre negro: el video.
+            drawRect(Color.Black, inner.topLeft, inner.size)
+            val h = inner.height * 0.8f
+            val w = min(h * 0.5f, inner.width * 0.8f)
+            drawRoundRect(c.textMuted, Offset(inner.center.x - w / 2, inner.center.y - h / 2), Size(w, h), CornerRadius(w * 0.15f))
+        }
+        TileTypes.APP_WINDOW -> {
+            // Una ventana: su franja de título y el cuerpo.
+            val bar = inner.height * 0.16f
+            drawRect(c.textMuted, inner.topLeft, Size(inner.width, bar))
+            drawRect(c.line, Offset(inner.left, inner.top + bar), Size(inner.width, inner.height - bar))
         }
         else -> {
             // Lo demás (apps, teléfono…): su botón redondo y su nombre.

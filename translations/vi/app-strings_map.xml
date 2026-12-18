@@ -3,6 +3,11 @@
     <string name="tile_map">Bản đồ</string>
     <string name="tile_map_help">OpenStreetMap kèm vị trí của bạn · chỉ dùng GPS khi đang hiển thị</string>
     <string name="map_waiting">Đang tìm vị trí của bạn…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="other">Đang tìm vị trí của bạn… (%1$d vệ tinh)</item>
+    </plurals>
+    <string name="map_location_off">Vị trí của Android đang tắt: hãy bật lên để bản đồ tìm thấy bạn.</string>
+    <string name="map_precise_missing">Thiếu vị trí chính xác: với vị trí gần đúng, bản đồ có thể không tìm thấy bạn.</string>
     <string name="map_customize">Tùy chỉnh bản đồ</string>
     <string name="map_orientation">Hướng</string>
     <string name="map_north">Tự động</string>
@@ -23,6 +28,8 @@
     <string name="map_palette_custom">Màu riêng</string>
     <string name="map_route_flow">Tạo chuyển động cho tuyến đường</string>
     <string name="map_route_flow_help">Các mũi tên trên tuyến đường chạy về hướng bạn đi. Trên màn hình ít bộ nhớ, chúng đứng yên.</string>
+    <string name="map_cross">Đường cắt ngang</string>
+    <string name="map_cross_help">Tên các con đường bạn sắp băng qua, trên bản đồ khi lái xe. Lấy từ bản đồ ngoại tuyến của bạn.</string>
     <string name="map_offline">Ngoại tuyến</string>
     <string name="map_offline_help">Lưu bản đồ của một khu vực để xem khi không có internet. Để tìm kiếm và lập lộ trình, hãy tải tỉnh của bạn.</string>
     <string name="map_offline_here">Khu vực của bạn</string>
@@ -67,6 +74,9 @@
     <string name="map_offline_by_state">Theo tỉnh</string>
     <string name="map_offline_by_zone">Theo khu vực</string>
     <string name="map_request_country">Không có nước bạn? Yêu cầu ngay</string>
+    <string name="map_pack_no_match">Không tìm thấy “%1$s”. Hãy thử tên tỉnh hoặc quốc gia của bạn.</string>
+    <string name="map_request_found">Đã có trong LiteDash, không cần yêu cầu:</string>
+    <string name="map_request_see_states">Xem các tỉnh</string>
     <string name="search_hint">Bạn muốn đi đâu?</string>
     <string name="search_clear">Xóa</string>
     <string name="search_recent">Gần đây</string>
@@ -197,6 +207,7 @@
     <string name="guide_view_car">Chế độ xe</string>
     <string name="guide_roundabout">Tại vòng xuyến, đi lối ra thứ %1$d</string>
     <string name="guide_roundabout_onto">Tại vòng xuyến, đi lối ra thứ %1$d vào %2$s</string>
+    <string name="guide_roundabout_enter">Đi vào vòng xuyến</string>
     <string name="map_you">Vị trí của bạn</string>
     <string name="map_you_arrow">Mũi tên</string>
     <string name="map_you_car">Xe của bạn</string>
@@ -210,20 +221,36 @@
     <string name="speed_alert_off">Không bao giờ</string>
     <string name="speed_alert_at">Ngay giới hạn</string>
     <string name="speed_beep">Kêu bíp khi vượt</string>
-    <string name="speed_beep_help">Một tiếng bíp khi biển báo chuyển đỏ, và thêm mỗi 5 giây nếu bạn chạy nhanh hơn %1$s.</string>
+    <string name="speed_beep_help">Một tiếng bíp khi biển báo chuyển đỏ, và thêm mỗi 5 giây nếu bạn chạy nhanh thêm %1$s nữa.</string>
+    <string name="speed_beep_test">Thử tiếng bíp</string>
+    <string name="speed_beep_path">Tiếng bíp phát qua</string>
+    <string name="speed_beep_path_help">Nếu không nghe thấy khi bật radio zin, hãy thử Dẫn đường.</string>
+    <string name="speed_beep_quiet">Tắt tiếng bíp lặp lại sau</string>
+    <string name="speed_beep_keep">Tiếp tục kêu bíp</string>
     <string name="speed_limit_sign">Giới hạn tốc độ: %1$s</string>
     <string name="road_alerts_title">Cảnh báo trên đường</string>
     <string name="road_alerts_help">Khi dẫn đường, cảnh báo những gì phía trước trên lộ trình của bạn từ bản đồ đã tải.</string>
     <string name="road_alert_stop">Biển dừng</string>
     <string name="road_alert_bump">Gờ giảm tốc</string>
     <string name="road_alert_camera">Camera tốc độ</string>
-    <string name="road_alert_camera_help">Một số quốc gia không cho phép cảnh báo camera tốc độ: hãy kiểm tra trước khi bật.</string>
+    <string name="road_alert_camera_help">Camera cũng hiện trên bản đồ và, khi bật hướng dẫn bằng giọng nói, được báo kể cả khi không có lộ trình. Một số quốc gia không cho phép cảnh báo camera tốc độ: hãy kiểm tra trước khi bật.</string>
     <string name="road_alert_toll">Trạm thu phí</string>
     <string name="road_alert_stop_word">STOP</string>
     <string name="road_alert_toll_word">THU PHÍ</string>
     <string name="voice_guide">Hướng dẫn bằng giọng nói</string>
     <string name="voice_guide_help">Đọc các ngã rẽ, lúc đến nơi và cảnh báo trên đường bằng giọng của màn hình, đồng thời giảm nhạc khi đang nói.</string>
     <string name="voice_guide_on">Nói khi dẫn đường</string>
+    <string name="guide_lanes">Làn đường</string>
+    <string name="guide_lanes_help">Trước mỗi ngã rẽ, cho biết nên đi làn nào và biển báo lối ra. Dữ liệu lấy từ bản đồ đã tải về và lộ trình trực tuyến; nơi bản đồ không có mũi tên thì suy ra từ hướng rẽ.</string>
+    <string name="guide_lanes_on">Hiện làn đường</string>
+    <string name="guide_exit_number">Lối ra %1$s</string>
+    <string name="guide_lanes_keep_right">đi làn bên phải</string>
+    <string name="guide_lanes_keep_left">đi làn bên trái</string>
+    <string name="guide_lanes_keep_right_n">đi %1$d làn bên phải</string>
+    <string name="guide_lanes_keep_left_n">đi %1$d làn bên trái</string>
+    <string name="voice_guide_no_engine">Màn hình của bạn chưa cài công cụ chuyển văn bản thành giọng nói nên dẫn đường không thể nói. Hãy cài một công cụ (ví dụ Speech Services by Google) và chọn nó trong Android.</string>
+    <string name="voice_guide_engine_settings">Cài đặt giọng nói Android</string>
+    <string name="voice_guide_test">Thử giọng nói</string>
     <string name="voice_in_m">Sau %1$d mét nữa</string>
     <string name="voice_in_km">Sau %1$s ki-lô-mét nữa</string>
     <string name="voice_in_ft">Sau %1$d feet nữa</string>
@@ -232,4 +259,5 @@
     <string name="voice_alert_bump">Phía trước có gờ giảm tốc</string>
     <string name="voice_alert_camera">Phía trước có camera tốc độ</string>
     <string name="voice_alert_toll">Phía trước có trạm thu phí</string>
+    <string name="offline_delete_failed">Không xóa được. Hãy giải phóng dung lượng trên màn hình rồi thử lại.</string>
 </resources>

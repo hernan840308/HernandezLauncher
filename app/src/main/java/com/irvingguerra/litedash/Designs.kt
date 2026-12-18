@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.irvingguerra.litedash.core.ui.CardStyle
 import com.irvingguerra.litedash.core.ui.MIN_OPACITY
+import com.irvingguerra.litedash.core.ui.holidaySeason
 import com.irvingguerra.litedash.feature.dashboard.PageBackground
 import com.irvingguerra.litedash.feature.dashboard.PageSnapshot
 import com.irvingguerra.litedash.feature.dashboard.Template
@@ -20,9 +21,12 @@ import com.irvingguerra.litedash.feature.map.MapLook
 import com.irvingguerra.litedash.feature.map.MapPalettes
 import com.irvingguerra.litedash.feature.map.MapStyle
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import java.util.Calendar
 
 /**
  * Un Diseño: lo que pone de un toque. [template] es su acomodo (con el velocímetro de su estilo y, en Ruta, el mapa de
@@ -96,7 +100,7 @@ private val WALLPAPER_PAIRS = listOf(
     // Las fotos (1.5.28): paisajes con detalle, que es lo que el canto del cristal dobla. Los de arriba (por código) se
     // quedan para quien ya los tiene puestos y en la galería de fondos.
     "grafito-cielo" to "grafito-niebla", "nube-estrellas" to "nube-dunas", "pista-ocaso" to "pista-salar", "neon-luna" to "neon-alba",
-    "cristal-aurora" to "cristal-niebla",
+    "cristal-aurora" to "cristal-niebla", "navidad-bosque" to "navidad-nieve",
 )
 
 /**
@@ -118,10 +122,22 @@ internal fun themedWallpaper(id: String, dark: Boolean): String? {
 internal fun currentWallpaper(id: String): String =
     if (WALLPAPER_PAIRS.any { id == it.first || id == it.second }) id + WALLPAPER_HD else id
 
+/**
+ * El Diseño de temporada: bosque nevado bajo la luna (de día, pinos con nieve) con el acomodo de Bosque. Solo sale en la
+ * galería del 1 de diciembre al 6 de enero ([holidaySeason]); quien lo puso lo conserva después.
+ */
+val HOLIDAY_DESIGN = Design(
+    "christmas", R.string.design_christmas, R.string.design_christmas_tagline, Template.DESIGN_FOREST, ThemeMode.DARK,
+    wallpaper = "navidad-bosque", carColor = Color(0xFFB8232F), accent = Color(0xFFD64B5C),
+)
+
+/** Los Diseños que ofrece la galería [now] (hoy): los de siempre y, en temporada, el de Navidad. */
+fun galleryDesigns(now: Calendar = Calendar.getInstance()): List<Design> = if (holidaySeason(now)) DESIGNS + HOLIDAY_DESIGN else DESIGNS
+
 /** El Diseño con que arrancan las instalaciones nuevas. */
 val FACTORY_DESIGN = DESIGNS.first()
 
-fun designOf(id: String?): Design? = DESIGNS.firstOrNull { it.id == id }
+fun designOf(id: String?): Design? = (DESIGNS + HOLIDAY_DESIGN).firstOrNull { it.id == id }
 
 /** ¿Es la primera vez que se abre LiteDash ([sawWelcome] y [hasDock] se guardan desde el primer arranque)? */
 internal fun isFreshInstall(sawWelcome: Boolean, hasDock: Boolean) = !sawWelcome && !hasDock
@@ -342,15 +358,22 @@ internal fun applyDesign(d: Dependencies, context: Context, scope: CoroutineScop
     val id = if (keepSun && now.theme == ThemeMode.SUN) themedWallpaper(own, dark) ?: own else currentWallpaper(own)
     val page = before.page
     val key = newPageKey()
+    // Termina aunque se cierre quien lo pidió (el panel, o el paso de la bienvenida): si no, la pareja no se guardaba.
     scope.launch {
-        val got = putLiteDashWallpaper(context, id, key, byDesign = true) { turn == designTurn }
-        if (turn != designTurn || got == WallpaperFetch.SKIPPED) return@launch
-        // Ya con su foto lista (o sin internet: sin imagen, el resplandor del tema, hasta que haya red) se le pone a la página.
-        d.dashboard.setImage(page, key)
-        // Su pareja se guarda de una vez: al anochecer (o amanecer) puede no haber red.
-        if (got == WallpaperFetch.DONE) themedWallpaper(id, dark = themedWallpaper(id, true) != id)?.let { keepWallpaper(context, it) }
-        if (got == WallpaperFetch.OFFLINE) prefs.designWallpaper = PendingWallpaper(key, id).encode()
+        withContext(NonCancellable) {
+            val got = putLiteDashWallpaper(context, id, key, byDesign = true) { turn == designTurn }
+            if (turn != designTurn || got == WallpaperFetch.SKIPPED) return@withContext
+            // Ya con su foto lista (o sin internet: sin imagen, el resplandor del tema, hasta que haya red) se le pone a la página.
+            d.dashboard.setImage(page, key)
+            if (got == WallpaperFetch.DONE) keepWallpaperPair(context, id)
+            if (got == WallpaperFetch.OFFLINE) prefs.designWallpaper = PendingWallpaper(key, id).encode()
+        }
     }
+}
+
+/** Guarda en la caché la pareja día/noche del fondo [id] de un Diseño: al anochecer (o amanecer) puede no haber red. */
+internal suspend fun keepWallpaperPair(context: Context, id: String) {
+    themedWallpaper(id, dark = themedWallpaper(id, true) != id)?.let { keepWallpaper(context, it) }
 }
 
 /** Lo guardado para «Deshacer», leído una vez por texto (se pregunta en cada dibujo del aviso y del panel). */

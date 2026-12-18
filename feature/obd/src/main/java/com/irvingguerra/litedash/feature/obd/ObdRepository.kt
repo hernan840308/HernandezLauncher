@@ -104,12 +104,16 @@ internal fun looksLikeObd(name: String) = OBD_NAMES.containsMatchIn(name)
 
 /**
  * Lo que se sabe de las llantas de fábrica en una conexión (se olvida al reconectar): si el protocolo
- * es CAN de 11 bits (las recetas son de ahí, y regresar al motor con "ATSH7DF" en otro dejaría de
- * leerlo), la receta que contestó aunque aún no haya presiones, y cuántas búsquedas van. Lo lee y
+ * es CAN (las recetas son de ahí; en 29 bits solo valen las de otra red y se regresa con su encabezado, no
+ * con "ATSH7DF"), la receta que contestó aunque aún no haya presiones, y cuántas búsquedas van. Lo lee y
  * escribe la corrutina de Llantas: por eso cada campo es @Volatile y el objeto es de una sola conexión.
  */
 private class TireSession(val elm: Elm327) {
     @Volatile var can: Boolean? = null
+    /** Lo que dijo "ATDPN" (el protocolo del motor), para regresar a él tras una receta de otra red. */
+    @Volatile var dpn: String? = null
+    /** El VIN de esta conexión, en cuanto se sabe. */
+    @Volatile var vin: String? = null
     @Volatile var candidate: TireProfile? = null
     @Volatile var searches = 0
     @Volatile var lastSearch = 0L
@@ -165,6 +169,8 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     private var attempting: ObdTarget? = null
     /** Reintentos seguidos sin lograr conectar (se reinicia al conectar bien y en cada intento del usuario). */
     private var retries = 0
+    /** Cuándo empezó el intento en curso (para ver si se colgó). */
+    private var attemptAt = 0L
     /** En qué intento conectó la última vez (para saber en el reporte si los tiempos sirven). */
     private var connectedOnAttempt = 0
     /** Se mantiene conectado ([keep]) hasta que el usuario lo corte o apague el módulo ([disconnect]). */
@@ -383,6 +389,14 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
      */
     fun wake() {
         val t = attempting ?: target
+        // Un connect() de Bluetooth clásico que se colgó (sobre todo al volver del reposo): se rehace.
+        if (t is ObdTarget.Bluetooth && kept && !flaky() &&
+            stuckConnecting(state == ObdState.CONNECTING, attemptAt, SystemClock.elapsedRealtime())
+        ) {
+            note("intento colgado en conectando: se rehace")
+            attempt(t)
+            return
+        }
         if (t == null || !kept || state != ObdState.ERROR) return
         if (errorKind?.retry != true) return
         // Con el Bluetooth inestable se respeta la pausa (volver a la vista no debe golpear la pila otra vez).
@@ -409,6 +423,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         drop()
         attempting = t
         state = ObdState.CONNECTING
+        attemptAt = SystemClock.elapsedRealtime()
         errorKind = null
         errorDetail = null
         Log.i("SHT-OBD", "intento ${t.key} ${t.name} ${targetAddress(t)}")
@@ -467,7 +482,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
                     carSilent = false
                     state = ObdState.ON
                     connectedOnAttempt = retries + 1
-                    note("conectó ${t.key} en el intento $connectedOnAttempt" + ((l as? BluetoothLink)?.used?.let { " socket=$it" } ?: ""))
+                    note("conectó ${t.key} en el intento $connectedOnAttempt" + ((l as? BluetoothLink)?.used?.let { " socket=$it" } ?: "") + ((l as? WifiLink)?.via?.let { " ($it)" } ?: ""))
                     retries = 0
                     if (t is ObdTarget.Usb) watchUsbDetach(t)
                 }
@@ -670,7 +685,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
      */
     suspend fun report(): EngineReport? {
         val running = reading?.takeIf { it.isActive }
-            ?: scope.async { readReport().also { if (it != null) lastReport = it } }.also { reading = it }
+            ?: scope.async { readReport().also { if (it != null) { lastReport = it; noteVin(it.vin) } } }.also { reading = it }
         return running.await()
     }
     private var reading: Deferred<EngineReport?>? = null
@@ -778,6 +793,33 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     private var tireProfile = prefs.getString(KEY_TIRE_PROFILE, null)
 
     /**
+     * D#93: la persona dice que su adaptador llega a la red de carrocería (vLinker MC, OBDLink MX…). Apagado, las recetas de
+     * otra red no se prueban nunca. Cambiarlo vuelve a buscar en esta conexión.
+     */
+    var bodyNetwork by mutableStateOf(prefs.getBoolean(KEY_BODY_NETWORK, false))
+        private set
+
+    /**
+     * B8: ya se vio un VIN de auto con las llantas en otra red (se guarda: el VIN de cada conexión se olvida). Con esto,
+     * Ajustes → Llantas muestra el interruptor aunque en esta conexión aún no se haya leído el VIN.
+     */
+    var bodyNetworkCarSeen by mutableStateOf(prefs.getBoolean(KEY_BODY_NETWORK_CAR, false))
+        private set
+
+    private fun noteVin(vin: String?) {
+        if (bodyNetworkCarSeen || !bodyNetworkCar(vin)) return
+        bodyNetworkCarSeen = true
+        prefs.edit().putBoolean(KEY_BODY_NETWORK_CAR, true).apply()
+    }
+
+    fun useBodyNetwork(on: Boolean) {
+        if (on == bodyNetwork) return
+        bodyNetwork = on
+        prefs.edit().putBoolean(KEY_BODY_NETWORK, on).apply()
+        tires?.let { it.searches = 0; it.candidate = null }
+    }
+
+    /**
      * La presión de fábrica ([FactoryTires]): la receta de esta conexión o la guardada; si no, se
      * prueban todas (las de la marca del VIN primero), cada petición con el candado por separado para
      * no detener los medidores. Si ninguna contesta (el módulo de llantas puede tardar en despertar tras
@@ -787,19 +829,25 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     suspend fun factoryTires(): FactoryTires {
         if (state == ObdState.CONNECTING) return FactoryTires.Waiting
         val s = tires?.takeIf { state == ObdState.ON } ?: return FactoryTires.NotConnected
-        val can = s.can ?: (withElm("ATDPN", s.elm) { it.command("ATDPN").firstOrNull()?.removePrefix("A") in CAN_11_BIT } ?: return FactoryTires.NotConnected)
+        val can = s.can ?: (withElm("ATDPN", s.elm) { canEngine(it.command("ATDPN").firstOrNull().also { d -> s.dpn = d }) } ?: return FactoryTires.NotConnected)
             .also { s.can = it }
         if (!can) return FactoryTires.Unsupported
-        val known = s.candidate ?: TireProfiles.firstOrNull { it.id == tireProfile }
+        // Con el motor en 29 bits (D#93, Renegade) solo valen las recetas de otra red.
+        val wide = wideEngine(s.dpn)
+        // La receta guardada solo si se puede en este auto (las de otra red, con su VIN; sin VIN aún, a la búsqueda).
+        val known = (s.candidate ?: TireProfiles.firstOrNull { it.id == tireProfile })
+            ?.takeIf { it.allowedFor(s.vin ?: lastReport?.vin, bodyNetwork) && (!wide || it.otherBus) }
         if (known != null) readTires(s, known)?.let { return keep(s, known, it) }
         val now = SystemClock.elapsedRealtime()
-        if (s.searches >= ObdTiming.TIRE_SEARCHES) return FactoryTires.Unsupported
-        // Entre búsquedas aún no se sabe: el módulo de llantas puede despertar al rato.
-        if (s.searches > 0 && now - s.lastSearch < ObdTiming.TIRE_SEARCH_GAP_MS) return FactoryTires.Waiting
+        tireSearchGate(s.searches, now - s.lastSearch)?.let { return it }
         s.searches++
         s.lastSearch = now
-        val vin = lastReport?.vin ?: withElm("VIN", s.elm) { optional("VIN", it) { it.vin() } }
-        for (p in ordered(vin)) {
+        val vin = (s.vin ?: lastReport?.vin ?: withElm("VIN", s.elm) { optional("VIN", it) { it.vin() } })?.also { s.vin = it; noteVin(it) }
+        val recipes = ordered(vin, bodyNetwork, wide)
+        // En 29 bits y sin receta para este auto: no la da, y ya no se busca más en esta conexión (prender la red
+        // de carrocería reinicia la cuenta). Sin VIN todavía no se sabe qué auto es: cuenta como búsqueda fallida.
+        if (wide && recipes.isEmpty()) return wideWithoutRecipe(vin != null, s.searches).also { if (vin != null) s.searches = ObdTiming.TIRE_SEARCHES }
+        for (p in recipes) {
             if (tires !== s) return FactoryTires.NotConnected
             if (p === known) continue
             val found = readTires(s, p) ?: continue
@@ -808,8 +856,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         // Si se cayó a media búsqueda no cuenta: la conexión nueva empieza de cero.
         return when {
             tires !== s -> FactoryTires.NotConnected
-            s.searches < ObdTiming.TIRE_SEARCHES -> FactoryTires.Waiting
-            else -> FactoryTires.Unsupported
+            else -> tireSearchFailed(s.searches)
         }
     }
 
@@ -829,7 +876,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
      * encendido regresan 0 o FF).
      */
     private suspend fun readTires(s: TireSession, p: TireProfile): FactoryTires.Values? {
-        val replies = withElm(p.id, s.elm) { it.module(p.setup, p.requests, RESTORE_ENGINE) } ?: return null
+        val replies = withElm(p.id, s.elm) { it.module(p.setup, p.requests, restoreFor(p, s.dpn), strict = p.otherBus) } ?: return null
         if (replies.size < p.requests.size || replies.any { it == null }) return null
         return p.decode(replies.filterNotNull()).copy(profile = p.id)
     }
@@ -1009,7 +1056,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     @SuppressLint("MissingPermission") // device() revisa BLUETOOTH_CONNECT
     private suspend fun openAndInit(t: ObdTarget): Triple<ElmLink, Elm327, String> {
         val l = when (t) {
-            is ObdTarget.Wifi -> WifiLink(t.host, t.port)
+            is ObdTarget.Wifi -> WifiLink(context, t.host, t.port)
             is ObdTarget.Bluetooth -> BluetoothLink(context, device(t.address), rememberedSocket(t))
             is ObdTarget.Ble -> {
                 delay(ObdTiming.BLE_SETTLE_MS)
@@ -1122,16 +1169,17 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         scope.launch(Dispatchers.Main) { bus.clear(Source.OBD) }
     }
 
-    /** Los últimos fallos que no cortan (para el reporte). */
+    /** Los últimos fallos que no cortan (para el reporte), con los segundos desde el arranque de Android. */
     private val events = ArrayDeque<String>()
 
     private fun note(text: String) {
+        val stamped = "${SystemClock.elapsedRealtime() / 1000}s $text"
         synchronized(events) {
             if (events.size >= MAX_EVENTS) events.removeFirst()
-            events.addLast(text)
+            events.addLast(stamped)
         }
         // Al logcat: el motor de registro del launcher lo guarda para diagnosticar (Ajustes → AI Taller).
-        Log.i("SHT-OBD", text)
+        Log.i("SHT-OBD", stamped)
     }
 
     /** La dirección solo para el registro local (nunca para el reporte ni para el servidor). */
@@ -1159,11 +1207,11 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         /** Voltaje del módulo de control (el de la batería con el motor andando). */
         private const val VOLTAGE_PID = 0x42
         private const val KEY_TIRE_PROFILE = "tire_profile"
+        private const val KEY_BODY_NETWORK = "body_network"
+        private const val KEY_BODY_NETWORK_CAR = "body_network_car"
         private const val MAX_EVENTS = 12
         /** Una presión de llanta creíble (kPa): con eso se guarda la receta. */
         private val CREDIBLE_KPA = 100f..450f
-        /** "ATDPN": CAN de 11 bits a 500 o 250 kbps. */
-        private val CAN_11_BIT = setOf("6", "8")
 
         /** Hay un adaptador guardado (sin crear el escáner ni tocar Bluetooth). */
         fun hasSavedTarget(context: Context) =

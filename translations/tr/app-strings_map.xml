@@ -3,6 +3,12 @@
     <string name="tile_map">Harita</string>
     <string name="tile_map_help">Konumunuzla OpenStreetMap · yalnızca ekrandayken GPS kullanır</string>
     <string name="map_waiting">Konumunuz bulunuyor…</string>
+    <plurals name="map_waiting_satellites">
+        <item quantity="one">Konumunuz bulunuyor… (%1$d uydu)</item>
+        <item quantity="other">Konumunuz bulunuyor… (%1$d uydu)</item>
+    </plurals>
+    <string name="map_location_off">Android konumu kapalı: haritanın sizi bulabilmesi için açın.</string>
+    <string name="map_precise_missing">Hassas konum eksik: yaklaşık konumla harita sizi bulamayabilir.</string>
     <string name="map_customize">Haritayı özelleştir</string>
     <string name="map_orientation">Yön</string>
     <string name="map_north">Otomatik</string>
@@ -23,6 +29,8 @@
     <string name="map_palette_custom">Kendi rengim</string>
     <string name="map_route_flow">Rotayı canlandır</string>
     <string name="map_route_flow_help">Rotadaki oklar gittiğiniz yöne doğru akar. Belleği az olan ekranlarda sabit kalır.</string>
+    <string name="map_cross">Kesişen sokaklar</string>
+    <string name="map_cross_help">Birazdan geçeceğin sokakların adları, sürüş sırasında haritada. Çevrimdışı haritalarından gelir.</string>
     <string name="map_offline">Çevrimdışı</string>
     <string name="map_offline_help">İnternet olmadan görmek için bir bölgenin haritasını kaydedin. Arama yapmak ve rota oluşturmak için ilinizi indirin.</string>
     <string name="map_offline_here">Bölgeniz</string>
@@ -67,6 +75,9 @@
     <string name="map_offline_by_state">İle göre</string>
     <string name="map_offline_by_zone">Bölgeye göre</string>
     <string name="map_request_country">Ülken yok mu? İste</string>
+    <string name="map_pack_no_match">“%1$s” bulunamadı. İlinizin veya ülkenizin adını deneyin.</string>
+    <string name="map_request_found">Zaten LiteDash\'te var, istemene gerek yok:</string>
+    <string name="map_request_see_states">İllerini gör</string>
     <string name="search_hint">Nereye?</string>
     <string name="search_clear">Temizle</string>
     <string name="search_recent">Son aramalar</string>
@@ -198,6 +209,7 @@
     <string name="guide_view_car">Araç görünümü</string>
     <string name="guide_roundabout">Dönel kavşakta %1$d. çıkışı kullanın</string>
     <string name="guide_roundabout_onto">Dönel kavşakta %1$d. çıkıştan %2$s yönüne çıkın</string>
+    <string name="guide_roundabout_enter">Dönel kavşağa girin</string>
     <string name="map_you">Konumunuz</string>
     <string name="map_you_arrow">Ok</string>
     <string name="map_you_car">Arabanız</string>
@@ -211,20 +223,36 @@
     <string name="speed_alert_off">Asla</string>
     <string name="speed_alert_at">Sınırda</string>
     <string name="speed_beep">Aşınca bip sesi</string>
-    <string name="speed_beep_help">Tabela kırmızıya dönünce bir bip, %1$s daha hızlı gidersen her 5 saniyede bir daha.</string>
+    <string name="speed_beep_help">Tabela kırmızıya dönünce bir bip, %1$s daha da hızlı gidersen her 5 saniyede bir daha.</string>
+    <string name="speed_beep_test">Bip sesini dene</string>
+    <string name="speed_beep_path">Bip sesi şuradan çalar</string>
+    <string name="speed_beep_path_help">Fabrika radyosunun üstünde duyamıyorsan Gezinme\'yi dene.</string>
+    <string name="speed_beep_quiet">Tekrarlanan bip seslerini şu süreden sonra sustur</string>
+    <string name="speed_beep_keep">Bip çalmaya devam et</string>
     <string name="speed_limit_sign">Hız sınırı: %1$s</string>
     <string name="road_alerts_title">Yol uyarıları</string>
     <string name="road_alerts_help">Yol tarifi sırasında, indirdiğiniz haritalara göre rotanızda ileride olanları bildirir.</string>
     <string name="road_alert_stop">Dur levhaları</string>
     <string name="road_alert_bump">Hız kesiciler</string>
     <string name="road_alert_camera">Hız kameraları</string>
-    <string name="road_alert_camera_help">Bazı ülkelerde hız kamerası uyarıları yasaktır: açmadan önce kontrol edin.</string>
+    <string name="road_alert_camera_help">Hız kameraları haritada da görünür ve sesli yönlendirme açıkken rota olmadan da bildirilir. Bazı ülkelerde hız kamerası uyarıları yasaktır: açmadan önce kontrol edin.</string>
     <string name="road_alert_toll">Gişeler</string>
     <string name="road_alert_stop_word">DUR</string>
     <string name="road_alert_toll_word">GİŞE</string>
     <string name="voice_guide">Sesli yönlendirme</string>
     <string name="voice_guide_help">Dönüşleri, varışı ve yol uyarılarını ekranının sesiyle söyler, konuşurken müziğin sesini kısar.</string>
     <string name="voice_guide_on">Yönlendirirken konuş</string>
+    <string name="guide_lanes">Şeritler</string>
+    <string name="guide_lanes_help">Her dönüşten önce hangi şeritte gitmen gerektiğini ve çıkış tabelalarını gösterir. İndirdiğin haritalardan ve çevrimiçi rotadan gelir; haritada ok olmayan yerlerde dönüşe göre tahmin edilir.</string>
+    <string name="guide_lanes_on">Şeritleri göster</string>
+    <string name="guide_exit_number">Çıkış %1$s</string>
+    <string name="guide_lanes_keep_right">sağ şeridi kullan</string>
+    <string name="guide_lanes_keep_left">sol şeridi kullan</string>
+    <string name="guide_lanes_keep_right_n">sağdaki %1$d şeritten birini kullan</string>
+    <string name="guide_lanes_keep_left_n">soldaki %1$d şeritten birini kullan</string>
+    <string name="voice_guide_no_engine">Ekranında yüklü bir metin okuma motoru yok, bu yüzden yönlendirme konuşamıyor. Bir tane yükle (örneğin Speech Services by Google) ve Android\'de seç.</string>
+    <string name="voice_guide_engine_settings">Android ses ayarları</string>
+    <string name="voice_guide_test">Sesi dene</string>
     <string name="voice_in_m">%1$d metre sonra</string>
     <string name="voice_in_km">%1$s kilometre sonra</string>
     <string name="voice_in_ft">%1$d fit sonra</string>
@@ -233,4 +261,5 @@
     <string name="voice_alert_bump">İleride hız kesici var</string>
     <string name="voice_alert_camera">İleride hız kamerası var</string>
     <string name="voice_alert_toll">İleride gişe var</string>
+    <string name="offline_delete_failed">Silinemedi. Ekranda yer açıp tekrar deneyin.</string>
 </resources>

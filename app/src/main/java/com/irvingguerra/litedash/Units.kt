@@ -1,5 +1,7 @@
 package com.irvingguerra.litedash
 
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Kilómetros que hay en una milla. */
@@ -27,9 +29,57 @@ fun Float.toFahrenheit(imperial: Boolean): Float = toDouble().toFahrenheit(imper
 
 /**
  * Las unidades que se ven: [miles] = mph, millas, mpg y galones (si no, km/h, km, km/l y
- * litros); [fahrenheit] = °F (si no, °C). Sale de [Preferences.units].
+ * litros); [fahrenheit] = °F (si no, °C). [fuelTankL] = litros del tanque si la gasolina se ve
+ * en volumen (0 = en %, de fábrica). Sale de [Preferences.units].
  */
-data class UnitChoice(val miles: Boolean, val fahrenheit: Boolean)
+data class UnitChoice(val miles: Boolean, val fahrenheit: Boolean, val fuelTankL: Float = 0f)
+
+/** Galones (EE. UU.) que hay en un litro. */
+internal const val GAL_PER_L = 0.2642f
+
+/** Cómo se ve la gasolina: el % que da el auto (de fábrica) o su volumen con el tamaño del tanque. */
+enum class FuelShow(val stored: String) {
+    PERCENT("percent"), VOLUME("volume");
+
+    companion object {
+        fun fromStored(value: String?) = entries.firstOrNull { it.stored == value } ?: PERCENT
+    }
+}
+
+/** El tanque más chico y más grande que se acepta (litros): fuera de eso es un error al escribir. */
+private const val TANK_MIN_L = 1f
+private const val TANK_MAX_L = 2000f
+
+/** Litros del tanque con que se calcula el volumen: 0 si se ve en % o aún no hay tamaño (sigue en %). */
+fun fuelTankFor(show: FuelShow, tankL: Float) = if (show == FuelShow.VOLUME && tankL in TANK_MIN_L..TANK_MAX_L) tankL else 0f
+
+/** El % de gasolina del auto como se ve: el mismo %, o un estimado en litros (galones con [UnitChoice.miles]). */
+fun fuelShown(percent: Float, units: UnitChoice): Float {
+    if (units.fuelTankL <= 0f) return percent
+    val liters = percent.coerceIn(0f, 100f) / 100f * units.fuelTankL
+    return if (units.miles) liters * GAL_PER_L else liters
+}
+
+/**
+ * Lo escrito en el campo del tanque (en litros, o galones con [miles]) a litros; null si no es un tamaño válido. Acepta
+ * coma, punto o el separador árabe (٫, el que pone [tankText] en persa y árabe) y espacios.
+ */
+fun parseTank(text: String, miles: Boolean): Float? {
+    val n = text.filterNot { it.isWhitespace() }.replace(',', '.').replace('\u066B', '.').toFloatOrNull() ?: return null
+    val liters = if (miles) n / GAL_PER_L else n
+    return liters.takeIf { it in TANK_MIN_L..TANK_MAX_L }
+}
+
+/**
+ * Los litros guardados del tanque como se escriben en el campo (litros o galones), sin ceros de más y con el separador
+ * decimal de [locale] ("45,5" en alemán); "" sin tamaño.
+ */
+fun tankText(liters: Float, miles: Boolean, locale: Locale): String {
+    if (liters <= 0f) return ""
+    val n = ((if (miles) liters * GAL_PER_L else liters) * 10).roundToInt() / 10f
+    if (n % 1f == 0f) return n.toInt().toString()
+    return n.toString().replace('.', DecimalFormatSymbols.getInstance(locale).decimalSeparator)
+}
 
 /** Velocidad y distancia elegidas en Ajustes; AUTO = según idioma y región ([imperialUnits]). */
 enum class SpeedUnits(val stored: String) {

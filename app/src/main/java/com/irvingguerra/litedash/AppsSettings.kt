@@ -79,7 +79,7 @@ private const val PLACE_MAX = 160
 /** La pestaña elegida de Ajustes → Apps. */
 private const val APPS_TABS = "apps"
 
-/** Las del mapa propio en Apps → Navegación (Aspecto del mapa, Sin conexión). */
+/** Las de Apps → Navegación: Aspecto del mapa, Sin conexión y Guía. */
 private const val NAVIGATION_TABS = "navigation"
 
 /** El aspecto del mapa, la primera de [NAVIGATION_TABS]; Sin conexión, la segunda; Guía, la tercera. */
@@ -96,7 +96,8 @@ internal fun openMapLook() {
 }
 
 /** Ajustes → Apps abre en Navegación → Sin conexión (desde la tarjeta de la ruta, para bajar el mapa de tu estado, y desde el engrane del widget Mapa). */
-internal fun openOfflineMaps() {
+internal fun openOfflineMaps(query: String = "") {
+    pendingPackQuery = query
     selectAppsTab(AppsTab.NAVIGATION)
     selectTab(NAVIGATION_TABS, OFFLINE_TAB)
 }

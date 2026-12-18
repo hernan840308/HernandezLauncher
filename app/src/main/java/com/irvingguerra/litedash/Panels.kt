@@ -119,8 +119,9 @@ internal fun PanelScaffold(
 }
 
 @Composable
-fun DrawerPanel(d: Dependencies, apps: List<App>, close: () -> Unit) {
+fun DrawerPanel(d: Dependencies, loaded: List<App>?, close: () -> Unit) {
     val c = LocalColors.current
+    val apps = loaded.orEmpty()
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<App?>(null) }
@@ -182,11 +183,15 @@ fun DrawerPanel(d: Dependencies, apps: List<App>, close: () -> Unit) {
                 IconButton(Icons.close, { selected = null }, size = 48.dp, background = c.surfaceHigh)
             }
         }
-        AppGrid(
+        // Mientras carga la primera vez (#84) se dice, en vez de un cajón vacío.
+        if (loaded == null) Label(stringResource(R.string.apps_loading), Typography.body, c.textMuted, modifier = Modifier.padding(start = 8.dp, top = 16.dp))
+        else AppGrid(
             d.apps, visible, query,
             onClick = { if (choosing) selected = it else { d.apps.open(context, it); close() } },
             onLongPress = { selected = it },
             marked = setOfNotNull(selected?.key),
+            badged = badgedApps(d.prefs),
+            columns = d.prefs.drawerColumns,
             modifier = Modifier.weight(1f).padding(top = 8.dp),
         )
     }
@@ -243,7 +248,7 @@ fun PickGaugePanel(d: Dependencies, tileId: String?, close: () -> Unit) {
             } else if (d.dashboard.addTile(TileTypes.GAUGE, spec.signal)) close()
             else noRoom = true
         }) { spec ->
-            val readable = obd?.canRead(spec.signal) ?: true
+            val readable = obd?.canShow(spec.signal) ?: true
             Icon(spec.icon, if (readable) c.accent else c.textMuted, 28.dp)
             Label(stringResource(spec.name), Typography.subtitle, if (readable) c.text else c.textMuted, maxLines = 1)
             if (!readable) Label(stringResource(R.string.gauge_unsupported), Typography.small, c.textMuted, maxLines = 1)
@@ -290,9 +295,9 @@ private fun ColumnScope.ScrollingColumns(minWidth: Dp, gap: Dp, content: @Compos
 private enum class AddGroup(val title: Int, val types: List<String>) {
     CAR(R.string.add_group_car, listOf(TileTypes.CAR, TileTypes.ROAD, TileTypes.IMAGE, TileTypes.SPEEDOMETER, TileTypes.GAUGE, TileTypes.TIRES, TileTypes.WORKSHOP, TileTypes.TRIP)),
     MEDIA(R.string.add_group_media, listOf(TileTypes.MUSIC, TileTypes.RADIO, TileTypes.VOLUME)),
-    ROAD(R.string.add_group_nav, listOf(TileTypes.MAP, TileTypes.PROJECTION, TileTypes.PHONE)),
+    ROAD(R.string.add_group_nav, listOf(TileTypes.MAP, TileTypes.PROJECTION, TileTypes.PHONE_SCREEN, TileTypes.APP_WINDOW, TileTypes.PHONE)),
     INFO(R.string.add_group_info, listOf(TileTypes.CLOCK, TileTypes.WEATHER)),
-    APPS(R.string.add_group_apps, listOf(TileTypes.APP)),
+    APPS(R.string.add_group_apps, listOf(TileTypes.APP, TileTypes.HOST_WIDGET)),
 }
 
 /**
@@ -302,12 +307,13 @@ private enum class AddGroup(val title: Int, val types: List<String>) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AddTilePanel(d: Dependencies, close: () -> Unit, onPickApp: () -> Unit, onPickGauge: () -> Unit, onTiresSettings: () -> Unit) {
+fun AddTilePanel(d: Dependencies, close: () -> Unit, onPickApp: () -> Unit, onPickGauge: () -> Unit, onPickWidget: () -> Unit, onTiresSettings: () -> Unit) {
     val c = LocalColors.current
     var noRoom by remember { mutableStateOf(false) }
     fun add(type: String) {
         when (type) {
             TileTypes.APP -> onPickApp()
+            TileTypes.HOST_WIDGET -> onPickWidget()
             TileTypes.GAUGE -> onPickGauge()
             TileTypes.TIRES -> {
                 var picking = false
@@ -379,12 +385,14 @@ internal fun iconOf(type: String) = when (type) {
     TileTypes.GAUGE -> Icons.tachometer
     TileTypes.WORKSHOP -> Icons.engine
     TileTypes.PROJECTION -> Icons.phoneCar
+    TileTypes.PHONE_SCREEN -> Icons.mobile
     TileTypes.TIRES -> Icons.tire
+    TileTypes.HOST_WIDGET -> Icons.dashboard
     else -> Icons.apps
 }
 
 /** Buscador de apps en la cabecera de un panel: píldora baja y hasta 420 dp, centrada entre el título y la ✕. */
 @Composable
-private fun PanelSearch(query: String, onChange: (String) -> Unit) {
+internal fun PanelSearch(query: String, onChange: (String) -> Unit) {
     TextInput(query, onChange, stringResource(R.string.search_app), Modifier.widthIn(max = 420.dp).fillMaxWidth(), icon = true, compact = true)
 }

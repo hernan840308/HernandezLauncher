@@ -67,6 +67,21 @@ object WidgetFlags {
     const val BAR_NORMAL = "normal"
     const val BAR_THICK = "thick"
 
+    /** Pantalla del celular: el video completo con franjas o llenando el widget (recorta). */
+    const val PICTURE = "picture"
+    const val PICTURE_FIT = "fit"
+    const val PICTURE_FILL = "fill"
+
+    /**
+     * El auto 3D con la tarjeta de los demás widgets detrás ("card=on", con la piel elegida): sobre el mapa de fondo
+     * no se confunde con tu posición (D#119). De fábrica sin tarjeta: no se escribe.
+     */
+    const val CARD = "card"
+    const val CARD_ON = "on"
+
+    /** Si el auto 3D [data] lleva tarjeta de fondo ([CARD]). */
+    fun carCard(data: String) = value(data, CARD) == CARD_ON
+
     fun on(data: String, key: String) = data.split(';').none { it == "$key=off" }
 
     fun set(data: String, key: String, on: Boolean): String =
@@ -95,7 +110,7 @@ fun clockWeather(d: Dependencies, data: String): WeatherRepository? =
 /** Los tipos que se personalizan aquí (los demás tienen su propio panel: medidores, mapa, imagen, auto). */
 val WIDGET_OPTIONS = setOf(
     TileTypes.CLOCK, TileTypes.WEATHER, TileTypes.TRIP, TileTypes.TIRES, TileTypes.WORKSHOP, TileTypes.MUSIC,
-    TileTypes.RADIO, TileTypes.VOLUME, TileTypes.APP, TileTypes.PHONE,
+    TileTypes.RADIO, TileTypes.VOLUME, TileTypes.APP, TileTypes.PHONE, TileTypes.PHONE_SCREEN, TileTypes.HOST_WIDGET, TileTypes.APP_WINDOW,
 )
 
 /**
@@ -111,6 +126,7 @@ fun CustomizeWidgetPanel(
     cell: DpSize,
     close: () -> Unit,
     onPickApp: () -> Unit,
+    onPickWidget: () -> Unit,
     preview: @Composable (Tile) -> Unit,
 ) {
     val tile = d.dashboard.tile(tileId)
@@ -123,7 +139,7 @@ fun CustomizeWidgetPanel(
     PanelScaffold(stringResource(R.string.widget_customize, stringResource(TileSpecs.first { it.type == tile.type }.name)), close) {
         WidgetPanelLayout(
             preview = { m -> WidgetPreview(tile, cell, m) { preview(tile) } },
-            options = { m -> Column(m.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) { WidgetOptionRows(d, tile, apps, onPickApp) } },
+            options = { m -> Column(m.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) { WidgetOptionRows(d, tile, apps, onPickApp, onPickWidget) } },
         )
     }
 }
@@ -160,7 +176,7 @@ internal fun WidgetPreview(tile: Tile, cell: DpSize, modifier: Modifier, content
         ) {
             // Sin semántica: con TalkBack sus botones (play, abrir app) tampoco se pueden activar.
             Box(Modifier.clearAndSetSemantics {}) {
-                CompositionLocalProvider(LocalPlainCard provides tile.plain) { content() }
+                CompositionLocalProvider(LocalPlainCard provides tile.plain, LocalHostWidgetPreview provides true) { content() }
             }
             // Encima: se traga los toques (la vista previa no abre ni reproduce nada).
             Box(
@@ -183,7 +199,7 @@ private fun FlagRow(d: Dependencies, tile: Tile, key: String, title: Int) {
 
 /** Las opciones de cada tipo de widget. */
 @Composable
-private fun WidgetOptionRows(d: Dependencies, tile: Tile, apps: List<App>, onPickApp: () -> Unit) {
+private fun WidgetOptionRows(d: Dependencies, tile: Tile, apps: List<App>, onPickApp: () -> Unit, onPickWidget: () -> Unit) {
     val c = LocalColors.current
     when (tile.type) {
         TileTypes.CLOCK -> {
@@ -237,15 +253,28 @@ private fun WidgetOptionRows(d: Dependencies, tile: Tile, apps: List<App>, onPic
                 { d.dashboard.setData(tile.id, WidgetFlags.put(tile.data, WidgetFlags.BAR, it)) },
             )
         }
+        TileTypes.PHONE_SCREEN -> {
+            Label(stringResource(R.string.option_phone_screen_view), Typography.label, c.textMuted)
+            Segmented(
+                listOf(
+                    WidgetFlags.PICTURE_FIT to stringResource(R.string.option_phone_screen_fit),
+                    WidgetFlags.PICTURE_FILL to stringResource(R.string.option_phone_screen_fill),
+                ),
+                WidgetFlags.value(tile.data, WidgetFlags.PICTURE) ?: WidgetFlags.PICTURE_FIT,
+                { d.dashboard.setData(tile.id, WidgetFlags.put(tile.data, WidgetFlags.PICTURE, it)) },
+            )
+        }
+        TileTypes.HOST_WIDGET -> HostWidgetOptions(tile, onPickWidget)
         TileTypes.APP -> {
             FlagRow(d, tile, WidgetFlags.NAME, R.string.option_app_name)
             Button(stringResource(R.string.option_change_app), onPickApp)
         }
+        TileTypes.APP_WINDOW -> Button(stringResource(R.string.option_change_app), onPickApp)
         TileTypes.PHONE -> {
             // Una sola app de llamadas para toda la app ([Preferences.phoneApp]): el widget, la barra y el volante.
             val chosen = phoneChoice(d, apps)
             val default = stringResource(R.string.option_opens_dialer)
-            Label(stringResource(R.string.option_opens), Typography.label, c.textMuted)
+            Label(stringResource(R.string.option_opens).uppercase(currentLocale()), Typography.label, c.textMuted)
             Label(chosen?.name ?: default, Typography.subtitle)
             Label(stringResource(R.string.option_phone_everywhere), Typography.small, c.textMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

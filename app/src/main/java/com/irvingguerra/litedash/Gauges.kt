@@ -194,6 +194,26 @@ val GaugeSpecs = listOf(
         min = 40f, max = 150f, warning = { it >= 130f }, red = 130f,
     ),
     GaugeSpec(
+        Signal.OIL_PRESSURE, R.string.gauge_oil_pressure, R.string.gauge_oil_pressure_tag, Icons.oil, ticks = 8,
+        shown = { v, _ -> v * 0.145f }, unit = { R.string.unit_psi }, decimals = 1,
+        min = 0f, max = 700f, warning = { it < 100f },
+    ),
+    GaugeSpec(
+        Signal.MAP, R.string.gauge_map, R.string.gauge_map_tag, Icons.signal, ticks = 8,
+        shown = { v, _ -> v }, unit = { R.string.unit_kpa }, decimals = 0,
+        min = 0f, max = 250f,
+    ),
+    GaugeSpec(
+        Signal.O2_PRE, R.string.gauge_o2_pre, R.string.gauge_o2_pre_tag, Icons.engine, ticks = 5,
+        shown = { v, _ -> v }, unit = { R.string.unit_volts }, decimals = 2,
+        min = 0f, max = 1f, warning = { it < 0.05f || it > 0.95f },
+    ),
+    GaugeSpec(
+        Signal.O2_POST, R.string.gauge_o2_post, R.string.gauge_o2_post_tag, Icons.engine, ticks = 5,
+        shown = { v, _ -> v }, unit = { R.string.unit_volts }, decimals = 2,
+        min = 0f, max = 1f, warning = { it < 0.05f || it > 0.95f },
+    ),
+    GaugeSpec(
         Signal.FUEL_RATE, R.string.gauge_fuel_rate, R.string.gauge_fuel_rate_tag, Icons.fuel, ticks = 6,
         shown = { v, u -> if (u.miles) v * GAL_PER_L else v }, unit = { if (it.miles) R.string.unit_galh else R.string.unit_lh }, decimals = 1,
         // 0–8 gal/h de 1 en 1.

@@ -721,6 +721,9 @@ internal fun sensorName(signal: String) = when (signal) {
     Signal.RUN_TIME -> R.string.sensor_run_time
     Signal.DISTANCE_MIL -> R.string.sensor_distance_mil
     Signal.OIL -> R.string.sensor_oil
+    Signal.OIL_PRESSURE -> R.string.sensor_oil_pressure
+    Signal.O2_PRE -> R.string.sensor_o2_pre
+    Signal.O2_POST -> R.string.sensor_o2_post
     Signal.FUEL_RATE -> R.string.sensor_fuel_rate
     else -> R.string.sensor_ambient
 }

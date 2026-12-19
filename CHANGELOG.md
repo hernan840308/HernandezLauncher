@@ -4,6 +4,19 @@ Todos los cambios que nota quien usa LiteDash. Formato
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones
 [SemVer](https://semver.org/lang/es/).
 
+## [1.15.1] - 2026-12-19
+
+### Agregado
+- **Medidores nuevos:** sonda O2 anterior y posterior (V), presión de admisión MAP (kPa) y posición del
+  acelerador TPS (%). También se leen por OBD genérico los PIDs 14/15 de las sondas O2.
+- **Renault KWP2000:** se leen los marcos `21A8` (TPS) y `21A1` (MAP) además del `21A2` (régimen,
+  temperaturas, batería y sondas O2).
+
+### Nota
+- **Presión de aceite:** el medidor queda disponible, pero el EMS3132 del Symbol no publica presión de
+  aceite (solo tiene interruptor de presión); en este auto se verá sin dato. En autos que la expongan por
+  OBD/CAN se podrá mostrar.
+
 ## [1.15.0] - 2026-12-17
 
 ### Agregado (integrado de LiteDash 1.14.14)

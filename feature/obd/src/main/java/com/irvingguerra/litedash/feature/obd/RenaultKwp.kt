@@ -16,14 +16,35 @@ internal data class RenaultLive(
     val coolant: Float?,
     val intake: Float?,
     val battery: Float?,
+    val o2Pre: Float? = null,
+    val o2Post: Float? = null,
+    val mapKpa: Float? = null,
+    val tps: Float? = null,
 ) {
+    fun withExtras(extras: RenaultExtras?): RenaultLive = if (extras == null) this else copy(mapKpa = extras.mapKpa, tps = extras.tps)
+
     fun pids(): List<TallerPid> = listOfNotNull(
         rpm?.let { TallerPid("RPM", Signal.RPM, it, "rpm") },
         coolant?.let { TallerPid("COOL", Signal.COOLANT, it, "°C") },
         intake?.let { TallerPid("AIRT", Signal.INTAKE, it, "°C") },
         battery?.let { TallerPid("BATT", Signal.VOLTAGE, it, "V") },
+        o2Pre?.let { TallerPid("O2PRE", Signal.O2_PRE, it, "V") },
+        o2Post?.let { TallerPid("O2POST", Signal.O2_POST, it, "V") },
+        mapKpa?.let { TallerPid("MAP", Signal.MAP, it, "kPa") },
+        tps?.let { TallerPid("TPS", Signal.THROTTLE, it, "%") },
     )
 }
+
+/** Lo que viene de otros marcos Renault: presión de admisión (21A1) y posición del acelerador (21A8). */
+internal data class RenaultExtras(val mapKpa: Float?, val tps: Float?)
+
+/** `21A8`: posición del acelerador, FirstByte 16 del DDT menos 3 = 13; 0–100 %. */
+internal fun parse21A8(body: IntArray): Float? =
+    body.getOrNull(13)?.let { it * 400f / 1023f }?.takeIf { it in 0f..100f }
+
+/** `21A1`: presión absoluta del múltiple, FirstByte 15 menos 3 = 12; mb → kPa. */
+internal fun parse21A1(body: IntArray): Float? =
+    u16(body, 12)?.let { (it * 0.0578125f + 103f) / 10f }?.takeIf { it in 10f..250f }
 
 /**
  * El XML DDT cuenta los `FirstByte` sobre la trama completa, que incluye la cabecera KWP de 3 bytes
@@ -37,7 +58,10 @@ internal fun parse21A2(body: IntArray): RenaultLive? {
     val intake = body.getOrNull(14)?.let { it * 0.625f - 40f }
     val battery = body.getOrNull(15)?.let { it * 0.032f + 8f } ?: return null
     if (rpm !in 0f..8_000f || coolant !in -40f..150f || battery !in 8f..16f) return null
-    return RenaultLive(rpm, coolant, intake, battery)
+    // DDT FirstByte 14/15 son las sondas; el ELM quita 3 bytes de cabecera → 11 y 12.
+    val o2Pre = body.getOrNull(11)?.let { it * 0.00976f }?.takeIf { it in 0f..1.5f }
+    val o2Post = body.getOrNull(12)?.let { it * 0.00976f }?.takeIf { it in 0f..1.5f }
+    return RenaultLive(rpm, coolant, intake, battery, o2Pre, o2Post)
 }
 
 private fun u16(b: IntArray, at: Int): Float? {
@@ -48,7 +72,10 @@ private fun u16(b: IntArray, at: Int): Float? {
 
 internal object RenaultKwp {
     /** Señales que este modo puede publicar (para `canRead` y los widgets). */
-    val signals = setOf(Signal.RPM, Signal.COOLANT, Signal.INTAKE, Signal.VOLTAGE)
+    val signals = setOf(
+        Signal.RPM, Signal.COOLANT, Signal.INTAKE, Signal.VOLTAGE,
+        Signal.O2_PRE, Signal.O2_POST, Signal.MAP, Signal.THROTTLE,
+    )
 
     /**
      * Recetas de inicialización Renault KWP. Renolink/Torque usan KWP rápido con `ATIIA7A` y la
@@ -103,6 +130,32 @@ internal object RenaultKwp {
         if (live == null) e.note("Renault 21A2 no creíble (${body.size}): ${lines.joinToString("|")}")
         else e.note("Renault 21A2: rpm=${live.rpm?.toInt()} agua=${live.coolant?.let { "%.1f".format(it) }} aire=${live.intake?.let { "%.1f".format(it) } ?: "-"} bat=${live.battery?.let { "%.2f".format(it) }}")
         return live
+    }
+
+    /**
+     * Marcos extra: `21A8` trae la posición del acelerador (FirstByte 16 → 13) y `21A1` la presión
+     * absoluta del múltiple (FirstByte 15 → 12, mb). Se piden aparte y más espaciados para no saturar
+     * el KWP de 10,4 kbaud.
+     */
+    fun readExtras(e: Elm327): RenaultExtras? {
+        val tps = try {
+            val lines = e.command("21A8", 4_000)
+            val body = (afterHead("61A8", lines) ?: afterHead("61", lines))?.let(::hexBytes)
+            body?.let(::parse21A8)
+        } catch (x: Exception) {
+            e.note("Renault 21A8: ${detailOf(x)}")
+            null
+        }
+        val map = try {
+            val lines = e.command("21A1", 4_000)
+            val body = (afterHead("61A1", lines) ?: afterHead("61", lines))?.let(::hexBytes)
+            body?.let(::parse21A1)
+        } catch (x: Exception) {
+            e.note("Renault 21A1: ${detailOf(x)}")
+            null
+        }
+        if (tps == null && map == null) return null
+        return RenaultExtras(map, tps)
     }
 
     private fun restore(e: Elm327) {

@@ -35,6 +35,16 @@ class RenaultKwpTest {
         assertEquals(60f, live.coolant!!, 0.01f)
         assertEquals(45f, live.intake!!, 0.01f)
         assertEquals(13.664f, live.battery!!, 0.01f)
+        assertEquals(0.08784f, live.o2Pre!!, 0.001f)
+        assertEquals(0.40016f, live.o2Post!!, 0.001f)
+    }
+
+    @Test
+    fun readsThrottleAndMapFrames() {
+        val tps = IntArray(20).apply { this[13] = 128 }
+        assertEquals(50.05f, parse21A8(tps)!!, 0.1f)
+        val map = IntArray(20).apply { this[12] = 0x3C; this[13] = 0xA0 } // 15520 → ~100 kPa
+        assertEquals(100f, parse21A1(map)!!, 0.5f)
     }
 
     @Test

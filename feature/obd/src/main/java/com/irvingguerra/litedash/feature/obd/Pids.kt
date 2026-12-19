@@ -19,6 +19,9 @@ val Pids = listOf(
     Pid(0x0F, Signal.INTAKE, fast = false) { it.a()?.minus(40f) },
     Pid(0x2F, Signal.FUEL, fast = false) { it.a()?.times(100f / 255) },
     Pid(0x42, Signal.VOLTAGE, fast = false) { it.ab()?.div(1000f) },
+    // Sondas de oxígeno: 0–1,275 V (A / 200). Antes y después del catalizador.
+    Pid(0x14, Signal.O2_PRE, fast = false) { it.a()?.div(200f) },
+    Pid(0x15, Signal.O2_POST, fast = false) { it.a()?.div(200f) },
     Pid(0x33, Signal.BARO, fast = false) { it.a()?.toFloat() },
     Pid(0x46, Signal.AMBIENT, fast = false) { it.a()?.minus(40f) },
     Pid(0x11, Signal.THROTTLE, fast = true) { it.a()?.times(100f / 255) },

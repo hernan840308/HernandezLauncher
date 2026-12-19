@@ -3,6 +3,19 @@
 What people using LiteDash notice, in English. The full history (in Spanish) is in [CHANGELOG.md](CHANGELOG.md).
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVer](https://semver.org/).
 
+## [1.15.1] - 2026-12-19
+
+### Added
+- **New gauges:** upstream and downstream O2 sensors (V), MAP intake pressure (kPa) and throttle
+  position TPS (%). Generic OBD PIDs 14/15 for the O2 sensors are read too.
+- **Renault KWP2000:** frames `21A8` (TPS) and `21A1` (MAP) are read besides `21A2` (RPM, temperatures,
+  battery and O2 sensors).
+
+### Note
+- **Oil pressure:** the gauge is available, but the Symbol's EMS3132 does not publish oil pressure (it
+  only has a pressure switch); it will show no data on this car. Cars that expose it over OBD/CAN can
+  show it.
+
 ## [1.15.0] - 2026-12-17
 
 ### Added (merged from LiteDash 1.14.14)

@@ -1080,4 +1080,15 @@
 <string name="app_log_token_missing">Falta el token de la radio: el log se guarda, pero no se puede enviar.</string>
 <string name="app_log_received">Recibido en AI Taller: %1$s</string>
 <string name="app_log_note">El log queda en el servidor de AI Taller para revisarlo desde el panel o interpretarlo con la IA.</string>
+    <string name="gauge_oil_pressure">Presión de aceite</string>
+    <string name="gauge_oil_pressure_tag">ACEITE</string>
+    <string name="gauge_map">Presión de admisión</string>
+    <string name="gauge_map_tag">MAP</string>
+    <string name="gauge_o2_pre">Sonda O2 anterior</string>
+    <string name="gauge_o2_pre_tag">O2 ANT</string>
+    <string name="gauge_o2_post">Sonda O2 posterior</string>
+    <string name="gauge_o2_post_tag">O2 POST</string>
+    <string name="sensor_oil_pressure">Presión de aceite</string>
+    <string name="sensor_o2_pre">Sonda O2 anterior</string>
+    <string name="sensor_o2_post">Sonda O2 posterior</string>
 </resources>

@@ -755,7 +755,8 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     private suspend fun renaultSnapshot(kind: String): TallerSnapshot? {
         val (protocol, live) = withElm("AI Taller Renault") { e ->
             val protocol = runCatching { e.command("ATDP").firstOrNull() }.getOrNull()
-            val values = RenaultKwp.read(e)?.pids().orEmpty()
+            val extras = RenaultKwp.readExtras(e)
+            val values = RenaultKwp.read(e)?.withExtras(extras)?.pids().orEmpty()
             protocol to values
         } ?: return null
         if (live.isEmpty()) return null
@@ -964,15 +965,27 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
          */
         private suspend fun renaultLoop(e: Elm327, wanted: Set<String>) {
             if (wanted.none { it in RenaultKwp.signals }) return
+            var extras: RenaultExtras? = null
+            var extrasAt = 0L
             while (true) {
                 currentCoroutineContext().ensureActive()
-                val live = lock.withLock { guard.ask { RenaultKwp.read(e) } }
+                val now = SystemClock.elapsedRealtime()
+                // 21A8/21A1 son más lentos: se piden cada 2 s, no en cada vuelta de 21A2.
+                if (now - extrasAt >= RENAULT_EXTRAS_MS) {
+                    extrasAt = now
+                    extras = lock.withLock { guard.ask { RenaultKwp.readExtras(e) } } ?: extras
+                }
+                val live = lock.withLock { guard.ask { RenaultKwp.read(e) } }?.withExtras(extras)
                 if (live != null) {
                     val values = buildList {
                         if (Signal.RPM in wanted) live.rpm?.let { add(Signal.RPM to it) }
                         if (Signal.COOLANT in wanted) live.coolant?.let { add(Signal.COOLANT to it) }
                         if (Signal.INTAKE in wanted) live.intake?.let { add(Signal.INTAKE to it) }
                         if (Signal.VOLTAGE in wanted) live.battery?.let { add(Signal.VOLTAGE to it) }
+                        if (Signal.O2_PRE in wanted) live.o2Pre?.let { add(Signal.O2_PRE to it) }
+                        if (Signal.O2_POST in wanted) live.o2Post?.let { add(Signal.O2_POST to it) }
+                        if (Signal.MAP in wanted) live.mapKpa?.let { add(Signal.MAP to it) }
+                        if (Signal.THROTTLE in wanted) live.tps?.let { add(Signal.THROTTLE to it) }
                     }
                     if (values.isNotEmpty() && silence.lap(SystemClock.elapsedRealtime(), true)) note("sin datos del auto")
                     withContext(Dispatchers.Main) {
@@ -1195,6 +1208,8 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     companion object {
         /** Ritmo de lectura Renault (KWP 10.4k): más lento que los PIDs OBD. */
         private const val RENAULT_POLL_MS = 500L
+        /** Presión de admisión y TPS: marcos más lentos, cada 2 s. */
+        private const val RENAULT_EXTRAS_MS = 2_000L
 
         /** Archivo de ajustes (la app lo escucha para ofrecer LiteDash al conectar el cable). */
         const val PREFS = "obd"

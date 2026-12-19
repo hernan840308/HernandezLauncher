@@ -28,6 +28,9 @@ object Signal {
     const val RUN_TIME = "run_time"           // s
     const val DISTANCE_MIL = "distance_mil"       // km
     const val OIL = "oil_temp"                 // °C
+    const val OIL_PRESSURE = "oil_pressure"    // kPa
+    const val O2_PRE = "o2_pre"                // V (sonda anterior al catalizador)
+    const val O2_POST = "o2_post"              // V (sonda posterior)
     const val FUEL_RATE = "fuel_rate"           // L/h
     // Calculadas de las de arriba (no las da el auto tal cual).
     const val CONSUMPTION = "consumption"   // km/l

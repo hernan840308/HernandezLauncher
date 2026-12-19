@@ -15,7 +15,8 @@
 > - **Radio HCN:** “Buscando emisora…” al instante al cambiar con los botones o con el volante/CAN,
 >   relectura cada 900 ms y play que abre la app de radio y sintoniza la emisora.
 > - **OBD/VLinker:** soporte explícito de **VLinker FS/MC+** y modo **Renault KWP2000** para el
->   Sim321/EMS3132 del Symbol (rpm, refrigerante, aire y batería por el marco `21A2`).
+>   Sim321/EMS3132 (rpm, refrigerante, aire, batería, sondas O2, MAP y TPS por los marcos `21A2/21A1/21A8`).
+>   La presión de aceite no la publica este ECU (solo interruptor).
 > - **AI Taller:** cada lectura OBD se guarda en la radio y se sube a **`https://obd.yoyque.uk`**,
 >   con cola local, reintentos y análisis con IA en el panel.
 > - **Registro de errores:** interruptor que guarda el log del launcher y botón para enviarlo al
@@ -88,7 +89,7 @@ SHT Car no es una reimplementación: es el código de LiteDash 1.14.14 con cambi
 - **VLinker FS USB** (FTDI 0403:6015): prueba 115200, 2 Mbaud y 1 Mbaud; el Symbol quedó funcionando a 1 Mbaud.
 - **Modo Renault KWP2000** para Sim321/EMS3132: si el motor no da PIDs OBD, configura `ATSP5`, 10,4 kbaud,
   `ATIIA7A` y cabecera `82 7A F1`, y lee el marco **`21A2`** del XML DDT2000.
-- Publica **rpm, temperatura de agua, temperatura de aire y tensión de batería** en widgets, medidores y AI Taller.
+- Publica **rpm, temperatura de agua, temperatura de aire, tensión de batería, sondas O2 anterior/posterior, MAP y TPS** en widgets, medidores y AI Taller.
 - Log de diagnóstico OBD con el tag **`SHT-OBD`** (intentos, excepción, paso GATT/socket/ELM).
 
 ### AI Taller y registro de errores

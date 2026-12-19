@@ -5,23 +5,38 @@
   </picture>
 </p>
 
-> **SHT Car (fork personal)**: código de LiteDash 1.9.1 bajo **GPL-3.0**, adaptado para la
-> pantalla **Essgoo/Hiword 9" 1280×720, Android 15** del usuario. Se conservan todos los módulos y
-> funciones originales. Cambios propios: la tarjeta de radio HCN muestra “Buscando emisora…” al
-> instante al cambiar de emisora (sin dejar la anterior), el escáner OBD reconoce explícitamente
-> **VLinker MC+/FD** (SPP/BLE; VLinker ya estaba cubierto por ELM327) y **AI Taller** guarda cada
-> lectura del escáner en la radio y la envía a `https://obd.yoyque.uk` cuando hay conexión, con
-> cola local y reintentos. El nombre y el logo LiteDash
-> no están cubiertos por la GPL; este fork es para uso privado. El APK se actualiza desde este repo.
-> Ver [`docs/FORK-SHT-CAR.md`](docs/FORK-SHT-CAR.md) y [`docs/AI-TALLER.md`](docs/AI-TALLER.md).
+> **SHT Car (fork personal de LiteDash)** · **v1.15.0** · base **LiteDash 1.14.14**, **GPL-3.0**
+>
+> Launcher adaptado para la pantalla **Essgoo/Hiword 9" 1280×720, Android 15, MTK**, MCU
+> **CVD1810**, CAN Hiword Renault/Dacia y radio **HCN/Hengchen**. Se conservan todos los módulos y
+> funciones del proyecto original; encima van las personalizaciones de SHT Car:
+>
+> - **Identidad propia:** nombre **SHT Car**, icono **STH** y paquete **`com.sthlauncher.tv`**.
+> - **Radio HCN:** “Buscando emisora…” al instante al cambiar con los botones o con el volante/CAN,
+>   relectura cada 900 ms y play que abre la app de radio y sintoniza la emisora.
+> - **OBD/VLinker:** soporte explícito de **VLinker FS/MC+** y modo **Renault KWP2000** para el
+>   Sim321/EMS3132 del Symbol (rpm, refrigerante, aire y batería por el marco `21A2`).
+> - **AI Taller:** cada lectura OBD se guarda en la radio y se sube a **`https://obd.yoyque.uk`**,
+>   con cola local, reintentos y análisis con IA en el panel.
+> - **Registro de errores:** interruptor que guarda el log del launcher y botón para enviarlo al
+>   servidor de AI Taller.
+> - **Música universal:** muestra en vivo Spotify, YouTube, Snaptube, Bluetooth y cualquier app;
+>   cola/biblioteca al abrir la música y anterior/siguiente.
+> - **Catálogo propio:** 28 autos servidos desde este repositorio, sin depender del release original.
+> - **Actualizador propio:** el APK GitHub busca versiones en este repo y se firma siempre con la
+>   misma clave de CI.
+>
+> El nombre y el logo LiteDash no están cubiertos por la GPL; este fork mantiene la atribución y el
+> código bajo GPL-3.0. Ver [`docs/FORK-SHT-CAR.md`](docs/FORK-SHT-CAR.md),
+> [`docs/AI-TALLER.md`](docs/AI-TALLER.md) y [`docs/CAR_MODELS.md`](docs/CAR_MODELS.md).
 
 <p align="center">
   <b>El launcher para pantallas Android de auto y moto: 2.6 MB con navegación sin conexión, escáner OBD2, presión de llantas, radio FM, música USB y Diseños de un toque.</b><br>
   <i>The car launcher for Android head units: 2.6 MB with offline navigation, an OBD2 scanner, TPMS, FM radio, USB music and one-tap Designs.</i><br><br>
   <b>Android 6.0+ · Gratis · Sin anuncios · GPL-3.0</b><br><br>
   <a href="https://litedash.dev/">Sitio</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.irvingguerra.litedash">Google Play</a> ·
-  <a href="https://github.com/IrvingGuerra/litedash/releases/latest">Descargar APK</a> ·
+  <a href="https://github.com/hernan840308/HernandezLauncher/releases/latest">Descargar SHT Car</a> ·
+  <a href="https://github.com/hernan840308/HernandezLauncher">Repositorio</a> ·
   <a href="https://litedash.dev/compare/">Comparativa</a> ·
   <a href="https://litedash.dev/en/">English</a>
 </p>
@@ -29,7 +44,7 @@
 <p align="center">
   <a href="https://github.com/IrvingGuerra/litedash/stargazers"><img src="https://img.shields.io/github/stars/IrvingGuerra/litedash?style=social" alt="Estrellas en GitHub"></a>
   <a href="https://github.com/IrvingGuerra/litedash/releases"><img src="https://img.shields.io/github/downloads/IrvingGuerra/litedash/total?label=descargas" alt="Descargas"></a>
-  <a href="https://github.com/IrvingGuerra/litedash/releases/latest"><img src="https://img.shields.io/github/v/release/IrvingGuerra/litedash?label=versión" alt="Versión"></a>
+  <a href="https://github.com/hernan840308/HernandezLauncher/releases/latest"><img src="https://img.shields.io/github/v/release/hernan840308/HernandezLauncher?label=versi%C3%B3n" alt="Versión"></a>
 </p>
 
 <p align="center">
@@ -52,22 +67,71 @@ velocímetros y tu auto en 3D.** Todo es opcional y viene apagado, para que vuel
 apagado no gasta memoria, batería ni permisos. Tú acomodas tu inicio: deja presionado para mover,
 agrandar o quitar widgets, o cámbialo todo de un toque con un Diseño.
 
+## SHT Car: qué cambia respecto a LiteDash
+
+SHT Car no es una reimplementación: es el código de LiteDash 1.14.14 con cambios aislados.
+
+### Identidad e instalación
+- Nombre visible **SHT Car**, icono **STH** y paquete instalado **`com.sthlauncher.tv`**.
+- El `namespace` Kotlin sigue siendo el de LiteDash para no romper imports; el paquete Android es el nuevo.
+- Actualizador y catálogo apuntan a **`hernan840308/HernandezLauncher`**.
+- El APK se firma con la misma clave en cada release de CI, así las actualizaciones se instalan encima.
+
+### Radio HCN (Essgoo/Hiword, `com.hcn.autoradio`)
+- Al pulsar siguiente/anterior se limpia la estación anterior y se muestra **“Buscando emisora…”** al instante.
+- Se ignoran las lecturas viejas del sintonizador; el aviso 100/103 o una relectura a 3,5 s traen la emisora nueva.
+- Se relee frecuencia/RDS cada **900 ms** mientras la tarjeta está visible, para reflejar cambios hechos desde el **CAN/volante**.
+- Tocar **play** abre la app de radio y pide el audio a su servicio para que empiece a sonar la emisora.
+
+### OBD, VLinker y Renault
+- Reconocimiento explícito de **VLinker FS/MC+**: SPP con canales seguro/inseguro/canal 1 y BLE FFE0/FFF0/018F0/Vgate.
+- **VLinker FS USB** (FTDI 0403:6015): prueba 115200, 2 Mbaud y 1 Mbaud; el Symbol quedó funcionando a 1 Mbaud.
+- **Modo Renault KWP2000** para Sim321/EMS3132: si el motor no da PIDs OBD, configura `ATSP5`, 10,4 kbaud,
+  `ATIIA7A` y cabecera `82 7A F1`, y lee el marco **`21A2`** del XML DDT2000.
+- Publica **rpm, temperatura de agua, temperatura de aire y tensión de batería** en widgets, medidores y AI Taller.
+- Log de diagnóstico OBD con el tag **`SHT-OBD`** (intentos, excepción, paso GATT/socket/ELM).
+
+### AI Taller y registro de errores
+- **Taller → AI Taller:** guarda cada lectura (códigos, readiness, VIN, voltaje y PIDs) en la radio y la sube a
+  **`https://obd.yoyque.uk`**; sin red queda en cola local y reintenta con backoff.
+- El panel web muestra salud, DTC, anomalías, gráficas, historial y análisis con Claude + DeepSeek.
+- **Registro de errores del launcher:** interruptor independiente que guarda logcat del propio UID y excepciones no
+  capturadas (2 MB rotativos). **Enviar log** lo sube al servidor; en el contenedor queda en
+  `/var/lib/ai-taller/logs/latest.log` (ver `docs/AI-TALLER.md`).
+
+### Música
+- La tarjeta muestra en vivo lo que suena en **Spotify, YouTube, Snaptube, Bluetooth o cualquier app** con sesión de
+  medios o aviso de música; no se queda fijada a la app elegida.
+- Al abrir la música en grande se ve la **cola** de la app y, si comparte su biblioteca (`MediaBrowserService`), sus
+  canciones, álbumes y listas; si no comparte nada, ofrece abrirla.
+- Anterior/siguiente funcionan por la sesión, el receptor o las teclas del sistema.
+
+### Funciones nuevas traídas de LiteDash 1.14.14
+- **App en ventana:** Waze, Maps o cualquier app dentro de un widget del inicio (Android 10+ y ventanas libres).
+- **Widgets de otras apps** en el inicio, con vista previa y tamaño.
+- **Horómetro**, horas en la barra, hasta 3 **datos OBD en la barra** y **consumo del viaje**.
+- **Puertas abiertas** en pantallas HCN con CarInfo.
+- **Columnas del cajón**, **insignias de notificaciones**, **pantalla siempre encendida** y **regreso automático al inicio**.
+- **Carriles**, **calles que cruzan**, **radares sin ruta**, mapa sin temblor y mejoras de navegación.
+- **Catálogo de 28 autos**, incluido el Jeep Patriot, Wrangler, Audi A3, Corolla, SEAT León, Dodge Journey y el Trineo.
+
 ## Qué trae
 
 | | |
 | --- | --- |
 | **Navegación sin conexión** | Baja tu estado o región, o una zona, y busca, traza tu ruta y síguela vuelta por vuelta con tu auto en 3D: ruta azul, edificios en 3D y tu música junto al mapa. Sin internet, sin claves de API ni cuentas. Mapas de OpenStreetMap de 82 países, por estado o región ([pide el tuyo](https://github.com/IrvingGuerra/litedash/issues) o desde la app). Si no bajaste el mapa, la ruta puede trazarse en línea. |
-| **Escáner OBD2** (Taller) | Adaptador ELM327 por Bluetooth, BLE, Wi‑Fi o USB. Salud del auto, códigos de falla explicados y borrarlos, monitores de verificación, gráficas en vivo, 0 a 100 y registro de viajes. Sin otra app. |
+| **Escáner OBD2** (Taller) | Adaptador ELM327/VLinker por Bluetooth, BLE, Wi‑Fi o USB. Salud del auto, códigos, monitores, gráficas, 0 a 100 y viajes. En el Symbol usa **Renault KWP2000** (rpm, agua, aire, batería). |
 | **Presión de llantas (TPMS)** | Kits con receptor USB, sensores Bluetooth comunes o la presión de fábrica por OBD en algunos autos. Avisos de presión baja, fuga, calor y pila. |
-| **Radio FM de tu pantalla** | Controla la radio de fábrica (TopWay, NWD, Hengchen) desde su widget, y radio por internet con las estaciones cerca de ti. |
-| **Música** | Reproductor USB propio (carpetas, artistas, álbumes), Bluetooth con carátula y tu app (Spotify, YouTube Music…). |
+| **Radio FM de tu pantalla** | Controla la radio de fábrica (TopWay, NWD, Hengchen) desde su widget. En la HCN muestra “Buscando emisora…” al instante, relee el CAN/volante y el play abre la radio. |
+| **Música** | Reproductor USB propio, Bluetooth y **cualquier app** (Spotify, YouTube, Snaptube…). Muestra la canción en vivo, anterior/siguiente y la cola/biblioteca de la app. |
 | **Mapa** | Tu posición en vivo, plano o en 3D aunque no lleves ruta, con brújula y el nombre de la calle bajo tu flecha; en vez de la flecha, tu auto. De fondo en tu inicio, y Waze o Google Maps a un toque. |
 | **Velocímetros y medidores** | Por OBD o GPS: esfera, aguja, digital, barra o degradado; tacómetro, temperatura, gasolina, batería, turbo. |
 | **Tu auto en 3D** | Catálogo de 28 modelos, del color que quieras, con giro de 360°; si quieres, gira solo en tu inicio. |
 | **Diseños** | Seis estilos completos (Grafito, Nube, Pista, Ruta, Neón y Esmeralda) que ponen acomodo, colores y una foto de fondo de día y otra de noche de un toque, con «Deshacer». Guarda tu inicio como **Diseño tuyo**, con su nombre, y vuelve a él cuando quieras. |
-| **Tu inicio** | Widgets que se mueven y crecen, hasta 5 páginas con un fondo distinto en cada una, tarjetas de vidrio líquido (con grosor a tu gusto), esmeriladas o lisas, con borde opcional y tus colores; plantillas de acomodo, barra de apps a tu manera, mandos al volante, día y noche por hora, sensor de luz o faros, pantalla dividida. |
+| **Tu inicio** | Widgets que se mueven y crecen, **App en ventana** (Waze/Maps dentro del inicio), **widgets de otras apps**, 5 páginas, tarjetas de vidrio/esmeriladas, plantillas, barra y cajón configurables, mandos al volante, día/noche y pantalla dividida. |
 | **23 idiomas** | Español e inglés incluidos y 21 más que se descargan desde la app. |
 | **Android Auto y CarPlay** | Zlink, AutoKit, CarLink u Open Headunit a un toque. |
+| **AI Taller** | Guarda cada lectura OBD y la sube a `https://obd.yoyque.uk` con cola local y reintentos. Panel con salud, DTC, gráficas, historial y análisis Claude + DeepSeek. Incluye registro de errores del launcher. |
 | **App del celular** | [LiteDash Connect](https://litedash.dev/connect/) (opcional): tu garage con cada auto aunque no esté conectado, el historial de viajes, llantas y motor, cambiar el color y el acabado de tu auto, el aspecto de la pantalla y su foto de fondo, y lo que suena en tu celular con carátula y controles. Se vincula con un código QR o de 6 dígitos. |
 
 ¿Cómo se compara con StradaOS, AGAMA o CarWebGuru? → [litedash.dev/compare](https://litedash.dev/compare/)
@@ -84,13 +148,16 @@ account. See the [comparison with other car launchers](https://litedash.dev/en/c
 
 ## Instalar / Install
 
-1. Bájalo de [Google Play](https://play.google.com/store/apps/details?id=com.irvingguerra.litedash)
-   o el APK de [Releases](https://github.com/IrvingGuerra/litedash/releases/latest). El APK se
-   actualiza solo desde Ajustes → Acerca de y ayuda → Acerca de.
-2. Ábrelo y toca **Hazlo tu inicio**. En muchas pantallas de auto esto también está en Ajustes →
-   Aplicaciones → Pantalla de inicio, o en un menú del fabricante para elegir el launcher.
+1. Descarga el APK de [Releases de SHT Car](https://github.com/hernan840308/HernandezLauncher/releases/latest)
+   (`litedash-1.15.0.apk` o `litedash.apk`). El paquete instalado es **`com.sthlauncher.tv`** y se
+   actualiza desde **Ajustes → Acerca de y ayuda → Acerca de**, buscando en este repositorio.
+2. Ábrelo y toca **Hazlo tu inicio**. En la pantalla Essgoo/Hiword también está en Ajustes →
+   Aplicaciones → Pantalla de inicio, o en el menú del fabricante para elegir el launcher.
+3. Para el OBD, en **Taller → Adaptador y viajes** elige el VLinker; en el Symbol usa el modo
+   Renault KWP2000 automático. Para AI Taller, escribe el servidor y el token en
+   **Ajustes → Taller → AI Taller**.
 
-Requiere Android 6.0 o más nuevo. *Requires Android 6.0+.*
+Requiere Android 6.0 o más nuevo; la unidad objetivo es Android 15. *Requires Android 6.0+.*
 
 **¿Te sirve? Dale una ⭐ al repo:** ayuda a que más gente lo encuentre. *Like it? Star the repo.*
 
@@ -99,18 +166,23 @@ Requiere Android 6.0 o más nuevo. *Requires Android 6.0+.*
 JDK 17 y el SDK de Android con la plataforma 37.
 
 ```bash
-./gradlew assemblePlayDebug        # versión para Google Play, depuración
-./gradlew assembleGithubRelease    # APK para GitHub
-tools/avd.sh                       # emuladores de pantallas de auto (1024×600 a 2000×1200)
-tools/spin.sh                      # qué tan fluido gira el auto (cuadros por segundo)
-tools/measure.sh                   # medir arranque, memoria y fluidez en un equipo conectado
+./gradlew :app:assembleGithubDebug     # APK de prueba
+./gradlew :app:assembleGithubRelease   # APK minificado para Releases
+./gradlew :app:testGithubDebugUnitTest # pruebas unitarias
+tools/avd.sh                           # emuladores de pantallas de auto (1024×600 a 2000×1200)
+tools/spin.sh                          # qué tan fluido gira el auto (cuadros por segundo)
+tools/measure.sh                       # medir arranque, memoria y fluidez en un equipo conectado
 ```
 
-Hay dos variantes del mismo código, con el mismo paquete y número de versión: `play` (Google Play,
-que se actualiza desde la tienda) y `github` (el APK de Releases, que trae su propio actualizador:
-busca la versión nueva en Ajustes, la verifica con SHA-256 y la instala con tu confirmación). Las
-dos usan internet solo para lo que pides: mapas, ruta en línea, clima, autos del catálogo, fondos,
-radio por internet y el enlace con el celular; todo es opcional.
+- **JDK 17 + SDK 37**, Gradle 9.8.2 y **configuration cache** activada en `gradle.properties`.
+- El workflow `.github/workflows/build-apk.yml` compila `:app:assembleGithubRelease`, firma con el
+  keystore de CI cacheado (`hernandez-ci-keystore-v1`) y publica `litedash-X.Y.Z.apk`, `litedash.apk`
+  y `SHA256SUMS.txt` en cada tag `v*`.
+- Hay dos variantes del mismo código, con el mismo paquete y número de versión: `play` y `github`.
+  La de GitHub es la que usa este fork y trae el actualizador propio; verifica la versión nueva con
+  SHA-256 y la instala con confirmación.
+- El catálogo de autos se sirve desde el release **`catalogo`** de este repositorio; no depende del
+  release original.
 
 ## Contribuir / Contributing
 
@@ -119,8 +191,9 @@ cajas CAN son de lo más útil.
 
 ## Licencia / License
 
-Código bajo [GPL-3.0](LICENSE). El nombre y el logo de LiteDash no están
-incluidos en esa licencia. *The LiteDash name and logo are not covered by the
+Código bajo [GPL-3.0](LICENSE). **SHT Car** es un fork de LiteDash 1.14.14: conserva la licencia,
+los avisos de copyright y la atribución al proyecto original. El nombre y el logo de LiteDash no están
+incluidos en esa licencia; el nombre e icono STH son propios de este fork. *The LiteDash name and logo are not covered by the
 code license.*
 
 Las recetas para leer la presión de llantas de fábrica por OBD

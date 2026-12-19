@@ -4,7 +4,7 @@ Análisis del código original (`feature/car/src/main/java/com/irvingguerra/lite
 
 - La app **no guarda mallas 3D**. `CatalogEntry` apunta a un ZIP por auto; dentro van `auto.json`, `escena.webp` y `giro/00..23.webp` (más `-pintura`, `-sombra`, `-reflejo`, etc.). Son renders 360 en WebP, no OBJ/FBX/BLEND.
 - El catálogo se lee de `BuildConfig.CATALOG_URL`; los archivos se aceptan solo si empiezan por `TRUSTED_FILES` (release `catalogo` de este repo; también las URLs originales por compatibilidad).
-- `catalogo.json` lista **21 autos**; la release `catalogo` contiene **153 archivos** y **29 paquetes base**, incluidos 8 que no están en el JSON actual.
+- `catalogo.json` lista **28 autos**; la release `catalogo` contiene **185 archivos**, incluidos los paquetes extra que no están en el JSON actual.
 
 ## Descargas
 
@@ -26,8 +26,13 @@ Análisis del código original (`feature/car/src/main/java/com/irvingguerra/lite
 | honda-pilot-2005 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/honda-pilot-2005.zip | sí |
 | hyundai-tucson-2016 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/hyundai-tucson-2016.zip | sí |
 | jeep-patriot-2017 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/jeep-patriot-2017.zip | sí |
+| audi-a3-2009 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/audi-a3-2009.zip | sí |
+| dodge-journey-2011 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/dodge-journey-2011.zip | sí |
+| ford-mustang-2007 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/ford-mustang-2007.zip | sí |
+| jeep-wrangler-2018 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/jeep-wrangler-2018.zip | sí |
 | karmann-dexter-550 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/karmann-dexter-550.zip | sí |
 | kia-picanto-2012 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/kia-picanto-2012.zip | sí |
+| mazda-6-2014 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/mazda-6-2014.zip | sí |
 | mitsubishi-lancer-es-2013 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/mitsubishi-lancer-es-2013.zip | no (extra) |
 | mitsubishi-lancer-evo-2010 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/mitsubishi-lancer-evo-2010.zip | sí |
 | mitsubishi-lancer-evo-ix-2006 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/mitsubishi-lancer-evo-ix-2006.zip | sí |
@@ -35,6 +40,7 @@ Análisis del código original (`feature/car/src/main/java/com/irvingguerra/lite
 | nissan-tiida-2010 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/nissan-tiida-2010.zip | sí |
 | nissan-x-trail-2023 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/nissan-x-trail-2023.zip | no (extra) |
 | peugeot-301-2013 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/peugeot-301-2013.zip | sí |
+| seat-leon-2011 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/seat-leon-2011.zip | sí |
 | renault-sandero-rs-2019 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/renault-sandero-rs-2019.zip | sí |
 | subaru-forester-2019 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/subaru-forester-2019.zip | sí |
 | toyota-corolla-e140-2011 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/toyota-corolla-e140-2011.zip | sí |
@@ -42,6 +48,7 @@ Análisis del código original (`feature/car/src/main/java/com/irvingguerra/lite
 | toyota-rav4-2010 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/toyota-rav4-2010.zip | sí |
 | toyota-rav4-2016 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/toyota-rav4-2016.zip | sí |
 | toyota-tacoma-2012 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/toyota-tacoma-2012.zip | sí |
+| toyota-corolla-2014 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/toyota-corolla-2014.zip | sí |
 | volkswagen-gol-2009 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/volkswagen-gol-2009.zip | sí |
 | volkswagen-golf-gti-2014 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/volkswagen-golf-gti-2014.zip | no (extra) |
 | volkswagen-jetta-2015 | https://github.com/hernan840308/HernandezLauncher/releases/download/catalogo/volkswagen-jetta-2015.zip | sí |

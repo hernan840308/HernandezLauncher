@@ -1,6 +1,6 @@
-# SHT Car — LiteDash 1.9.1
+# SHT Car — LiteDash 1.14.14
 
-Este proyecto **no reimplementa LiteDash**: parte del código fuente original (tag `v1.9.1`,
+Este proyecto **no reimplementa LiteDash**: parte del código fuente original (tag `v1.14.14`,
 GPL-3.0) y conserva sus módulos, diseño y funciones.
 
 ## Unidad objetivo

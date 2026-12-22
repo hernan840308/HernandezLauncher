@@ -169,21 +169,22 @@ internal fun VoiceGuide(d: Dependencies, session: DriveSession) {
 }
 
 /**
- * Sin ruta (D#131): con «Radares» y «Guía por voz» prendidos, dice «Radar de velocidad adelante» al acercarte a uno de tus
+ * Sin ruta (D#131): con «Radares», «Guía por voz» y «Decir los radares sin ruta» prendidos, dice «Radar de velocidad adelante» al acercarte a uno de tus
  * mapas bajados ([FreeCameraWatch]). Solo escucha el GPS mientras alguien lo usa (no lo prende); guiando, calla (lo dice
  * [VoiceGuide]). La voz se prende hasta el primer aviso. Busca los radares de alrededor solo al moverte [CAMERA_REFRESH_M].
  */
 @Composable
 internal fun FreeCameraVoice(d: Dependencies) {
-    if (!d.prefs.voiceGuide || !d.prefs.alertCameras) return
+    if (!d.prefs.voiceGuide || !d.prefs.alertCameras || !d.prefs.alertCamerasFree) return
     val context = LocalContext.current
     val locale = currentLocale()
     val packs = remember(context) { MapPacks.get(context) }
     val holder = remember(context, locale) { arrayOfNulls<Voice>(1) }
     DisposableEffect(holder) { onDispose { holder[0]?.close() } }
     val res = guideResources()
+    // Fuera del efecto: si cambia la configuración (giro, modo noche) no repite el radar que ya dijo.
+    val watch = remember { FreeCameraWatch() }
     LaunchedEffect(packs, holder, res) {
-        val watch = FreeCameraWatch()
         var near = emptyList<RoadMark>()
         var at: DoubleArray? = null
         var seen: Any? = null
@@ -235,7 +236,6 @@ private const val CAMERA_BOX_M = 1_500.0
 private const val CAMERA_REFRESH_M = 500.0
 private const val CAMERA_AHEAD_M = 500.0
 private const val CAMERA_MAX = 60
-private const val M_PER_DEG = 111_320.0
 
 /**
  * Qué carril decir (L-D1: solo con datos reales, no deducidos): «usa los N carriles de la derecha/izquierda» si los que

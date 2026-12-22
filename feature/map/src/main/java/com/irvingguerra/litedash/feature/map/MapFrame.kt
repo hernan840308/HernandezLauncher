@@ -32,7 +32,7 @@ val ROUTE_BLUE = Color(0xFF3D8BFF)
 private const val ROUTE_ARGB = 0xFF3D8BFF.toInt()
 
 /**
- * La ruta «río» de los mapas planos (valores de Horizon Maps, GPL-3.0): la línea y su orilla clara, de noche y de día;
+ * La ruta «río» de los mapas planos: la línea y su orilla clara, de noche y de día;
  * lo ya recorrido en gris. El resplandor es la misma línea, ancha y translúcida.
  */
 private const val RIVER_NIGHT = 0xFF4CC9FF.toInt()
@@ -45,7 +45,7 @@ private const val RIVER_DONE = 0xFF8C92AC.toInt()
 private const val FLOW_ARGB = 0xE6FFFFFF.toInt()
 private const val FLOW_GAP_DP = 24f
 
-/** Tu flecha (como en Horizon Maps): gota blanca sobre un círculo azul con orilla blanca y un resplandor azul suave. */
+/** Tu flecha: gota blanca sobre un círculo azul con orilla blanca y un resplandor azul suave. */
 private val ARROW_BODY = Color(0xFFF2F2F6)
 private val ARROW_DISC = Color(0xFF4C9BE6)
 
@@ -65,6 +65,9 @@ private const val LANE_DASH = 1.6f
 private const val LANE_GAP = 2.8f
 private const val LANE_NIGHT = 0xCCFFFFFF.toInt()
 private const val LANE_DAY = 0xE6FFFFFF.toInt()
+
+/** Cuánto (fracción del ancho) puede cambiar la ruta antes de rehacer el efecto de las rayas de carril. */
+private const val LANE_EFFECT_SLACK = 0.02f
 
 /** A lo más tantos nombres de calles a la vez (más, es ruido). */
 private const val MAX_LABELS = 14
@@ -318,7 +321,9 @@ internal class MapFrame : ScreenPoint {
         }
         // Del plano a la pantalla como relleno (igual que la franja): un trazo con perspectiva más grande que la textura
         // de la GPU no se dibuja en Android ≤ 8.1.
-        if (laneEffectFor != routeWide) {
+        // El efecto de las rayas se rehace solo si el ancho cambió más de 2 % (al acercar cambia cada cuadro); la primera
+        // vez laneEffectFor es NaN y la comparación da false.
+        if (laneEffect == null || !(kotlin.math.abs(laneEffectFor - routeWide) <= routeWide * LANE_EFFECT_SLACK)) {
             laneEffectFor = routeWide
             laneEffect = android.graphics.DashPathEffect(floatArrayOf(routeWide * LANE_DASH, routeWide * LANE_GAP), 0f)
         }
@@ -881,7 +886,7 @@ private const val ARROW_DISC_DP = 22f
 
 /**
  * La flecha apuntando al norte con su centro en (0, 0): una gota redondeada (punta suave, esquinas de atrás redondas y
- * una muesca), como la de Horizon Maps; [u] = 1 dp. Cabe en el círculo de [ARROW_DISC_DP].
+ * una muesca); [u] = 1 dp. Cabe en el círculo de [ARROW_DISC_DP].
  */
 private fun arrowPath(u: Float) = Path().apply {
     val k = 0.68f * u

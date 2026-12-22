@@ -4,6 +4,17 @@ Todos los cambios que nota quien usa LiteDash. Formato
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones
 [SemVer](https://semver.org/lang/es/).
 
+## [1.15.2] - 2026-12-21
+
+### Integrado de LiteDash 1.14.15–1.14.22
+- Autos que no dan temperatura muestran «sin dato» en vez de 215 °C.
+- Botones de volumen configurables (Automático, Android o tecla) y corrección de volumen en Autochips.
+- App en ventana: apps de mapas instaladas directamente en el menú de widgets y avisos de Android 10+.
+- Radares por voz sin ruta opcionales, mapa que gira parejo en curvas largas y brújula correcta en «Automático».
+- Taller dividido en «Adaptador» y «Viajes y horas»; las horas del motor abren la pestaña correcta.
+- «Música al encender el auto», sin pisar la radio de fábrica en NWD.
+- Correcciones de OBD Bluetooth colgado, TPMS, rutas en línea, tema/barrillo y reportes.
+
 ## [1.15.1] - 2026-12-19
 
 ### Agregado
@@ -31,6 +42,84 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - Paquete `com.sthlauncher.tv`, nombre e icono SHT, actualizador y catálogo propios.
 - Radio HCN inmediata, VLinker, modo Renault KWP2000/EMS3132, AI Taller, registro de errores y
   música de cualquier app.
+
+## [1.14.22] - 2026-12-21
+
+### Cambiado
+- **Horas del motor en la barra de arriba:** al tocarlas sin el adaptador conectado, el Taller abre en «Viajes y horas», donde está el horómetro (antes abría en «Adaptador»).
+- **Widget de Volumen:** su botón «Cómo cambia el volumen» ya te deja justo en esa opción, sin tener que deslizar.
+- «Música al encender» ahora se llama **«Música al encender el auto»**.
+
+## [1.14.21] - 2026-12-21
+
+### Arreglado
+- **Android Auto / CarPlay sin pausas en pantallas TopWay**: con el método Bluetooth, LiteDash pedía la entrada de audio del Bluetooth cada vez que salía el aviso «Controla la música desde tu celular» y le quitaba el sonido a lo que ya sonaba en la pantalla (Z-Link con Android Auto o CarPlay). Ahora, si la pantalla ya suena, no la toca; si quieres oír el Bluetooth, toca el aviso (#87).
+
+## [1.14.20] - 2026-12-21
+
+### Nuevo
+- **Tus apps de mapas, directo en un widget:** en Agregar widget → Navegación y llamadas salen tus apps de mapas instaladas. Un toque pone esa app viva en una ventana dentro del inicio (donde la pantalla permite ventanas libres, Android 10 o más nuevo).
+- **Radares por voz sin ruta, opcional:** con «Radares de velocidad» y la guía por voz prendidos sale «Decir los radares sin ruta». Apágalo si quieres la voz solo al guiar.
+
+### Cambiado
+- **Ajustes → Navegación:** la navegación tiene su propia sección en el menú de Ajustes, con las pestañas Mapa, Sin conexión y Guía. Antes estaba dentro de Apps.
+- **Taller:** «Adaptador y viajes» se partió en dos pestañas, «Adaptador» y «Viajes y horas» (0–100, viajes, horómetro y los datos de la barra de arriba).
+- **«Botones de volumen» ahora es «Cómo cambia el volumen»**, y el engrane del widget Volumen te lleva ahí si el número sube pero el sonido no.
+- **«Hablar al guiar» ahora es «Guía por voz»**, y sus ayudas dicen cuándo avisa los radares.
+- **«Barra de arriba» del Taller ahora es «Datos del auto junto a la hora».**
+- **Servicio:** el recordatorio por fecha y el de horas de motor ahora dicen dónde está el otro, y el aviso por horas se llama «Toca el servicio (horas de motor)».
+- **Consumo del viaje:** el medidor explica desde cuándo promedia y cuándo empieza de nuevo.
+- **Menú de Ajustes:** se ve completo sin deslizar en más pantallas.
+- Textos más claros en el reporte de la caja CAN, el modo estacionado, los carriles, las puertas abiertas y los pasos para prender las ventanas libres.
+
+## [1.14.19] - 2026-12-21
+
+### Corregido
+- **Mapa en curvas largas:** sin ruta, el mapa giraba a saltos. Ahora gira parejo.
+- **Brújula del mapa en «Automático»:** de viaje el mapa giraba pero la aguja seguía apuntando arriba. Ahora siempre marca el norte.
+- **Música al encender (pantallas NWD):** ya no da play encima de la radio de fábrica si esta volvió a sonar sola.
+- **Llantas con receptor USB:** si cambiaste un sensor con LiteDash cerrado, podía salir un aviso falso de fuga lenta. El historial de esa llanta ahora empieza de nuevo.
+- **Aviso «Toca el servicio»:** ya no sale con el módulo del escáner apagado.
+- **Widget «App en ventana» en Android 6 a 9:** ahora dice claro que necesita Android 10 o más nuevo.
+- **Ruta en línea:** ya no repite el pedido cuando el servidor dice que hay demasiados.
+
+### Cambiado
+- **Botones de volumen:** en Android 14 o más nuevo, una nota avisa que «Tecla de volumen» no puede cambiar el volumen ahí.
+- **Widget «App en ventana»:** si tocaste «Probar de todos modos», ahora puedes regresarlo desde el engrane del widget.
+- **Barra de arriba:** con el horómetro apagado, avisa que elegir un tercer dato quita sus horas de la barra.
+
+## [1.14.18] - 2026-12-21
+
+### Corregido
+- **Volumen en pantallas Autochips (8227L y parecidas):** los botones + y − de la barra, del widget y del volante subían
+  el número pero no el sonido. Ahora ponen el nivel igual que al arrastrar la barra.
+- **Pitido del límite con la radio de fábrica sonando (pantallas NWD):** en algunas se oía un silencio en vez del
+  pitido, porque la pantalla tardaba en soltar la radio. Ahora LiteDash espera a que la suelte y vuelve a pitar.
+- **Tu auto con el sistema en árabe, persa y otros idiomas con sus propios números:** el auto 3D no aparecía. Ya sale.
+- **«Elegir LiteDash» como inicio:** en pantallas donde Android falla al preguntar, la app ya no se cierra.
+
+### Cambiado
+- Los reportes de un problema traen más datos de las llantas, de la caja CAN y de Z-Link, para ayudarte más rápido.
+
+## [1.14.17] - 2026-12-20
+
+### Cambiado
+- El reporte de un problema ahora dice si la tecla de volumen que aprieta LiteDash llegó o si tu pantalla no la dejó pasar, para ayudarte más rápido con el volumen.
+
+## [1.14.16] - 2026-12-20
+
+### Agregado
+- **Botones de volumen** (Ajustes → Apps → Música): elige cómo cambian el volumen la barra, el widget y el volante. **Automático** (como siempre), **Volumen de Android** o **Tecla de volumen**: LiteDash aprieta la tecla como la perilla. Sirve en las pantallas donde el número sube pero el sonido no, por ejemplo si siguen el volumen del celular.
+
+## [1.14.15] - 2026-12-20
+
+### Corregido
+- **Taller:** algunos autos no dan la temperatura del motor, de la admisión, del aire o del aceite, y el adaptador
+  mandaba un valor de relleno que LiteDash mostraba como 215 °C, con el aviso de motor caliente. Ahora ese dato
+  simplemente no se muestra.
+- **Ruta por internet al recalcular:** si no había una calle cerca en tu misma dirección, el recálculo fallaba. Ahora
+  se vuelve a pedir sin la dirección, y la salida solo se busca en calles a menos de 50 m (antes podía empezar en una
+  calle lejana).
 
 ## [1.14.14] - 2026-12-17
 

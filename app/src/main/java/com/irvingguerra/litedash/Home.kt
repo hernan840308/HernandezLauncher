@@ -175,6 +175,7 @@ sealed interface Panel {
     data object Workshop : InSettings
     /** Ajustes abiertos en Apps (para enlazar la radio desde la radio en grande, o bajar tu estado desde la ruta). */
     data object AppsSettings : InSettings
+    data object NavigationSettings : InSettings
     /** Elegir qué dato muestra un medidor existente ([tileId]) o uno nuevo (null). */
     data class PickGauge(val tileId: String?, val back: Panel? = null) : Panel
     /** Estilo, color y demás de un velocímetro o medidor ([tileId]). */
@@ -994,7 +995,12 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                 onFinish = { editing = false },
                                 pages = d.dashboard,
                                 guide = guidePill,
-                                carData = if (carData) ({ TopCarData(d) { panel = Panel.Workshop } }) else null,
+                                carData = if (carData) ({
+                                    TopCarData(d) {
+                                        if (d.prefs.engineHours && TOP_ENGINE_HOURS in d.prefs.topCarData) openWorkshopHours()
+                                        panel = Panel.Workshop
+                                    }
+                                }) else null,
                             )
                             // Sin barra abajo (va al costado o está oculta) el tablero lleva su propio aire inferior
                             // (en pantallas sin barra de gestos las piezas quedaban pegadas al borde).
@@ -1076,7 +1082,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                                 ?: d.dashboard.shown.firstOrNull { it.type == TileTypes.MAP }
                                             MapExpanded(
                                                 d, from?.id, app, onPlace = { if (app != null) navigateTo(context, app, it) else PlaceRequests.fromAddress(it) }, onNavigate = { actions.onNavigate(app) },
-                                                onOffline = { openOfflineMaps(); panel = Panel.AppsSettings },
+                                                onOffline = { openOfflineMaps(); panel = Panel.NavigationSettings },
                                                 // «Ir»: la guía va a donde la llevan la pastilla y «Navegar» (si es aquí, este se queda).
                                                 onGo = { showGuide() },
                                                 close = close, modifier = Modifier.padding(6.dp),
@@ -1161,6 +1167,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                             Panel.Updates, Panel.Report -> SettingsSection.SYSTEM
                             Panel.Workshop -> SettingsSection.WORKSHOP
                             Panel.AppsSettings -> SettingsSection.APPS
+                            Panel.NavigationSettings -> SettingsSection.NAVIGATION
                             Panel.TiresSettings -> SettingsSection.TIRES
                             Panel.PhoneSettings -> SettingsSection.PHONE
                             Panel.Language, Panel.Appearance -> SettingsSection.APPEARANCE
@@ -1200,7 +1207,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                     is Panel.CustomizeImage -> CustomizeImagePanel(d, p.tileId, close = { panel = null })
                     is Panel.CustomizeMap -> CustomizeMapPanel(
                         d, p.tileId, close = { panel = null },
-                        openLook = { openMapLook(); panel = Panel.AppsSettings }, openOffline = { openOfflineMaps(); panel = Panel.AppsSettings },
+                        openLook = { openMapLook(); panel = Panel.NavigationSettings }, openOffline = { openOfflineMaps(); panel = Panel.NavigationSettings },
                     )
                     is Panel.CustomizeCar -> CustomizeCarPanel(d, p.tileId, close = { panel = null })
                     is Panel.CustomizeWidget -> CustomizeWidgetPanel(
@@ -1208,6 +1215,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                         close = { panel = null },
                         onPickApp = { panel = Panel.PickApp(p.tileId, back = p) },
                         onPickWidget = { panel = Panel.PickWidget(p.tileId) },
+                        onSound = { openVolumeKeys(); panel = Panel.AppsSettings },
                         preview = { t -> CompositionLocalProvider(LocalCardLook provides homeLook, LocalWidgetPreview provides true) { TileContent(d, t, loaded, car, revision, actions) } },
                     )
                 }

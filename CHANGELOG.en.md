@@ -3,6 +3,17 @@
 What people using LiteDash notice, in English. The full history (in Spanish) is in [CHANGELOG.md](CHANGELOG.md).
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVer](https://semver.org/).
 
+## [1.15.2] - 2026-12-21
+
+### Merged from LiteDash 1.14.15–1.14.22
+- Cars without temperature readings show “no data” instead of 215 °C.
+- Configurable volume buttons (Automatic, Android or key) and Autochips volume fix.
+- App-in-window: installed map apps in the widget menu and Android 10+ notices.
+- Optional spoken speed cameras without a route, smooth map rotation on long curves and correct compass in “Automatic”.
+- Workshop split into “Adapter” and “Trips & hours”; engine hours open the right tab.
+- “Music on car start”, without stepping on the factory radio on NWD.
+- Fixes for stuck Bluetooth OBD, TPMS, online routes, theme/brightness and reports.
+
 ## [1.15.1] - 2026-12-19
 
 ### Added
@@ -28,6 +39,84 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 ### Kept from SHT Car
 - `com.sthlauncher.tv` package, SHT name and icon, own updater and catalog.
 - Immediate HCN radio, VLinker, Renault KWP2000/EMS3132 mode, AI Workshop, error log and universal music.
+
+## [1.14.22] - 2026-12-21
+
+### Changed
+- **Engine hours in the top bar:** tapping them without the adapter connected opens the Workshop on "Trips and hours", where the hour meter is (it used to open on "Adapter").
+- **Volume widget:** its "How volume changes" button now lands right on that option, with no scrolling.
+- In Spanish, "Música al encender" is now called "Música al encender el auto".
+
+## [1.14.21] - 2026-12-21
+
+### Fixed
+- **Android Auto / CarPlay without pauses on TopWay head units**: with the Bluetooth method, LiteDash asked for the Bluetooth audio input every time the "Control the music from your phone" notice showed up, taking the sound away from whatever was already playing on the unit (Z-Link with Android Auto or CarPlay). Now it leaves the output alone while the unit is playing; to hear Bluetooth, tap the notice (#87).
+
+## [1.14.20] - 2026-12-21
+
+### Added
+- **Your map apps, straight into a widget:** Add widget → Navigation and calls lists your installed map apps. One tap puts that app live in a window on your home screen (where the screen allows freeform windows, Android 10 or newer).
+- **Spoken speed cameras without a route, optional:** with "Speed cameras" and voice guidance on, "Announce speed cameras without a route" shows up. Turn it off to keep the voice for guidance only.
+
+### Changed
+- **Settings → Navigation:** navigation has its own section in the Settings menu, with the tabs Map, Offline and Guidance. It used to live inside Apps.
+- **Workshop:** "Adapter and trips" is now two tabs, "Adapter" and "Trips and hours" (0–60, trips, engine hours and the top bar readings).
+- **"Volume buttons" is now "How volume changes"**, and the Volume widget's gear takes you there when the number goes up but the sound does not.
+- **"Speak while guiding" is now "Voice guidance"**, and its help says when speed cameras are announced.
+- **The Workshop's "Top bar" is now "Car data next to the clock".**
+- **Service:** the reminder by date and the one by engine hours now point to each other, and the hours notice reads "Service is due (engine hours)".
+- **Trip economy:** the gauge explains since when it averages and when it starts over.
+- **Settings menu:** it shows in full without scrolling on more screens.
+- Clearer wording in the CAN box report, parked mode, lanes, open doors and the steps to turn on freeform windows.
+
+## [1.14.19] - 2026-12-21
+
+### Fixed
+- **Map on long curves:** with no route, the map turned in jumps. Now it turns smoothly.
+- **Map compass on "Automatic":** while driving the map turned but the needle kept pointing up. Now it always shows north.
+- **Music on power-up (NWD screens):** it no longer presses play over the factory radio when the radio resumed on its own.
+- **Tires with a USB receiver:** if you swapped a sensor while LiteDash was closed, a false slow-leak warning could show. That tire's history now starts over.
+- **"Service due" notice:** it no longer shows with the scanner module off.
+- **"App in a window" widget on Android 6 to 9:** it now says clearly that it needs Android 10 or newer.
+- **Online route:** it no longer repeats the request when the server says there are too many.
+
+### Changed
+- **Volume buttons:** on Android 14 or newer, a note says "Volume key" can't change the volume there.
+- **"App in a window" widget:** if you tapped "Try anyway", you can now undo it from the widget's gear.
+- **Top bar:** with Engine hours off, it warns that picking a third reading removes its hours from the bar.
+
+## [1.14.18] - 2026-12-21
+
+### Fixed
+- **Volume on Autochips screens (8227L and similar):** the + and − buttons on the bar, the widget and the steering
+  wheel raised the number but not the sound. Now they set the level the same way dragging the bar does.
+- **Speed limit beep with the factory radio playing (NWD screens):** on some of them you heard silence instead of the
+  beep, because the screen took a while to let go of the radio. Now LiteDash waits for it and beeps again.
+- **Your car with the system in Arabic, Persian and other languages with their own digits:** the 3D car didn't show
+  up. Now it does.
+- **"Choose LiteDash" as home:** on screens where Android fails to ask, the app no longer closes.
+
+### Changed
+- Problem reports carry more data about tires, the CAN box and Z-Link, so we can help you faster.
+
+## [1.14.17] - 2026-12-20
+
+### Changed
+- Problem reports now say whether the volume key LiteDash presses got through or your screen blocked it, so we can help you faster with volume issues.
+
+## [1.14.16] - 2026-12-20
+
+### Added
+- **Volume buttons** (Settings → Apps → Music): choose how the bar, the widget and the steering wheel change the volume. **Auto** (as before), **Android volume** or **Volume key**: LiteDash presses the key like the knob does. For screens where the number goes up but the sound doesn't, for example when they follow your phone's volume.
+
+## [1.14.15] - 2026-12-20
+
+### Fixed
+- **Workshop:** some cars don't report the engine, intake, outside air or oil temperature, and the adapter sent a
+  filler value that LiteDash showed as 215 °C, with the engine-hot alert. Now that reading is simply not shown.
+- **Online route when recalculating:** if there was no nearby road going your way, the recalculation failed. Now it
+  asks again without your direction, and the start is only looked for on roads within 50 m (before it could start on
+  a road far away).
 
 ## [1.14.14] - 2026-12-17
 

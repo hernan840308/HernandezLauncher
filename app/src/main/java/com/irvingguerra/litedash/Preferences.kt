@@ -89,6 +89,7 @@ internal object PrefKeys {
     const val ALERT_STOPS = "alert_stops"
     const val ALERT_BUMPS = "alert_bumps"
     const val ALERT_CAMERAS = "alert_cameras"
+    const val ALERT_CAMERAS_FREE = "alert_cameras_free"
     const val ALERT_TOLLS = "alert_tolls"
     const val VOICE_GUIDE = "voice_guide"
     const val GUIDE_LANES = "guide_lanes"
@@ -153,6 +154,7 @@ internal object PrefKeys {
     const val STATS = "anonymous_stats"
     const val HIDE_STATUS_BAR = "hide_status_bar"
     const val KEEP_SCREEN_ON = "keep_screen_on"
+    const val VOLUME_KEYS = "volume_keys"
     const val INTERNET_RADIO = "internet_radio"
     const val RADIO_UNIFIED = "radio_unified"
     const val TIRES_ON_CAR = "tires_on_car"
@@ -711,6 +713,9 @@ class Preferences(context: Context) {
     var alertStops by bool(PrefKeys.ALERT_STOPS, true)
     var alertBumps by bool(PrefKeys.ALERT_BUMPS, true)
     var alertCameras by bool(PrefKeys.ALERT_CAMERAS, false)
+
+    /** Con [alertCameras] y la guía por voz: decir los radares también sin ruta (D#131). Prendido: así era desde la 1.14.9. */
+    var alertCamerasFree by bool(PrefKeys.ALERT_CAMERAS_FREE, true)
     var alertTolls by bool(PrefKeys.ALERT_TOLLS, true)
 
     /** La guía dice las vueltas, la llegada y los avisos con la voz de la pantalla (de fábrica sí). */
@@ -870,6 +875,9 @@ class Preferences(context: Context) {
     /** Que la pantalla no se apague mientras LiteDash está a la vista (bandera de la ventana); apagado de fábrica. */
     var keepScreenOn by bool(PrefKeys.KEEP_SCREEN_ON, false)
 
+    /** Cómo cambian el volumen los botones de LiteDash ([VolumeKeys]); Automático de fábrica (como siempre). */
+    var volumeKeys by int(PrefKeys.VOLUME_KEYS, VolumeKeys.AUTO)
+
     /** Contar esta pantalla en las estadísticas anónimas (ver [Stats]); prendido de fábrica. */
     var stats by bool(PrefKeys.STATS, true)
 
@@ -896,7 +904,7 @@ class Preferences(context: Context) {
     /** Temperatura: automático (según idioma y región), °C o °F. */
     var tempUnits by mapped(PrefKeys.TEMP_UNITS, TempUnits::fromStored) { it.stored }
 
-    /** La gasolina en % (de fábrica) o en volumen con [fuelTankL] (Taller → Adaptador y viajes). */
+    /** La gasolina en % (de fábrica) o en volumen con [fuelTankL] (Taller → Adaptador). */
     var fuelShow by mapped(PrefKeys.FUEL_SHOW, FuelShow::fromStored) { it.stored }
 
     /** Tamaño del tanque en litros (0 = sin escribir); se escribe en galones con unidades de EE. UU. */
@@ -909,7 +917,7 @@ class Preferences(context: Context) {
     var engineServiceH by int(PrefKeys.ENGINE_SERVICE_H, 0)
 
     /**
-     * Los datos del auto que van en la barra de arriba, junto a la hora (Taller → Adaptador y viajes): señales de los
+     * Los datos del auto que van en la barra de arriba, junto a la hora (Taller → Viajes y horas): señales de los
      * medidores y el horómetro ([TOP_ENGINE_HOURS]), en su orden, hasta [TOP_CAR_DATA_MAX]. Vacía (de fábrica) = ninguno.
      */
     var topCarData by mapped(

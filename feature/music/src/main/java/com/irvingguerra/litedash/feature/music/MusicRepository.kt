@@ -55,9 +55,9 @@ internal const val KEY_MODE_HELD = "music_mode_held"
 private const val KEY_PREFERRED_MOVED = "preferred_moved"
 private const val KEY_BT_FIXED = "bt_link_fixed"
 
-/** Lo que se espera tras irse el celular antes de regresar el método: Android cierra y reabre Connect a ratos. */
 /** Una vez cada 30 s a lo más se le pide la canción al servicio de Bluetooth NWD. */
 private const val NWD_SONG_GAP_MS = 30_000L
+/** Lo que se espera tras irse el celular antes de regresar el método: Android cierra y reabre Connect a ratos. */
 private const val PHONE_LEFT_MS = 20_000L
 /** Lo que se espera la carátula que el celular anunció antes de buscarla por título y artista. */
 private const val PHONE_ART_WAIT_MS = 3_000L
@@ -292,7 +292,6 @@ class MusicRepository(internal val context: Context) {
     internal val nwdBluetooth: NwdBluetoothLink? by nwdLazy
     private val nwdReady get() = nwdLazy.isInitialized()
 
-    /** TopWay con `com.tw.bt`: sus botones de música como teclas al MCU ([TopWayBluetoothKeys], #68). */
     /** QF: órdenes a su app de Bluetooth por aviso ([QfBluetoothLink]); null en otras familias. */
     internal val qfBluetooth: QfBluetoothLink? by lazy { QfBluetoothLink.of(context, headUnit, ::trace) }
 
@@ -304,6 +303,7 @@ class MusicRepository(internal val context: Context) {
     internal val fytBluetooth: FytBluetoothLink? by fytLazy
     internal val fytReady get() = fytLazy.isInitialized()
 
+    /** TopWay con `com.tw.bt`: sus botones de música como teclas al MCU ([TopWayBluetoothKeys], #68). */
     internal val topWayKeys by lazy { TopWayBluetoothKeys(store, factoryThread, ::trace) }
 
     /**
@@ -326,6 +326,10 @@ class MusicRepository(internal val context: Context) {
     /** Veces que se volvió a pedir porque quedó pospuesta ([retryPostponed]); se cuenta por vuelta de [phoneOnly]. */
     internal var phoneOnlyRetries = 0
     internal val phoneOnlyRetry = Runnable { retryPostponed() }
+
+    /** Veces que se cedió a lo que suena en Android en esta vuelta del aviso ([recheckYield]). */
+    internal var phoneOnlyYields = 0
+    internal val phoneOnlyYield = Runnable { recheckYield() }
 
     /**
      * Cuándo tocó la persona el aviso «Controla la música desde tu celular» ([askBluetoothSound]) o el ▶ de la pieza
@@ -439,26 +443,40 @@ class MusicRepository(internal val context: Context) {
         }
     private var playOnAccState by mutableStateOf(store.getBoolean(KEY_PLAY_ON_ACC, false))
 
-    /** Lo llama el receptor de encendido unos segundos después de prender: play solo si no suena nada. Dice si dio play. */
-    fun playAfterAcc(): Boolean {
-        if (!playOnAcc) return false
+    /**
+     * Lo llama el receptor de encendido unos segundos después de prender: play solo si no suena nada ([accPlay]). [done]
+     * recibe, en el hilo principal, si dio play y por qué no.
+     */
+    fun playAfterAcc(done: (AccPlay) -> Unit) {
+        if (!playOnAcc) return done(AccPlay.OFF)
+        factoryThread.execute {
+            // 08-A1: la FM de fábrica de las NWD se reanuda sola al prender y no se ve (sin sesión): solo el MCU dice si
+            // suena. Bloquea (familia y ajuste del sistema): aquí, no en el principal. Las demás familias: false.
+            val nwdRadio = runCatching { headUnit == HeadUnit.NWD && NwdRadioSource.heard(context) }.getOrDefault(false)
+            mainHandler.post { done(runCatching { decideAfterAcc(nwdRadio) }.getOrDefault(AccPlay.FAILED)) }
+        }
+    }
+
+    private fun decideAfterAcc(nwdRadio: Boolean): AccPlay {
         // El Bluetooth o la FM de fábrica suenan por fuera de Android (sin sesión ni audio que ver): no se sabe si ya
         // suenan, y se reanudan solos al prender. Se dejan en paz.
         val chosen = target(this.music)
-        if (chosen != null && !isOwn(chosen) && chosen != avrcpPackage && sourceOf(chosen) != null) {
-            trace("al encender: la elegida es de fábrica ($chosen), no se toca")
-            return false
+        val factory = chosen != null && !isOwn(chosen) && chosen != avrcpPackage && sourceOf(chosen) != null
+        val music = !factory && music.playingNow()
+        val fm = !factory && radio.playingNow()
+        val audio = !factory && musicActive()
+        val result = accPlay(playOnAcc, factory, music || fm || audio, nwdRadio)
+        when (result) {
+            AccPlay.FACTORY_CHOSEN -> trace("al encender: la elegida es de fábrica ($chosen), no se toca")
+            AccPlay.PLAYING -> trace("al encender: ya suena (música=${yes(music)} radio=${yes(fm)} audio=${yes(audio)})")
+            AccPlay.NWD_RADIO -> trace("al encender: el MCU oye la radio de fábrica (NWD), no se toca")
+            AccPlay.PLAY -> {
+                trace("al encender: play")
+                play(this.music)
+            }
+            else -> Unit
         }
-        val music = music.playingNow()
-        val fm = radio.playingNow()
-        val audio = musicActive()
-        if (music || fm || audio) {
-            trace("al encender: ya suena (música=${yes(music)} radio=${yes(fm)} audio=${yes(audio)})")
-            return false
-        }
-        trace("al encender: play")
-        play(this.music)
-        return true
+        return result
     }
 
     /** Lo pone el app: ¿ese paquete es una app de proyección (Android Auto / CarPlay en la pantalla)? */
@@ -1419,7 +1437,7 @@ class MusicRepository(internal val context: Context) {
         }
     }
 
-    // —— Calibración del sonido (PLAN_AUDIO §3): recetas por familia, revisión y "¿Se escucha?" en el widget ——
+    // —— Calibración del sonido: recetas por familia, revisión y "¿Se escucha?" en el widget ——
 
     /** El auto va a más de 10 km/h (lo pone la app con el GPS o el OBD): abrir una app encima espera al alto. */
     var moving: () -> Boolean = { false }

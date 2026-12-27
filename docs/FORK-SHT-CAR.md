@@ -1,9 +1,10 @@
-# SHT Car — LiteDash 1.15.3
+# SHT Car — LiteDash 1.15.6
 
-Este proyecto **no reimplementa LiteDash**: parte del código fuente original (tag `v1.15.3`,
-GPL-3.0) y conserva sus módulos, diseño y funciones. La versión 1.16.0 de SHT Car integra las
-novedades de LiteDash 1.14.23–1.15.3 (OBD multi-centralita, consumo estimado, respaldo, servicio por
-kilometraje, Diseños nuevos, mapas y radio/Bluetooth) sin perder las personalizaciones del fork.
+Este proyecto **no reimplementa LiteDash**: parte del código fuente original (tag `v1.15.6`,
+GPL-3.0) y conserva sus módulos, diseño y funciones. La versión 1.16.1 de SHT Car integra las
+novedades de LiteDash 1.14.23–1.15.6 (OBD multi-centralita, consumo estimado y configurable,
+respaldo, servicio por kilometraje, Diseños nuevos, mapas, proyección y radio/Bluetooth) sin perder
+las personalizaciones del fork.
 
 ## Unidad objetivo
 
@@ -79,7 +80,7 @@ un fork de LiteDash.
 
 - Remoto `upstream` (original): <https://github.com/IrvingGuerra/litedash>.
 - Los cambios propios viven en commits separados para poder hacer merge de las versiones nuevas.
-- LiteDash publicó etiquetas `v1.15.0`–`v1.15.3`; para no chocar con ellas, SHT Car usa `v1.16.0`
+- LiteDash publicó etiquetas `v1.15.0`–`v1.15.6`; para no chocar con ellas, SHT Car usa `v1.16.x`
   en adelante.
 - Al actualizar, revisar sobre todo `feature/music/.../HcnRadio.kt`, `FactoryRadio.kt`, strings de
   radio y `feature/obd`.

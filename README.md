@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-> **SHT Car (fork personal de LiteDash)** · **v1.16.0** · base **LiteDash 1.15.3**, **GPL-3.0**
+> **SHT Car (fork personal de LiteDash)** · **v1.16.1** · base **LiteDash 1.15.6**, **GPL-3.0**
 >
 > Launcher adaptado para la pantalla **Essgoo/Hiword 9" 1280×720, Android 15, MTK**, MCU
 > **CVD1810**, CAN Hiword Renault/Dacia y radio **HCN/Hengchen**. Se conservan todos los módulos y
@@ -70,7 +70,7 @@ agrandar o quitar widgets, o cámbialo todo de un toque con un Diseño.
 
 ## SHT Car: qué cambia respecto a LiteDash
 
-SHT Car no es una reimplementación: es el código de LiteDash 1.15.3 con cambios aislados.
+SHT Car no es una reimplementación: es el código de LiteDash 1.15.6 con cambios aislados.
 
 ### Identidad e instalación
 - Nombre visible **SHT Car**, icono **STH** y paquete instalado **`com.sthlauncher.tv`**.
@@ -107,7 +107,7 @@ SHT Car no es una reimplementación: es el código de LiteDash 1.15.3 con cambio
   canciones, álbumes y listas; si no comparte nada, ofrece abrirla.
 - Anterior/siguiente funcionan por la sesión, el receptor o las teclas del sistema.
 
-### Funciones nuevas traídas de LiteDash 1.14.14–1.15.3
+### Funciones nuevas traídas de LiteDash 1.14.14–1.15.6
 - **App en ventana:** Waze, Maps o cualquier app dentro de un widget del inicio (Android 10+ y ventanas libres).
 - **Widgets de otras apps** en el inicio, con vista previa y tamaño; ahora también se pueden **mover a otra página**.
 - **Horómetro**, horas en la barra, hasta 3 **datos OBD en la barra** y **consumo del viaje**.
@@ -120,6 +120,12 @@ SHT Car no es una reimplementación: es el código de LiteDash 1.15.3 con cambio
 - **Carriles 3D estables**, línea de ruta suave, **calles que cruzan**, **radares sin ruta**, guía por voz sin glorietas repetidas y **viajes largos sin conexión**.
 - **Doce Diseños** con tonos, ondas en el widget de Música, widget claro/oscuro, vista del auto con faros y paleta «Costa».
 - **Volumen:** número visible y botón de silencio.
+- **Consumo en la unidad que quieras:** km/L, km/gal, L/100 km o mpg, sin importar si usas kilómetros o millas.
+- **Aviso de proyección:** cuando LiteDash Connect empieza a proyectar, la pantalla lo avisa y ofrece abrirlo en grande.
+- **Página 1 eliminable** cuando hay más de una; la página 2 toma su lugar.
+- **Tamaño del auto en el mapa:** Chico, Mediano o Grande, también durante la guía.
+- **TopWay:** día y noche con las luces del auto; **NWD:** play ya no pausa la música si el celular ya sonaba.
+- **Barra superior:** fecha e iconos legibles de día sobre fondos oscuros.
 - **Catálogo de 28 autos** servido desde este repositorio, incluido el Jeep Patriot, Wrangler, Audi A3, Corolla, SEAT León, Dodge Journey y el Trineo. El código también admite el Nissan Qashqai 2010–2013 y los paquetes cerrados del catálogo original; estos últimos solo se abren con el módulo oficial, que no forma parte de este fork.
 
 ## Qué trae
@@ -157,7 +163,7 @@ account. See the [comparison with other car launchers](https://litedash.dev/en/c
 ## Instalar / Install
 
 1. Descarga el APK de [Releases de SHT Car](https://github.com/hernan840308/HernandezLauncher/releases/latest)
-   (`litedash-1.16.0.apk` o `litedash.apk`). El paquete instalado es **`com.sthlauncher.tv`** y se
+   (`litedash-1.16.1.apk` o `litedash.apk`). El paquete instalado es **`com.sthlauncher.tv`** y se
    actualiza desde **Ajustes → Acerca de y ayuda → Acerca de**, buscando en este repositorio.
 2. Ábrelo y toca **Hazlo tu inicio**. En la pantalla Essgoo/Hiword también está en Ajustes →
    Aplicaciones → Pantalla de inicio, o en el menú del fabricante para elegir el launcher.
@@ -199,7 +205,7 @@ cajas CAN son de lo más útil.
 
 ## Licencia / License
 
-Código bajo [GPL-3.0](LICENSE). **SHT Car** es un fork de LiteDash 1.15.3: conserva la licencia,
+Código bajo [GPL-3.0](LICENSE). **SHT Car** es un fork de LiteDash 1.15.6: conserva la licencia,
 los avisos de copyright y la atribución al proyecto original. El nombre y el logo de LiteDash no están
 incluidos en esa licencia; el nombre e icono STH son propios de este fork. *The LiteDash name and logo are not covered by the
 code license.*

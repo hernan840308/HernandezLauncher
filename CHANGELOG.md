@@ -4,6 +4,21 @@ Todos los cambios que nota quien usa SHT Car. Formato
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones
 [SemVer](https://semver.org/lang/es/).
 
+## [1.16.1] - 2026-12-27
+
+### Integrado de LiteDash 1.15.4–1.15.6
+- **Consumo configurable:** km/L, km/gal, L/100 km o mpg, sin importar si usas kilómetros o millas.
+- **Aviso de proyección del celular:** cuando LiteDash Connect empieza a proyectar, la pantalla avisa y ofrece abrirlo en grande.
+- **Página 1 eliminable** cuando hay más de una; la página 2 toma su lugar.
+- **Mapa:** tamaño del auto Chico, Mediano o Grande, también mientras te guía.
+- **TopWay:** día y noche con las luces del auto, sin «Aprender luces».
+- **NWD:** tocar play ya no pausa la música si el celular ya estaba sonando por Bluetooth.
+- **Barra superior:** fecha e iconos legibles de día sobre fondos oscuros.
+
+### Conservado de SHT Car
+- Paquete `com.sthlauncher.tv`, nombre e icono STH, actualizador y catálogo propios.
+- Radio HCN inmediata, VLinker, modo Renault KWP2000/EMS3132, AI Taller, registro de errores y música de cualquier app.
+
 ## [1.16.0] - 2026-12-26
 
 ### Integrado de LiteDash 1.14.23–1.15.3

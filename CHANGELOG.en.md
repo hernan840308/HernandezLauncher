@@ -3,6 +3,21 @@
 What people using SHT Car notice, in English. The full history (in Spanish) is in [CHANGELOG.md](CHANGELOG.md).
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVer](https://semver.org/).
 
+## [1.16.1] - 2026-12-27
+
+### Merged from LiteDash 1.15.4–1.15.6
+- **Configurable fuel economy:** km/L, km/gal, L/100 km or mpg, regardless of kilometers or miles.
+- **Phone projection notice:** when LiteDash Connect starts projecting, the screen offers to open it full size.
+- **Page 1 can be removed** when there is more than one; page 2 takes its place.
+- **Map:** Small, Medium or Large car size, also while navigating.
+- **TopWay:** day and night from the car's lights, without "Learn lights".
+- **NWD:** play no longer pauses music if the phone was already playing over Bluetooth.
+- **Top bar:** date and icons stay readable in daylight over dark backgrounds.
+
+### Kept from SHT Car
+- `com.sthlauncher.tv` package, SHT name and icon, own updater and catalog.
+- Immediate HCN radio, VLinker, Renault KWP2000/EMS3132 mode, AI Workshop, error log and universal music.
+
 ## [1.16.0] - 2026-12-26
 
 ### Merged from LiteDash 1.14.23–1.15.3

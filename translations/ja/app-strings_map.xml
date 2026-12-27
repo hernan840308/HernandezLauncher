@@ -26,6 +26,7 @@
     <string name="map_palette">配色</string>
     <string name="map_palette_interface">インターフェースと同じ</string>
     <string name="map_palette_custom">自分の色</string>
+    <string name="map_palette_coast">海岸</string>
     <string name="map_route_flow">ルートをアニメーション</string>
     <string name="map_route_flow_help">ルート上の矢印が進む方向へ流れます。メモリの少ない画面では止まったままです。</string>
     <string name="map_cross">交差する道路</string>
@@ -129,6 +130,12 @@
     <string name="route_via">%1$s 経由</string>
     <string name="route_no_traffic">渋滞を考慮しない</string>
     <string name="route_need_routes">ルートには %1$s の道路データが必要です（%2$s）。</string>
+    <string name="route_need_roads">インターネットなしで別の都道府県へ行くには、国の主要道路データが必要です（%1$s）。</string>
+    <string name="route_download_roads">主要道路をダウンロード</string>
+    <string name="map_roads_title">国の主要道路</string>
+    <string name="map_roads_help">インターネットなしで都道府県をまたぐルート用です。</string>
+    <string name="map_roads_delete_question">国の主要道路を削除しますか？</string>
+    <string name="map_roads_delete_message">インターネットなしでは都道府県をまたぐルートを作れなくなります。</string>
     <string name="route_download">道路をダウンロード</string>
     <string name="route_download_failed">ダウンロードできませんでした。インターネットを確認して、もう一度お試しください。</string>
     <string name="route_other_state">その場所は %1$s にあります。インターネットがないときは、その地図もルートに必要です。ダウンロードするか、地図アプリで開いてください。</string>
@@ -223,6 +230,8 @@
     <string name="speed_beep">超えたらビープ音</string>
     <string name="speed_beep_help">標識が赤くなったときに1回、そこからさらに%1$s速く走ると5秒ごとに鳴ります。</string>
     <string name="speed_beep_test">ビープ音を試す</string>
+    <string name="speed_beep_testing">テスト中…</string>
+    <string name="speed_beep_failed">聞こえる方法が見つかりませんでした。設定は変わっていません。レポートを送ってください。</string>
     <string name="speed_beep_path">ビープ音の出力先</string>
     <string name="speed_beep_path_help">純正ラジオで聞こえない場合は「ナビ」を試してください。</string>
     <string name="speed_beep_quiet">繰り返しのビープ音を止めるまで</string>

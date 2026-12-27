@@ -16,3 +16,5 @@ CLAUDE.md
 !CLAUDE.md
 .claude/
 .wrangler/
+__pycache__/
+*.pyc

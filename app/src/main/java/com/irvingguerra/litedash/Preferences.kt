@@ -58,6 +58,7 @@ internal object PrefKeys {
     const val DESIGN = "design"
     const val DESIGN_UNDO = "design_undo"
     const val DESIGN_WALLPAPER = "design_wallpaper"
+    const val DESIGN_KEPT = "design_kept"
     const val MY_DESIGNS = "my_designs"
     const val BARE_CLOCK_DESIGNS = "bare_clock_designs"
     const val TRIP_HISTORY = "trip_history"
@@ -86,6 +87,7 @@ internal object PrefKeys {
     const val SPEED_BEEP = "speed_beep"
     const val SPEED_BEEP_PATH = "speed_beep_path"
     const val SPEED_BEEP_QUIET = "speed_beep_quiet"
+    const val SPEED_BEEP_MARGIN = "speed_beep_margin"
     const val ALERT_STOPS = "alert_stops"
     const val ALERT_BUMPS = "alert_bumps"
     const val ALERT_CAMERAS = "alert_cameras"
@@ -120,9 +122,11 @@ internal object PrefKeys {
     const val ENGINE_ALERTS = "engine_alerts"
     const val FUEL_SHOW = "fuel_show"
     const val FUEL_TANK_L = "fuel_tank_l"
+    const val ENGINE_LITERS = "engine_liters"
     const val TOP_CAR_DATA = "top_car_data"
     const val ENGINE_HOURS = "engine_hours"
     const val ENGINE_SERVICE_H = "engine_service_h"
+    const val SERVICE_KM = "service_km"
     const val BAR_POSITION = "bar_position"
     const val BAR_SIZE = "bar_size"
     const val DRAWER_COLUMNS = "drawer_columns"
@@ -598,6 +602,9 @@ class Preferences(context: Context) {
     /** El fondo de LiteDash de un Diseño que espera internet para bajarse (solo una vez); null = ninguno. */
     var designWallpaper by string(PrefKeys.DESIGN_WALLPAPER)
 
+    /** Lo que tenías antes de que un Diseño te lo impusiera ([DesignKept]); null = nada. */
+    var designKept by string(PrefKeys.DESIGN_KEPT)
+
     /** Los Diseños que guardaste ([MyDesign], en JSON); null = ninguno. */
     var myDesigns by string(PrefKeys.MY_DESIGNS)
 
@@ -705,6 +712,9 @@ class Preferences(context: Context) {
 
     /** Por dónde suena el pitido: nombre de [com.irvingguerra.litedash.BeepPath]; null = de fábrica (como música). */
     var speedBeepPath by string(PrefKeys.SPEED_BEEP_PATH)
+
+    /** Con la radio de una NWD sonando, cuántos ms esperar para repetir el pitido (se aprende en «Probar el pitido»). */
+    var speedBeepMargin by int(PrefKeys.SPEED_BEEP_MARGIN, 0)
 
     /** Tras cuánto tiempo seguido pasado deja de pitar: nombre de [com.irvingguerra.litedash.BeepQuiet]; null = nunca. */
     var speedBeepQuiet by string(PrefKeys.SPEED_BEEP_QUIET)
@@ -910,11 +920,17 @@ class Preferences(context: Context) {
     /** Tamaño del tanque en litros (0 = sin escribir); se escribe en galones con unidades de EE. UU. */
     var fuelTankL by float(PrefKeys.FUEL_TANK_L, 0f)
 
+    /** Cilindrada del motor en litros (0 = sin escribir): para estimar el consumo en autos sin sensor de flujo de aire. */
+    var engineLiters by float(PrefKeys.ENGINE_LITERS, 0f)
+
     /** Horómetro del Taller: cuenta las horas con el motor encendido (apagado de fábrica). */
     var engineHours by bool(PrefKeys.ENGINE_HOURS, false)
 
     /** Aviso de servicio cada tantas horas de motor ([ENGINE_SERVICE_HOURS]); 0 = sin aviso. */
     var engineServiceH by int(PrefKeys.ENGINE_SERVICE_H, 0)
+
+    /** Aviso de servicio cada tantos km recorridos ([SERVICE_KM]); 0 = sin aviso. */
+    var serviceKm by int(PrefKeys.SERVICE_KM, 0)
 
     /**
      * Los datos del auto que van en la barra de arriba, junto a la hora (Taller → Viajes y horas): señales de los

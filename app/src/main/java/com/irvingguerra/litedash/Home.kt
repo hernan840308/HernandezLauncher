@@ -1,5 +1,6 @@
 package com.irvingguerra.litedash
 
+import com.irvingguerra.litedash.core.ui.DesignShow
 import android.os.Build
 import android.content.Context
 import android.content.Intent
@@ -343,7 +344,7 @@ fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, 
                 // y así se eligió); si no, en las esquinas. En una pieza chica las cuatro pastillas
                 // taparían todo: ahí solo la pieza Llantas o el aviso. Sin llantas no hace falta medir la pieza.
                 // Cada carretera y auto dice si las lleva (su ajuste); si no lo tiene, lo de Ajustes → Llantas.
-                if (d.hasTpmsSource && showsTires(d, p)) BoxWithConstraints(hero) {
+                if (d.hasTpmsSource && showsTires(d, p) && !(p.type == TileTypes.CAR && WidgetFlags.carFromAbove(p.data))) BoxWithConstraints(hero) {
                     val wheels = d.prefs.tiresOnCar != TiresOnCar.CORNERS
                     // Dónde pisa cada rueda: un archivo chico aparte del paquete, se pide la primera vez.
                     if (p.type == TileTypes.CAR && wheels) LaunchedEffect(car) { d.cars.fetchWheels(car) }
@@ -365,6 +366,8 @@ fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, 
         TileTypes.MUSIC -> MusicTile(
             d.music, revision, Modifier.expandable(p, actions), artwork = p.flag(WidgetFlags.ART), skip = p.flag(WidgetFlags.SKIP),
             onOpen = remember(p.id) { { actions.onExpand(Expanded.MEDIA, p) } },
+            // Con el inicio tapado (estacionado, el auto en grande) las ondas no corren.
+            waves = WidgetFlags.value(p.data, WidgetFlags.WAVES).takeIf { !LocalHomeCovered.current },
         )
         TileTypes.RADIO -> RadioTile(
             d.music, revision,
@@ -396,6 +399,7 @@ fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, 
             onWorkshop = { actions.onPanel(Panel.Workshop) },
         )
         TileTypes.WORKSHOP -> HealthTile(d, showCar = p.flag(WidgetFlags.CAR)) { actions.onPanel(Panel.Workshop) }
+        TileTypes.THEME -> ThemeTile(d.prefs)
         // Sin app de Android Auto / CarPlay: sus ajustes, para elegirla.
         TileTypes.PROJECTION -> ProjectionTile(d, apps) {
             openProjectionSettings()
@@ -520,6 +524,9 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     // La sección que se ve en Ajustes (la elija el menú o el widget que lo abrió): Taller y Llantas no vuelven solos al inicio.
     var settingsSection by remember { mutableStateOf<SettingsSection?>(null) }
     var editing by remember { mutableStateOf(false) }
+    // Al acomodar: el widget que espera que le elijan página (su id) y si la que se tocó no tenía lugar.
+    var moving by remember { mutableStateOf<String?>(null) }
+    var moveFailed by remember { mutableStateOf(false) }
     // LiteDash puede estar abierto dos veces (como inicio y como app) y el estado es uno solo por proceso. Una sola
     // regla: solo la ventana al frente decide la cuadrícula (la de atrás no se vuelve a medir y deshacía lo que se
     // movía) y atiende lo que llega de fuera (volante, aviso de la calibración, play sin nada con Archivos).
@@ -643,6 +650,8 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     // Un Diseño recién aplicado (también desde «Diseños» al acomodar): se sale de acomodar, así al cerrar el panel sale
     // su aviso con «Deshacer» (acomodando no hay avisos).
     LaunchedEffect(DesignNotice.shown) { if (DesignNotice.active) editing = false }
+    // Al aplicar un Diseño, unos segundos de demostración (agujas y ondas se mueven solas).
+    LaunchedEffect(DesignShow.runs) { if (DesignShow.take()) DesignShow.play() }
     // El permiso de Android para poner un widget de otra app: aquí (siempre presente), no en la lista, que se cierra.
     val hostContext = LocalContext.current
     val bindWidget = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -749,6 +758,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
         TripRecorderEffect(d)
         TripAverageEffect(d)
         EngineHoursEffect(d)
+        ServiceDistanceEffect(d)
     }
 
     BackHandler(enabled = (panel != null || editing || expanded != null || carLayer.open || tiresLayer.open) && d.prefs.welcomeSeen) {
@@ -994,6 +1004,9 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                 onWallpaper = { panel = Panel.Wallpaper },
                                 onFinish = { editing = false },
                                 pages = d.dashboard,
+                                moving = moving.takeIf { editing },
+                                moveFailed = moveFailed,
+                                onMoved = { ok -> if (ok) moving = null else moveFailed = true },
                                 guide = guidePill,
                                 carData = if (carData) ({
                                     TopCarData(d) {
@@ -1039,6 +1052,8 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                         onSettings = { optionsPanelOf(it.type, it.id)?.let { p -> panel = p } },
                                         // Los que tienen opciones (el auto 3D siempre: su tarjeta de fondo).
                                         hasSettings = { optionsPanelOf(it.type, it.id) != null },
+                                        movingId = moving,
+                                        onMove = { moving = it?.id; moveFailed = false },
                                         onTapEmpty = { if (!barShown) barPeek++ },
                                     ) { p -> TileContent(d, p, loaded, car, revision, actions) }
                                 }
@@ -1104,6 +1119,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                         TiresAlertBanner(d, actions.onTires, tiresAlert)
                                         if (calm && !isShortScreen()) ReminderBanner(d.reminders)
                                         if (calm && !isShortScreen()) EngineServiceBanner(d)
+                                        if (calm && !isShortScreen()) ServiceDistanceBanner(d)
                                         if (calm) d.updates?.Banner(onOpen = { openAbout(); panel = Panel.Updates })
                                         val newModel = d.cars.outdated?.takeIf { it.id == car?.id }
                                         if (calm && car != null && newModel != null && carNoticeClosed != newModel.id) {
@@ -1415,6 +1431,10 @@ private fun TopBar(
     onWallpaper: () -> Unit,
     onFinish: () -> Unit,
     pages: DashboardState,
+    /** Al acomodar: el widget que espera su página (null = ninguno), si la que se tocó no tenía lugar y el aviso de cada intento. */
+    moving: String?,
+    moveFailed: Boolean,
+    onMoved: (Boolean) -> Unit,
     /** La pastilla de la guía, en lugar de la fecha (null = la fecha). */
     guide: (@Composable () -> Unit)?,
     /** Los datos del auto, antes del clima (null = ninguno). Con la hora en una pieza la barra lleva solo esto. */
@@ -1429,15 +1449,17 @@ private fun TopBar(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (editing) {
-            val title = stringResource(R.string.arrange_your_home)
-            val hint = stringResource(R.string.arrange_hint)
+            // Con un widget esperando su página, el título lo dice y las páginas de al lado lo mueven.
+            val title = stringResource(if (moving == null) R.string.arrange_your_home else if (moveFailed) R.string.page_no_room else R.string.page_move_to)
+            val hint = if (moving == null) stringResource(R.string.arrange_hint) else ""
+            val titleColor = if (moving != null && moveFailed) c.danger else c.text
             val measurer = rememberTextMeasurer()
             val short = isShortScreen()
             // La ayuda va junto al título si cabe; si no (pantallas de pie), debajo de él, en la misma barra: su alto no
             // cambia (de él sale la cuadrícula del inicio). En pantallas bajas no hay lugar debajo: solo el título.
             BoxWithConstraints(Modifier.weight(1f)) {
                 // Las páginas van junto al título (y la ayuda, si aún cabe).
-                val bar = pageBarWidth(pages) + 14.dp
+                val bar = pageBarWidth(pages, moving != null) + 14.dp
                 val needed = with(LocalDensity.current) {
                     remember(title, hint, this) {
                         measurer.measure(title, Typography.subtitle).size.width + measurer.measure(hint, Typography.small).size.width
@@ -1446,15 +1468,16 @@ private fun TopBar(
                 val fits = needed + bar <= maxWidth
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (fits) {
-                        Label(title, Typography.subtitle, maxLines = 1)
-                        Label(hint, Typography.small, c.textMuted, maxLines = 1)
+                        Label(title, Typography.subtitle, titleColor, maxLines = 1)
+                        if (hint.isNotEmpty()) Label(hint, Typography.small, c.textMuted, maxLines = 1)
                     } else {
                         Column(Modifier.weight(1f, fill = false)) {
-                            Label(title, Typography.subtitle, maxLines = 1)
-                            if (!short) Label(hint, Typography.small, c.textMuted, maxLines = 2)
+                            // Al mover no hay ayuda debajo: el título usa ese renglón en vez de cortarse.
+                            Label(title, Typography.subtitle, titleColor, maxLines = if (moving != null && !short) 2 else 1)
+                            if (!short && hint.isNotEmpty()) Label(hint, Typography.small, c.textMuted, maxLines = 2)
                         }
                     }
-                    PageBar(pages)
+                    PageBar(pages, moving, onMoved)
                 }
             }
             Button(stringResource(R.string.wallpaper_button), onWallpaper)

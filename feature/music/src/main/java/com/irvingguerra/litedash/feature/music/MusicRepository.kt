@@ -68,6 +68,13 @@ private const val APP_RETURN_MS = 4_000L
 internal const val ASSUME_MAX_MS = 3 * 60 * 60_000L
 /** Cuántos eventos guarda el registro de "Enviar un reporte". */
 private const val TRACE_SIZE = 60
+/** Un renglón igual a alguno de los últimos tantos solo sube su cuenta. */
+private const val REPEAT_WINDOW = 3
+
+/** Un renglón del registro: cuándo pasó y, si se repitió enseguida, cuántas veces y la última. */
+internal data class Traced(val at: Long, val event: String, val times: Int = 1, val last: Long = at) {
+    override fun toString() = "${at}s $event" + if (times > 1) " (×$times, última ${last}s)" else ""
+}
 /** Un aviso (broadcast) de qué suena vale como respaldo durante este rato. */
 private const val BROADCAST_FRESH_MS = 10 * 60_000L
 /** Una carátula del Bluetooth que no se encontró se vuelve a pedir tras este rato (no en cada lectura de AVRCP). */
@@ -114,7 +121,10 @@ class MusicRepository(internal val context: Context) {
         private set
 
     // La última app que sonó (nunca LiteDash): sin app elegida, play la despierta aunque ya no esté abierta.
-    internal val store = context.getSharedPreferences(MUSIC_STORE, Context.MODE_PRIVATE)
+    internal val store = context.getSharedPreferences(MUSIC_STORE, Context.MODE_PRIVATE).also {
+        OpenGuard.boot = { Settings.Global.getInt(context.contentResolver, "boot_count", OpenGuard.UNKNOWN) }
+        forgetOtherScreen(it)
+    }
     // Spotify avisa a cada rato: solo se escribe al disco cuando cambia la app.
     private var lastSavedApp: String? = store.getString(KEY_LAST_APP, null)
 
@@ -344,6 +354,11 @@ class MusicRepository(internal val context: Context) {
 
     /** La calibración en curso empezó con ese toque al aviso ([calibrateBluetooth]); ver [holdsForMotion]. */
     internal var calibrationAsked = false
+    /** Cuándo empezó la calibración del Bluetooth que va (o la última). */
+    internal var calibratingSince = 0L
+    /** Lo último que un aviso de Bluetooth dijo de si el celular suena, y cuándo (hilo principal). */
+    internal var phoneNotice: Boolean? = null
+    internal var phoneNoticeAt = 0L
 
     /**
      * Lo que preguntan al sistema [bluetoothService], [knownBluetooth] y [headUnit] (decenas de consultas al instalador en
@@ -367,8 +382,10 @@ class MusicRepository(internal val context: Context) {
             pkg?.let { keyReceiver(it); appLabel(it) }
             listOfNotNull(preferred, radioApp?.takeUnless(::isOwn)).forEach { keyReceiver(it); appLabel(it) }
             mainHandler.post {
+                val changed = silentBluetoothApp != silent
                 silentBluetoothApp = silent
                 if (users > 0) {
+                    if (changed) choose(sessions())
                     startAvrcp()
                     fyt?.open()
                 }
@@ -383,6 +400,19 @@ class MusicRepository(internal val context: Context) {
      */
     val phoneOnly: Boolean
         get() = mode == MusicMode.BLUETOOTH && silentBluetoothApp != null && !phoneState.here && music.song == null && !music.hasSession
+
+    /** La pieza necesita que se pida la entrada de audio sin esperar un play: [phoneOnly] o el celular en pausa ([Lens.waitsPlay]). */
+    internal val wantsInput: Boolean get() = phoneOnly || music.waitsPlay
+
+    /** Se pausó el celular cuando ya sonaba sin haber pedido la entrada de audio ([sessionPlayYields]). */
+    internal var heardWithoutInput = false
+
+    /** ¿[c] es el celular en pausa por el Bluetooth de Android, con la app de marca sin por dónde recibir play ([phoneReady])? */
+    private fun idlePhone(c: MediaController): Boolean {
+        if (mode != MusicMode.BLUETOOTH || c.packageName !in BluetoothAvrcp.ANDROID_PACKAGES) return false
+        val state = c.playbackState ?: return false
+        return phoneReady(silentBluetoothApp != null, bluetoothDevice != null, state.state == PlaybackState.STATE_PAUSED, state.actions and (PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PLAY_PAUSE) != 0L)
+    }
 
     /**
      * La radio escogida (Ajustes → Apps → Radio): la de internet de LiteDash (true) o la FM de la
@@ -590,13 +620,16 @@ class MusicRepository(internal val context: Context) {
             if (isInitialStickyBroadcast) return
             val extras = i.extras.toMap()
             // Algunos (el AVRCP de Android) llegan cada dos segundos: repetido no se anota, o llena el registro del reporte.
-            val line = "aviso ${i.action} [${extras.keys.joinToString()}]"
+            val action = i.action
+            val projection = action in ProjectionClues.ACTIONS
+            val meta = if (action == null || projection) null else BroadcastMeta.parse(action, extras)
+            // Con lo que se leyó (C1E951: llegaban avisos y el reporte no decía si eran «sonando» o «en pausa»).
+            val line = "aviso $action [${extras.keys.joinToString()}]" + if (action == null || projection) "" else " → ${broadcastRead(meta)}"
             if (line != lastBroadcastLine) trace(line)
             lastBroadcastLine = line
-            val action = i.action ?: return
             // Z-Link / NowaLink: solo para el reporte.
-            if (action in ProjectionClues.ACTIONS) return ProjectionClues.cast(action, extras)
-            hear(BroadcastMeta.parse(action, extras) ?: return)
+            if (action != null && projection) return ProjectionClues.cast(action, extras)
+            hear(meta ?: return)
         }
     }
 
@@ -816,6 +849,10 @@ class MusicRepository(internal val context: Context) {
         internal var hasSession by mutableStateOf(false)
             private set
 
+        /** Lo que muestra es el celular en pausa por el Bluetooth de Android ([idlePhone]): aún nadie pidió su sonido. */
+        internal var waitsPlay by mutableStateOf(false)
+            private set
+
         /**
          * La app de la pantalla (Bluetooth, FM) a la que LiteDash le mandó play o pausa sin que
          * una sesión diga qué hace: se supone que obedeció ([assumedPlaying]) hasta que otra app
@@ -906,6 +943,7 @@ class MusicRepository(internal val context: Context) {
                     titled = c.metadata.text(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isNotEmpty(),
                     playing = c.playbackState?.state == PlaybackState.STATE_PLAYING,
                     busy = c.busy(),
+                    ready = idlePhone(c),
                 )
             }
             val chosen = pickSession(views, { it.second }, ownPackage, fixed(), anyApp(), avrcpPackage, standIns(), bluetoothLike)?.first
@@ -932,6 +970,7 @@ class MusicRepository(internal val context: Context) {
             awaited.forEach { it.unregisterCallback(awaitedWatch) }
             awaited = emptyList()
             hasSession = false
+            waitsPlay = false
             song = null
         }
 
@@ -943,6 +982,7 @@ class MusicRepository(internal val context: Context) {
             }
             val c = controller
             val m = c?.metadata
+            waitsPlay = false
             if (c == null) {
                 song = fromBroadcast() ?: fromLive() ?: fromAssumed()
                 return
@@ -973,7 +1013,9 @@ class MusicRepository(internal val context: Context) {
             // Sin título pero sonando = la música por Bluetooth de muchas pantallas (el
             // celular no manda la canción): se muestra con el nombre de la app y sus controles,
             // y sigue en pantalla al pausarla para poder darle play otra vez.
-            if (named.isBlank() && !playing && song?.pkg != c.packageName) {
+            // El celular en pausa que sí acepta órdenes se muestra, con su ▶ ([idlePhone]).
+            waitsPlay = !playing && idlePhone(c)
+            if (named.isBlank() && !playing && song?.pkg != c.packageName && !waitsPlay) {
                 song = null
                 return
             }
@@ -1000,7 +1042,8 @@ class MusicRepository(internal val context: Context) {
                 actions = state?.customActions.orEmpty().map {
                     MediaAction(it.action, it.name.toString(), icon(c.packageName, it.icon))
                 },
-                source = sourceOf(c.packageName),
+                // Con el método Bluetooth, la del Bluetooth de Android es el celular aunque la enlazada sea la de marca.
+                source = sourceOf(c.packageName) ?: SourceKind.BLUETOOTH.takeIf { mode == MusicMode.BLUETOOTH && c.packageName in BluetoothAvrcp.ANDROID_PACKAGES },
                 buffering = state?.state == PlaybackState.STATE_BUFFERING || state?.state == PlaybackState.STATE_CONNECTING,
                 error = state?.takeIf { it.state == PlaybackState.STATE_ERROR }?.errorMessage?.toString(),
                 blind = assumed != null,
@@ -1413,7 +1456,11 @@ class MusicRepository(internal val context: Context) {
             f.started()
             trace("${f.tag} suena sin abrir")
         }
-        if (play.verifyProfile) return@Runnable fmCalibration.heard(confirmed || androidAudio)
+        if (play.verifyProfile) {
+            // La radio dice que el audio lo tiene otro: que Android suene no es ella.
+            val byAndroid = androidAudio && f.deniedAt < play.askedAt
+            return@Runnable if (confirmed && f.unsure && fmStore.saved.let { it == null || it.id == Recipes.FAILED }) fmCalibration.doubt() else fmCalibration.heard(confirmed || byAndroid)
+        }
         if (confirmed) return@Runnable
         trace("${f.tag} no confirmó: se abre ${play.pkg}")
         openAndReturn(verify = false)
@@ -1504,6 +1551,7 @@ class MusicRepository(internal val context: Context) {
     /** "Calibrar otra vez" de [piece]: se olvida solo lo suyo; se vuelve a probar la próxima vez que suene. */
     fun recalibrate(piece: SoundPiece) {
         (if (piece == SoundPiece.MUSIC) btCalibration else fmCalibration).reset()
+        TopWayRadio.tryAgain(store)
         if (soundCheck?.piece == piece) soundCheck = null
         trace("calibración ${piece.key}: otra vez")
     }
@@ -1556,9 +1604,10 @@ class MusicRepository(internal val context: Context) {
             trace("se abre $pkg un momento${if (over) " y se regresa" else ""}")
         }
         override fun musicActive() = this@MusicRepository.musicActive()
-        override fun avrcpPlaying() = avrcpController?.playbackState?.state == PlaybackState.STATE_PLAYING
+        override fun phonePlaying() = this@MusicRepository.phonePlaying()
+        override fun canReplay() = avrcpController != null || music.controller != null
         override fun avrcpPlay() {
-            runCatching { avrcpController?.transportControls?.play() }.onFailure { trace("play por AVRCP falló (${it.javaClass.simpleName})") }
+            runCatching { (avrcpController ?: music.controller)?.transportControls?.play() }.onFailure { trace("play por AVRCP falló (${it.javaClass.simpleName})") }
         }
     }
 
@@ -1582,13 +1631,20 @@ class MusicRepository(internal val context: Context) {
 
     // Lo último que pasó con las órdenes, los avisos y el despertar (solo en memoria, para los reportes).
     // Con candado: se escribe en el hilo principal y el reporte lo copia en otro.
-    private val traceLog = ArrayDeque<String>()
+    private val traceLog = ArrayDeque<Traced>()
 
     internal fun trace(event: String) {
-        val line = "${SystemClock.elapsedRealtime() / 1000 % 100_000}s $event"
+        val at = SystemClock.elapsedRealtime() / 1000 % 100_000
         synchronized(traceLog) {
-            traceLog.addLast(line)
-            while (traceLog.size > TRACE_SIZE) traceLog.removeFirst()
+            // Lo que se repite seguido (avisos del celular, el ecualizador) llenaba el registro y tapaba lo que sirve.
+            val again = traceLog.takeLast(REPEAT_WINDOW).indexOfLast { it.event == event }
+            if (again >= 0) {
+                val i = traceLog.size - minOf(REPEAT_WINDOW, traceLog.size) + again
+                traceLog[i] = traceLog[i].let { it.copy(times = it.times + 1, last = at) }
+            } else {
+                traceLog.addLast(Traced(at, event))
+                while (traceLog.size > TRACE_SIZE) traceLog.removeFirst()
+            }
         }
     }
 

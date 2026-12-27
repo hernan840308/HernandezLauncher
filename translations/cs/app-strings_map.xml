@@ -29,6 +29,7 @@
     <string name="map_palette">Paleta</string>
     <string name="map_palette_interface">Jako moje rozhraní</string>
     <string name="map_palette_custom">Vlastní barva</string>
+    <string name="map_palette_coast">Pobřeží</string>
     <string name="map_route_flow">Animovat trasu</string>
     <string name="map_route_flow_help">Šipky na trase plynou směrem jízdy. Na obrazovkách s malou pamětí zůstávají na místě.</string>
     <string name="map_cross">Křižující ulice</string>
@@ -132,6 +133,12 @@
     <string name="route_via">přes %1$s</string>
     <string name="route_no_traffic">bez provozu</string>
     <string name="route_need_routes">Pro trasu chybí ulice: %1$s (%2$s).</string>
+    <string name="route_need_roads">Pro cestu do jiného kraje bez internetu chybí hlavní silnice země (%1$s).</string>
+    <string name="route_download_roads">Stáhnout silnice</string>
+    <string name="map_roads_title">Silnice země</string>
+    <string name="map_roads_help">Pro trasy mezi kraji bez internetu.</string>
+    <string name="map_roads_delete_question">Smazat silnice země?</string>
+    <string name="map_roads_delete_message">Bez internetu už nenaplánuješ trasy mezi kraji.</string>
     <string name="route_download">Stáhnout ulice</string>
     <string name="route_download_failed">Nepodařilo se je stáhnout. Zkontroluj internet a zkus to znovu.</string>
     <string name="route_other_state">To místo je v kraji %1$s. Bez internetu potřebuje trasa i tuto mapu: stáhni ji, nebo místo otevři v aplikaci s mapami.</string>
@@ -229,6 +236,8 @@
     <string name="speed_beep">Pípnout při překročení</string>
     <string name="speed_beep_help">Jedno pípnutí, když značka zčervená, a další každých 5 sekund, pokud jedete ještě o %1$s rychleji.</string>
     <string name="speed_beep_test">Vyzkoušet pípnutí</string>
+    <string name="speed_beep_testing">Zkouším…</string>
+    <string name="speed_beep_failed">Nenašli jsme způsob, který by byl slyšet. Nic se nezměnilo; pošlete nám hlášení.</string>
     <string name="speed_beep_path">Pípnutí hraje přes</string>
     <string name="speed_beep_path_help">Pokud ho přes tovární rádio neslyšíte, zkuste Navigaci.</string>
     <string name="speed_beep_quiet">Ztišit opakované pípání po</string>

@@ -34,6 +34,9 @@ parser.add_argument("--sin-carga", action="store_true", help="alternador sin car
 parser.add_argument("--sin-tpms", action="store_true", help="sin presión de llantas de fábrica")
 parser.add_argument("--jeep", choices=["wrangler", "gc", "renegade"],
                     help="un Jeep (VIN 1C4…) con su módulo de llantas (740; el Renegade en la red B, 18DAC7F1) en vez del Lancer")
+parser.add_argument("--sin-maf", action="store_true", help="sin flujo de aire (10) ni gasto de gasolina (5E)")
+parser.add_argument("--dos-computadoras", action="store_true",
+                    help="la caja contesta las páginas de PIDs antes que el motor (solo rpm, velocidad y temperatura)")
 parser.add_argument("--encabezados", action="store_true", help='modo 01 con "7E8" y el largo (ignora ATH0)')
 parser.add_argument("--drop-prompt", type=float, default=0.0, metavar="F", help='fracción de respuestas sin ">"')
 parser.add_argument("--late-prompt", type=float, default=0.0, metavar="F", help='fracción de respuestas con el ">" 3.5 s tarde')
@@ -128,7 +131,9 @@ elif ARGS.jeep:
 VIN = {"wrangler": "1C4HJXDG5JW000123", "gc": "1C4RJFBG0LC000123", "renegade": "1C4BU0000GP000123"}.get(ARGS.jeep, "JA32W8FV0AU000123")
 
 # PIDs del modo 01 que "tiene" este auto.
-PIDS = {0x01, 0x04, 0x05, 0x06, 0x07, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x1F, 0x21, 0x2F, 0x33, 0x42, 0x46, 0x5C, 0x5E}
+PIDS = {0x01, 0x04, 0x05, 0x06, 0x07, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x1F, 0x21, 0x2F, 0x31, 0x33, 0x42, 0x46, 0x5C, 0x5E}
+if ARGS.sin_maf:
+    PIDS -= {0x10, 0x5E}
 # Cuándo "arrancó el motor" (para el PID 1F, tiempo con el motor encendido).
 START = time.time()
 codes = {"03": ["P0420", "P0133"], "07": ["P0171"], "0A": []}
@@ -168,6 +173,8 @@ def live(pid):
         0x11: "%02X" % int((15 + speed / 2) * 255 / 100),
         0x1F: "%04X" % int(t - START),
         0x21: "%04X" % 42,
+        # Distancia desde que se borraron los códigos: sube 1 km cada 15 s, para ver contar el servicio por kilometraje.
+        0x31: "%04X" % (1234 + int((t - START) / 15)),
         # Admisión de 60 a 160 kPa: con el aire a 78 kPa (CDMX) el turbo llega a ~12 psi.
         0x0B: "%02X" % int(60 + speed),
         0x0C: "%04X" % int(rpm * 4),
@@ -241,7 +248,10 @@ def reply(cmd, session):
 def mode01(cmd):
     pid = int(cmd[2:], 16)
     if pid in (0x00, 0x20, 0x40, 0x60):
-        return "41%02X%s" % (pid, bitmap(pid))
+        engine = "41%02X%s" % (pid, bitmap(pid))
+        if ARGS.dos_computadoras:
+            return "41%02X%s\r%s" % (pid, "88180001" if pid == 0 else "00000000", engine)
+        return engine
     if pid == 0x01:
         a = (0x80 if mil else 0) | len(codes["03"])
         # B: los tres continuos soportados y listos. C: catalizador, EVAP, O2, calentador. D: EVAP pendiente.

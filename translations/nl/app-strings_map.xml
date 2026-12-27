@@ -27,6 +27,7 @@
     <string name="map_palette">Palet</string>
     <string name="map_palette_interface">Zoals mijn interface</string>
     <string name="map_palette_custom">Eigen kleur</string>
+    <string name="map_palette_coast">Kust</string>
     <string name="map_route_flow">Route animeren</string>
     <string name="map_route_flow_help">De pijlen op de route stromen in je rijrichting. Op schermen met weinig geheugen staan ze stil.</string>
     <string name="map_cross">Zijstraten</string>
@@ -130,6 +131,12 @@
     <string name="route_via">via %1$s</string>
     <string name="route_no_traffic">zonder verkeer</string>
     <string name="route_need_routes">Voor de route ontbreken de straten van %1$s (%2$s).</string>
+    <string name="route_need_roads">Om zonder internet naar een andere provincie te rijden, ontbreken de hoofdwegen van het land (%1$s).</string>
+    <string name="route_download_roads">Hoofdwegen downloaden</string>
+    <string name="map_roads_title">Hoofdwegen van het land</string>
+    <string name="map_roads_help">Voor routes tussen provincies zonder internet.</string>
+    <string name="map_roads_delete_question">Hoofdwegen van het land verwijderen?</string>
+    <string name="map_roads_delete_message">Zonder internet kun je dan geen routes tussen provincies meer plannen.</string>
     <string name="route_download">Straten downloaden</string>
     <string name="route_download_failed">Downloaden mislukt. Controleer je internet en probeer het opnieuw.</string>
     <string name="route_other_state">Die plek ligt in %1$s. Zonder internet heeft de route ook die kaart nodig: download hem of open de plek in je kaarten-app.</string>
@@ -225,6 +232,8 @@
     <string name="speed_beep">Piepen bij overschrijden</string>
     <string name="speed_beep_help">Eén piep als het bord rood wordt, en elke 5 seconden nog een als je nog %1$s harder rijdt.</string>
     <string name="speed_beep_test">Piep testen</string>
+    <string name="speed_beep_testing">Testen…</string>
+    <string name="speed_beep_failed">We vonden geen manier die te horen is. Er is niets gewijzigd; stuur ons een rapport.</string>
     <string name="speed_beep_path">De piep klinkt via</string>
     <string name="speed_beep_path_help">Hoor je hem niet boven de fabrieksradio uit, probeer dan Navigatie.</string>
     <string name="speed_beep_quiet">Herhaalde piepjes dempen na</string>

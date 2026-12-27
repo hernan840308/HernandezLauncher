@@ -1,7 +1,9 @@
-# SHT Car — LiteDash 1.14.14
+# SHT Car — LiteDash 1.15.3
 
-Este proyecto **no reimplementa LiteDash**: parte del código fuente original (tag `v1.14.14`,
-GPL-3.0) y conserva sus módulos, diseño y funciones.
+Este proyecto **no reimplementa LiteDash**: parte del código fuente original (tag `v1.15.3`,
+GPL-3.0) y conserva sus módulos, diseño y funciones. La versión 1.16.0 de SHT Car integra las
+novedades de LiteDash 1.14.23–1.15.3 (OBD multi-centralita, consumo estimado, respaldo, servicio por
+kilometraje, Diseños nuevos, mapas y radio/Bluetooth) sin perder las personalizaciones del fork.
 
 ## Unidad objetivo
 
@@ -27,8 +29,13 @@ GPL-3.0) y conserva sus módulos, diseño y funciones.
    - mientras busca se ignoran lecturas viejas del sintonizador;
    - el aviso 100/103 de HCN (o una relectura a los 3,5 s) trae la frecuencia/RDS nuevos;
    - además se relee el sintonizador cada 900 ms con la tarjeta visible, para reflejar los
-     cambios hechos desde el CAN/volante, que no siempre disparan el aviso 100/103.
+     cambios hechos desde el CAN/volante, que no siempre disparan el aviso 100/103;
+   - tocar play abre `com.hcn.autoradio` y pide el audio a su servicio para que empiece a sonar la emisora;
+   - al reabrir la pieza se cancela cualquier búsqueda pendiente, para que no se quede en «Buscando emisora…».
    - Esto corrige que la tarjeta siguiera mostrando la emisora anterior “hasta que le daba la gana”.
+   - **La base HCN del repo original está completa y sin recortes:** el servicio `FMPlugService`, los contratos
+     de 31/25 llamadas, los avisos 100/101/103, frecuencia/RDS, play/pausa/foco y las teclas de siguiente/anterior
+     siguen igual. El fork solo añade lo anterior encima.
 2. **VLinker explícito**:
    - nombres `vlink`/`vlinker`/`v-link`, Vgate/iCar ya se priorizan en la lista OBD;
    - BLE por `FFE0/FFE1` (VLinker MC+), `FFF0`, `018F0` y Vgate iCar; clásico SPP con canales
@@ -72,5 +79,7 @@ un fork de LiteDash.
 
 - Remoto `upstream` (original): <https://github.com/IrvingGuerra/litedash>.
 - Los cambios propios viven en commits separados para poder hacer merge de las versiones nuevas.
+- LiteDash publicó etiquetas `v1.15.0`–`v1.15.3`; para no chocar con ellas, SHT Car usa `v1.16.0`
+  en adelante.
 - Al actualizar, revisar sobre todo `feature/music/.../HcnRadio.kt`, `FactoryRadio.kt`, strings de
   radio y `feature/obd`.

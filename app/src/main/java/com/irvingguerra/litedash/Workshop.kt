@@ -163,6 +163,7 @@ internal fun Workshop(d: Dependencies, onTires: () -> Unit) {
     // Sin adaptador (ni conectando a uno) abre donde se conecta; lo demás se ve en gris. Si llegaron tocando las horas
     // del motor, en «Viajes y horas»: ahí están el horómetro y «Servicio hecho».
     val onTrips = remember { openOnTrips.also { openOnTrips = false } }
+    var showHours by remember { mutableStateOf(onTrips) }
     val tab = tabs(
         listOf(
             R.string.tab_health,
@@ -182,12 +183,13 @@ internal fun Workshop(d: Dependencies, onTires: () -> Unit) {
             Connection(d, permitted) { permitted = it }
             alerts()
             FuelCard(d.prefs)
+            EngineSizeCard(d.prefs, obd)
         }
         // Lo que se lleva la cuenta (tampoco necesita adaptador conectado para verse).
         tab == TRIPS_TAB -> {
             AccelTimerCard(d)
             TripsCard(d)
-            EngineHoursCard(d)
+            EngineHoursCard(d, show = showHours) { showHours = false }
             // Debajo del horómetro: al prenderlo, su botón aparece justo aquí, a la vista.
             TopCarDataCard(d.prefs)
         }
@@ -254,6 +256,44 @@ private fun FuelCard(prefs: Preferences) {
         Label(stringResource(R.string.fuel_volume_help), Typography.small, c.textMuted)
     }
 }
+
+/**
+ * El tamaño del motor, para estimar el consumo en autos que no dan flujo de aire ni gasto (reporte E48743). Solo sale
+ * si el auto conectado lo necesita o si ya se escribió uno (así se puede corregir o borrar).
+ */
+@Composable
+private fun EngineSizeCard(prefs: Preferences, obd: ObdRepository) {
+    // Se decide al entrar: si se escondiera al vaciar el campo, no se podría corregir el número sin ese auto conectado.
+    val written = remember { prefs.engineLiters > 0f }
+    if (!written && !obd.airNeedsEngineSize) return
+    val c = LocalColors.current
+    val locale = currentLocale()
+    SettingsCard(stringResource(R.string.engine_size)) {
+        var text by remember { mutableStateOf(tankText(prefs.engineLiters, miles = false, locale)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextInput(
+                text,
+                { t ->
+                    val cut = t.take(ENGINE_TEXT_MAX)
+                    text = cut
+                    val liters = parseEngine(cut) ?: 0f
+                    prefs.engineLiters = liters
+                    obd.engineLiters = liters
+                },
+                // El mismo ejemplo que la ayuda, con el separador decimal del idioma.
+                "2${java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator}0",
+                Modifier.width(160.dp),
+                number = true,
+            )
+            Spacer(Modifier.width(12.dp))
+            Label(stringResource(R.string.unit_l), Typography.body, c.text)
+        }
+        Label(stringResource(R.string.engine_size_help), Typography.small, c.textMuted)
+    }
+}
+
+/** Lo más que se escribe en el campo del motor ("12.5"). */
+private const val ENGINE_TEXT_MAX = 4
 
 /** Lo más que se escribe en el campo del tanque ("1234.5"). */
 private const val TANK_TEXT_MAX = 6
@@ -707,7 +747,7 @@ private fun SensorTile(d: Dependencies, signal: String, units: UnitChoice, local
     val value = d.bus.watch(signal)
     val series = rememberSeries(d, signal)
     StatTile(
-        name = stringResource(sensorName(signal)),
+        name = stringResource(sensorName(signal, d.obd.airEstimated)),
         value = value?.let { sensorText(signal, it, units, locale) } ?: "—",
         modifier = modifier,
         series = series,
@@ -715,12 +755,12 @@ private fun SensorTile(d: Dependencies, signal: String, units: UnitChoice, local
     )
 }
 
-internal fun sensorName(signal: String) = when (signal) {
+internal fun sensorName(signal: String, airEstimated: Boolean = false) = when (signal) {
     Signal.SPEED -> R.string.sensor_speed
     Signal.RPM -> R.string.sensor_rpm
     Signal.LOAD -> R.string.sensor_load
     Signal.MAP -> R.string.sensor_map
-    Signal.MAF -> R.string.sensor_maf
+    Signal.MAF -> if (airEstimated) R.string.sensor_maf_estimated else R.string.sensor_maf
     Signal.COOLANT -> R.string.sensor_coolant
     Signal.INTAKE -> R.string.sensor_intake
     Signal.FUEL -> R.string.sensor_fuel
@@ -735,6 +775,7 @@ internal fun sensorName(signal: String) = when (signal) {
     Signal.THROTTLE -> R.string.sensor_throttle
     Signal.RUN_TIME -> R.string.sensor_run_time
     Signal.DISTANCE_MIL -> R.string.sensor_distance_mil
+    Signal.DISTANCE_CLEARED -> R.string.sensor_distance_cleared
     Signal.OIL -> R.string.sensor_oil
     Signal.OIL_PRESSURE -> R.string.sensor_oil_pressure
     Signal.O2_PRE -> R.string.sensor_o2_pre
@@ -760,7 +801,7 @@ fun sensorText(signal: String, v: Float, units: UnitChoice, locale: java.util.Lo
         Signal.TIMING -> String.format(locale, "%.1f°", v)
         // Horas y minutos (h:mm).
         Signal.RUN_TIME -> (v / 60).toInt().let { m -> String.format(locale, "%d:%02d", m / 60, m % 60) }
-        Signal.DISTANCE_MIL -> if (units.miles) with(String.format(locale, "%.0f", v.toMiles(true)), R.string.unit_mi) else with(String.format(locale, "%.0f", v), R.string.unit_km)
+        Signal.DISTANCE_MIL, Signal.DISTANCE_CLEARED -> if (units.miles) with(String.format(locale, "%.0f", v.toMiles(true)), R.string.unit_mi) else with(String.format(locale, "%.0f", v), R.string.unit_km)
         // Admisión y ambiente.
         else -> tempText(v, units.fahrenheit)
     }

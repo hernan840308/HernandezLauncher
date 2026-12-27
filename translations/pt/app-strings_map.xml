@@ -30,6 +30,7 @@
     <string name="map_palette">Paleta</string>
     <string name="map_palette_interface">Como a minha interface</string>
     <string name="map_palette_custom">Cor própria</string>
+    <string name="map_palette_coast">Litoral</string>
     <string name="map_route_flow">Animar a rota</string>
     <string name="map_route_flow_help">As setas da rota avançam para onde você vai. Em telas com pouca memória, ficam paradas.</string>
     <string name="map_cross">Ruas que cruzam</string>
@@ -133,6 +134,12 @@
     <string name="route_via">pela %1$s</string>
     <string name="route_no_traffic">sem contar o trânsito</string>
     <string name="route_need_routes">Para traçar a rota faltam as ruas de %1$s (%2$s).</string>
+    <string name="route_need_roads">Para ir a outro estado sem internet, faltam as rodovias do país (%1$s).</string>
+    <string name="route_download_roads">Baixar rodovias</string>
+    <string name="map_roads_title">Rodovias do país</string>
+    <string name="map_roads_help">Para rotas de um estado a outro sem internet.</string>
+    <string name="map_roads_delete_question">Excluir as rodovias do país?</string>
+    <string name="map_roads_delete_message">Sem internet, você não poderá mais traçar rotas de um estado a outro.</string>
     <string name="route_download">Baixar ruas</string>
     <string name="route_download_failed">Não foi possível baixar. Verifique sua internet e tente de novo.</string>
     <string name="route_other_state">Esse lugar fica em %1$s. Sem internet, a rota também precisa desse mapa: baixe-o ou abra o lugar no seu app de mapas.</string>
@@ -228,6 +235,8 @@
     <string name="speed_beep">Apitar ao ultrapassar</string>
     <string name="speed_beep_help">Um apito quando a placa fica vermelha e outro a cada 5 segundos se você for ainda %1$s mais rápido.</string>
     <string name="speed_beep_test">Testar o bipe</string>
+    <string name="speed_beep_testing">Testando…</string>
+    <string name="speed_beep_failed">Não encontramos um jeito que dê para ouvir. Nada mudou; envie um relatório para nós.</string>
     <string name="speed_beep_path">O bipe sai por</string>
     <string name="speed_beep_path_help">Se não ouvir com o rádio original, tente Navegação.</string>
     <string name="speed_beep_quiet">Silenciar bipes repetidos após</string>

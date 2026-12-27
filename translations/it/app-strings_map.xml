@@ -28,6 +28,7 @@
     <string name="map_palette">Tavolozza</string>
     <string name="map_palette_interface">Come la mia interfaccia</string>
     <string name="map_palette_custom">Colore personale</string>
+    <string name="map_palette_coast">Costa</string>
     <string name="map_route_flow">Anima il percorso</string>
     <string name="map_route_flow_help">Le frecce del percorso scorrono verso la tua destinazione. Sugli schermi con poca memoria restano ferme.</string>
     <string name="map_cross">Vie che incroci</string>
@@ -131,6 +132,12 @@
     <string name="route_via">via %1$s</string>
     <string name="route_no_traffic">senza traffico</string>
     <string name="route_need_routes">Per calcolare il percorso mancano le strade di %1$s (%2$s).</string>
+    <string name="route_need_roads">Per andare in un\'altra regione senza internet mancano le strade principali del Paese (%1$s).</string>
+    <string name="route_download_roads">Scarica strade principali</string>
+    <string name="map_roads_title">Strade principali del Paese</string>
+    <string name="map_roads_help">Per i percorsi tra regioni senza internet.</string>
+    <string name="map_roads_delete_question">Eliminare le strade principali del Paese?</string>
+    <string name="map_roads_delete_message">Senza internet non potrai più calcolare percorsi tra regioni.</string>
     <string name="route_download">Scarica strade</string>
     <string name="route_download_failed">Download non riuscito. Controlla internet e riprova.</string>
     <string name="route_other_state">Quel luogo è in %1$s. Senza internet, il percorso ha bisogno anche di quella mappa: scaricala o apri il luogo nella tua app di mappe.</string>
@@ -226,6 +233,8 @@
     <string name="speed_beep">Bip al superamento</string>
     <string name="speed_beep_help">Un bip quando il cartello diventa rosso e un altro ogni 5 secondi se vai ancora %1$s più veloce.</string>
     <string name="speed_beep_test">Prova il bip</string>
+    <string name="speed_beep_testing">Prova in corso…</string>
+    <string name="speed_beep_failed">Non abbiamo trovato un modo che si senta. Nulla è cambiato; inviaci una segnalazione.</string>
     <string name="speed_beep_path">Il bip suona tramite</string>
     <string name="speed_beep_path_help">Se con la radio di serie non lo senti, prova Navigazione.</string>
     <string name="speed_beep_quiet">Silenzia i bip ripetuti dopo</string>

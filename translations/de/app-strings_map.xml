@@ -27,6 +27,7 @@
     <string name="map_palette">Palette</string>
     <string name="map_palette_interface">Wie meine Oberfläche</string>
     <string name="map_palette_custom">Eigene Farbe</string>
+    <string name="map_palette_coast">Küste</string>
     <string name="map_route_flow">Route animieren</string>
     <string name="map_route_flow_help">Die Pfeile auf der Route fließen in deine Fahrtrichtung. Auf Bildschirmen mit wenig Speicher bleiben sie stehen.</string>
     <string name="map_cross">Querstraßen</string>
@@ -130,6 +131,12 @@
     <string name="route_via">über %1$s</string>
     <string name="route_no_traffic">ohne Verkehr</string>
     <string name="route_need_routes">Für die Route fehlen die Straßen von %1$s (%2$s).</string>
+    <string name="route_need_roads">Für Fahrten in ein anderes Bundesland ohne Internet fehlen die Fernstraßen des Landes (%1$s).</string>
+    <string name="route_download_roads">Fernstraßen laden</string>
+    <string name="map_roads_title">Fernstraßen des Landes</string>
+    <string name="map_roads_help">Für Routen zwischen Bundesländern ohne Internet.</string>
+    <string name="map_roads_delete_question">Fernstraßen des Landes löschen?</string>
+    <string name="map_roads_delete_message">Ohne Internet kannst du dann keine Routen zwischen Bundesländern mehr planen.</string>
     <string name="route_download">Straßen laden</string>
     <string name="route_download_failed">Download fehlgeschlagen. Prüfe dein Internet und versuch es noch mal.</string>
     <string name="route_other_state">Dieser Ort liegt in %1$s. Ohne Internet braucht die Route auch diese Karte: Lade sie herunter oder öffne den Ort in deiner Karten-App.</string>
@@ -225,6 +232,8 @@
     <string name="speed_beep">Piepen beim Überschreiten</string>
     <string name="speed_beep_help">Ein Piepton, wenn das Schild rot wird, und alle 5 Sekunden ein weiterer, wenn du noch %1$s schneller fährst.</string>
     <string name="speed_beep_test">Piepton testen</string>
+    <string name="speed_beep_testing">Wird getestet…</string>
+    <string name="speed_beep_failed">Wir haben keinen hörbaren Weg gefunden. Es wurde nichts geändert; schick uns einen Bericht.</string>
     <string name="speed_beep_path">Der Piepton kommt über</string>
     <string name="speed_beep_path_help">Wenn du ihn über das Werksradio nicht hörst, probier Navigation.</string>
     <string name="speed_beep_quiet">Wiederholte Pieptöne stummschalten nach</string>

@@ -1,8 +1,33 @@
 # Cambios
 
-Todos los cambios que nota quien usa LiteDash. Formato
+Todos los cambios que nota quien usa SHT Car. Formato
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones
 [SemVer](https://semver.org/lang/es/).
+
+## [1.16.0] - 2026-12-26
+
+### Integrado de LiteDash 1.14.23–1.15.3
+- **Taller OBD:** suma los PIDs de todas las centralitas del auto, no solo de la primera que responde.
+- **Consumo estimado:** «Tamaño del motor» en Taller → Adaptador usa rpm y presión de admisión cuando el auto no trae MAF ni gasto de combustible. También aprovecha el MAP que ya lee el modo Renault.
+- **Servicio por kilometraje:** recordatorios cada 5.000–15.000 km (o 3.000–10.000 millas), con distancia tomada del OBD o del GPS, «Recordarme después» y «Hecho».
+- **Distancia desde el borrado de códigos** en Sensores y Gráficas.
+- **Respaldo y restauración** de inicio, widgets, apariencia, fondos, diseños y ajustes de cada sección.
+- **Mover un widget a otra página** desde «Acomodar inicio».
+- **Volumen:** muestra el número y añade botón de silencio.
+- **App en ventana:** deja de tapar el inicio tras un fallo y no reintenta al encender.
+- **Seis Diseños nuevos** (Cenit, Mosaico, Aro, Malecón, Cabina y Horizonte), tonos por Diseño, ondas en el widget de Música, widget claro/oscuro, vista del auto con faros y paleta «Costa».
+- **Navegación:** viajes largos sin conexión, «Carreteras del país» (México, 8 MB), recálculo sin señal, menos memoria en rutas largas, carriles 3D estables y línea de ruta suave.
+- **Guía por voz:** ya no repite la indicación al entrar a una glorieta.
+- **Catálogo:** Nissan Qashqai 2010–2013 y compatibilidad con paquetes cerrados.
+- **Radio y Bluetooth:** mejoras para pantallas TopWay/NWD y aprendizaje de la ruta de sonido que funciona en cada pantalla.
+- **Radio HCN:** al reabrir la pieza se cancela cualquier búsqueda pendiente, para que no se quede en «Buscando emisora…».
+
+### Conservado de SHT Car
+- Paquete `com.sthlauncher.tv`, nombre e icono STH, actualizador y catálogo propios.
+- Radio HCN inmediata, VLinker, modo Renault KWP2000/EMS3132, AI Taller, registro de errores y música de cualquier app.
+
+### Nota
+- La versión salta a **1.16.0** para no chocar con las etiquetas `v1.15.x` que LiteDash publicó con los mismos números.
 
 ## [1.15.2] - 2026-12-21
 
@@ -42,6 +67,108 @@ Todos los cambios que nota quien usa LiteDash. Formato
 - Paquete `com.sthlauncher.tv`, nombre e icono SHT, actualizador y catálogo propios.
 - Radio HCN inmediata, VLinker, modo Renault KWP2000/EMS3132, AI Taller, registro de errores y
   música de cualquier app.
+## [1.14.39] - 2026-12-24
+
+### Cambiado
+- **Catálogo de autos:** los autos que ya conoces podrán llegar también en paquetes cerrados sin que cambie nada para ti: el que ya tienes sigue siendo el mismo (no pide actualizarse y conserva sus acabados) y un celular con una versión anterior de LiteDash Connect lo sigue pudiendo mandar.
+- Si la lista de autos nuevos no se puede leer por un momento, se usa la última que sí llegó.
+
+## [1.14.38] - 2026-12-24
+
+### Agregado
+- **Auto nuevo en el catálogo: Nissan Qashqai 2010–2013.** Está en Ajustes → Tu auto → Modelos → Nissan.
+
+### Cambiado
+- **Los autos nuevos del catálogo llegan en paquetes cerrados** que solo abre LiteDash. Para ti es igual: se bajan y se cambian como siempre, desde la pantalla o desde LiteDash Connect (1.3.0 o más nueva). La primera vez que bajas uno hace falta internet en la pantalla o en el celular; después se abre sin conexión. Los autos que ya tienes no cambian.
+
+## [1.14.37] - 2026-12-23
+
+### Cambiado
+- **Ícono de Bluetooth en la barra de arriba:** ahora también sale cuando tu celular está conectado al estéreo para música o llamadas (antes solo con audio saliendo de la pantalla a otro aparato). En estéreos cuyo Bluetooth va en un chip propio, Android no avisa y el ícono no puede salir.
+
+## [1.14.36] - 2026-12-23
+
+### Agregado
+- **Servicio por kilometraje:** en Ajustes → Tu auto → Recordatorios elige «Servicio cada» 5,000, 7,500, 10,000 o 15,000 km (o 3,000 a 10,000 millas) y LiteDash cuenta lo que recorres desde el último servicio; cuando toca, te avisa en el inicio, con «Recordarme después» y «Hecho». Con el escáner OBD conectado toma la distancia del auto (también cuenta lo que anduviste con LiteDash cerrada, si tu auto da ese dato); sin escáner usa el GPS mientras LiteDash está en pantalla, y puede contar de menos. El número se puede corregir a mano. Apagado de fábrica.
+- **Taller:** dato nuevo en Sensores y Gráficas, «Distancia desde que se borraron los códigos», en los autos que lo dan.
+
+### Cambiado
+- **Respaldo:** en pantallas sin el selector de archivos de Android (hasta Android 10), «Guardar respaldo» ahora lo deja en Descargas, donde sigue ahí aunque desinstales LiteDash; te pide el permiso de archivos y, si no lo das, lo guarda en la carpeta de LiteDash como antes. La tarjeta y la política de privacidad ahora dicen que el archivo no va cifrado y que lleva tus lugares guardados.
+
+## [1.14.35] - 2026-12-23
+
+### Agregado
+- **Respaldo de tus ajustes:** en Ajustes → Acerca de y ayuda → Respaldo, «Guardar respaldo» deja en un archivo tu inicio (widgets y páginas), tu apariencia, tus fondos, imágenes y diseños, y los ajustes de cada sección; «Restaurar» los regresa, en la misma pantalla o en otra. Sirve antes de reinstalar o para pasar todo a una pantalla nueva. No lleva lo que se baja (mapas, autos, idiomas) ni el enlace con tu celular; los ajustes del sonido de fábrica solo se restauran en la misma pantalla. Los widgets de otras apps hay que volver a ponerlos si reinstalaste.
+
+## [1.14.34] - 2026-12-23
+
+### Cambiado
+- **Reportes más útiles:** el reporte ahora dice qué pasó con el último pitido del límite de velocidad (por dónde sonó y, en pantallas con la radio de fábrica sonando, si la pantalla la soltó a tiempo y si se le devolvió), para encontrar por qué en algunas no se oye.
+
+## [1.14.33] - 2026-12-23
+
+### Arreglado
+- **Viajes largos en pantallas con poca memoria:** al ver entera una ruta que cruza estados muy grandes (por ejemplo Los Ángeles → Oklahoma City sin internet), LiteDash podía cerrarse en pantallas de 1 GB. El mapa de lejos ahora se dibuja con la memoria que hay: si un estado enorme no cabe completo, se ven sus vías más importantes.
+
+## [1.14.32] - 2026-12-23
+
+### Agregado
+- **Viajes largos sin internet:** con el mapa de tu estado y el del destino bajados, la ruta de uno a otro ya sale sin conexión, sin bajar los estados de en medio. Usa una descarga nueva, «Carreteras del país» (por ahora México, 8 MB): se te ofrece al pedir la primera ruta entre estados y está en Ajustes → Navegación → Sin conexión. Trae las carreteras principales, así que la ruta puede ser un poco más larga que la de internet; con internet se sigue usando la ruta en línea. En los estados de en medio el mapa se ve liso, con la línea de tu ruta.
+- **Recalcular a media carretera:** si te sales de la ruta entre un estado y otro y no hay señal, la ruta nueva sale de la carretera principal por la que vas.
+
+## [1.14.31] - 2026-12-22
+
+### Cambiado
+- **Reportes más útiles:** el reporte ahora dice qué cámaras tiene tu pantalla (las que enseña Android, las USB conectadas y sus apps de DVR o de vista 360), para preparar lo que viene de cámaras. LiteDash solo las cuenta: no abre ninguna cámara ni pide ese permiso. Con las estadísticas anónimas prendidas se manda el mismo resumen (cuántas hay y el nombre técnico de esas apps de fábrica).
+
+## [1.14.30] - 2026-12-22
+
+### Agregado
+- **Mover un widget a otra página:** en «Acomodar inicio», toca el widget y luego el botón nuevo «Mover a otra página»; arriba eliges a cuál página va (o «+» para ponerlo en una página nueva). Se acomoda en el primer lugar libre y, si no cabe con su tamaño, se hace más chico; si la página está llena, te lo dice.
+
+### Corregido
+- **Radio en pantallas NWD:** el widget de Radio ya muestra la estación cuando la radio de la pantalla está sonando aunque no hayas abierto su app; antes podía quedarse sin estación.
+
+## [1.14.29] - 2026-12-22
+
+### Corregido
+- **Widget «App en ventana»:** en las pantallas que dicen tener ventanas libres pero abren la app completa, la app ya no vuelve a taparlo todo cada vez que regresas al inicio. LiteDash regresa solo, el widget avisa que no se pudo y no lo intenta otra vez hasta que lo toques; si le pasa dos veces seguidas, tampoco lo intenta al encender el auto.
+
+## [1.14.28] - 2026-12-22
+
+### Corregido
+- **Guía por voz:** una indicación ya no se repite varias veces al entrar despacio a una glorieta o al esperar para dar vuelta (como «Toma la salida 2 en la glorieta» cuatro veces seguidas). Cada vuelta se dice una vez de lejos y una vez encima.
+
+## [1.14.27] - 2026-12-22
+
+### Cambiado
+- **Reportes de Música más útiles:** el reporte ahora dice qué tiene conectado el celular por Bluetooth (música, control y llamadas) y si cada aviso de la canción decía «sonando» o «en pausa». Sirve para entender los casos donde se ve la canción pero no se oye.
+
+## [1.14.26] - 2026-12-22
+
+### Arreglado
+- **Pantallas TopWay con Android Auto o CarPlay (ZLink):** dar play desde el volante con el método Bluetooth ya no le quita el sonido a lo que está sonando.
+
+### Cambiado
+- **Consumo estimado con «Tamaño del motor»:** su ayuda ya dice que es un estimado pensado para motores de gasolina, y en el Taller el dato se llama **«Flujo de aire (estimado)»** para que no se confunda con el de un sensor.
+
+## [1.14.25] - 2026-12-21
+
+### Cambiado
+- **Volumen con «Tecla de volumen»:** la barra y el widget ya muestran el número del volumen (antes solo + y −) y traen un botón de **silencio**, que aprieta la tecla de silenciar igual que tu pantalla.
+
+## [1.14.24] - 2026-12-21
+
+### Nuevo
+- **Consumo en autos sin sensor de flujo de aire.** Si tu auto no da el flujo de aire ni el gasto de gasolina, en Taller → Adaptador aparece **«Tamaño del motor»**: escribe sus litros y LiteDash estima el consumo (al momento y del viaje) con la presión de admisión. Es un estimado, pensado para motores de gasolina.
+
+## [1.14.23] - 2026-12-21
+
+### Arreglado
+- **Taller (OBD): faltaban datos en autos con más de una computadora.** Si la caja u otro módulo contestaba antes que el motor, LiteDash solo tomaba su lista y se quedaba con rpm, velocidad y temperatura. Ahora suma lo que ofrecen todas: vuelven presión de admisión, carga, acelerador, ajustes de mezcla y, si tu auto lo da, el consumo.
+
+### Cambiado
+- **Horas del motor en la barra de arriba:** al tocarlas sin el adaptador conectado, «Viajes y horas» abre ya con el horómetro y «Servicio hecho» a la vista.
 
 ## [1.14.22] - 2026-12-21
 

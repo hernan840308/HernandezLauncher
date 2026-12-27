@@ -3,6 +3,7 @@ package com.irvingguerra.litedash.feature.obd
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** El marco 21A2 del Sim321: régimen, agua, aire y batería con las escalas del XML DDT2000. */
@@ -45,6 +46,16 @@ class RenaultKwpTest {
         assertEquals(50.05f, parse21A8(tps)!!, 0.1f)
         val map = IntArray(20).apply { this[12] = 0x3C; this[13] = 0xA0 } // 15520 → ~100 kPa
         assertEquals(100f, parse21A1(map)!!, 0.5f)
+    }
+
+    @Test
+    fun estimatesAirFlowWithRenaultFrames() {
+        // Con el MAP de 21A1 y el régimen/aire de 21A2, el Symbol también puede estimar el flujo de aire.
+        val live = parse21A2(frame())!!
+        val map = IntArray(20).apply { this[12] = 0x3C; this[13] = 0xA0 }
+        val air = estimatedAirFlow(live.rpm, parse21A1(map), live.intake, liters = 1.6f)
+        assertNotNull(air)
+        assertTrue(air!! in 8f..13f)
     }
 
     @Test

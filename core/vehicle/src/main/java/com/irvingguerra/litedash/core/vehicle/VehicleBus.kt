@@ -27,6 +27,7 @@ object Signal {
     const val THROTTLE = "throttle"             // %
     const val RUN_TIME = "run_time"           // s
     const val DISTANCE_MIL = "distance_mil"       // km
+    const val DISTANCE_CLEARED = "distance_cleared"   // km desde que se borraron los códigos
     const val OIL = "oil_temp"                 // °C
     const val OIL_PRESSURE = "oil_pressure"    // kPa
     const val O2_PRE = "o2_pre"                // V (sonda anterior al catalizador)

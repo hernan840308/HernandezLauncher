@@ -90,6 +90,39 @@ class HeadingHold {
 /** Grados que el rumbo puede bailar sin que la vista gire ([steadyHeading]). */
 const val HEADING_DEADBAND_DEG = 4f
 
+/**
+ * El largo de la ruta [world] (sus puntos en el mundo, zoom 0) hasta cada punto: para avanzar parejo por ella aunque
+ * unos puntos vayan muy juntos y otros muy separados.
+ */
+internal class RoutePath(world: DoubleArray) {
+    private val upTo = DoubleArray(world.size / 2).also { d ->
+        for (i in 1 until d.size) d[i] = d[i - 1] + run {
+            val dx = world[2 * i] - world[2 * i - 2]
+            val dy = world[2 * i + 1] - world[2 * i - 1]
+            sqrt(dx * dx + dy * dy)
+        }
+    }
+
+    /** Lo que llevas de la ruta en [point] (punto + fracción hacia el siguiente). */
+    fun alongAt(point: Double): Double {
+        if (upTo.size < 2) return 0.0
+        val i = point.toInt().coerceIn(0, upTo.size - 2)
+        return upTo[i] + (upTo[i + 1] - upTo[i]) * (point - i).coerceIn(0.0, 1.0)
+    }
+
+    /** Lo contrario de [alongAt]. */
+    fun pointAt(along: Double): Double {
+        if (upTo.size < 2) return 0.0
+        val found = java.util.Arrays.binarySearch(upTo, along)
+        val i = (if (found >= 0) found else -found - 2).coerceIn(0, upTo.size - 2)
+        val span = upTo[i + 1] - upTo[i]
+        return if (span <= 0.0) i.toDouble() else i + ((along - upTo[i]) / span).coerceIn(0.0, 1.0)
+    }
+}
+
+/** ¿Lo recorrido avanzó ([alongM]) más o menos lo que se movió tu flecha ([movedM])? En una vuelta cerrada, algo más. */
+internal fun alongSlides(alongM: Double, movedM: Double): Boolean = abs(alongM) <= 2 * movedM + 10
+
 /** Distancia en km sobre la Tierra (haversine). */
 fun distanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val dLat = Math.toRadians(lat2 - lat1)

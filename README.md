@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-> **SHT Car (fork personal de LiteDash)** · **v1.15.0** · base **LiteDash 1.14.14**, **GPL-3.0**
+> **SHT Car (fork personal de LiteDash)** · **v1.16.0** · base **LiteDash 1.15.3**, **GPL-3.0**
 >
 > Launcher adaptado para la pantalla **Essgoo/Hiword 9" 1280×720, Android 15, MTK**, MCU
 > **CVD1810**, CAN Hiword Renault/Dacia y radio **HCN/Hengchen**. Se conservan todos los módulos y
@@ -70,7 +70,7 @@ agrandar o quitar widgets, o cámbialo todo de un toque con un Diseño.
 
 ## SHT Car: qué cambia respecto a LiteDash
 
-SHT Car no es una reimplementación: es el código de LiteDash 1.14.14 con cambios aislados.
+SHT Car no es una reimplementación: es el código de LiteDash 1.15.3 con cambios aislados.
 
 ### Identidad e instalación
 - Nombre visible **SHT Car**, icono **STH** y paquete instalado **`com.sthlauncher.tv`**.
@@ -107,29 +107,36 @@ SHT Car no es una reimplementación: es el código de LiteDash 1.14.14 con cambi
   canciones, álbumes y listas; si no comparte nada, ofrece abrirla.
 - Anterior/siguiente funcionan por la sesión, el receptor o las teclas del sistema.
 
-### Funciones nuevas traídas de LiteDash 1.14.14
+### Funciones nuevas traídas de LiteDash 1.14.14–1.15.3
 - **App en ventana:** Waze, Maps o cualquier app dentro de un widget del inicio (Android 10+ y ventanas libres).
-- **Widgets de otras apps** en el inicio, con vista previa y tamaño.
+- **Widgets de otras apps** en el inicio, con vista previa y tamaño; ahora también se pueden **mover a otra página**.
 - **Horómetro**, horas en la barra, hasta 3 **datos OBD en la barra** y **consumo del viaje**.
+- **Consumo estimado:** con «Tamaño del motor» en Taller → Adaptador, usando rpm y presión de admisión cuando el auto no trae MAF. El modo Renault ya publica MAP, así que puede aprovecharlo.
+- **OBD multi-centralita:** suma los PIDs de todas las computadoras del auto, no solo de la primera que responde.
+- **Servicio por kilometraje:** recordatorios cada 5.000–15.000 km con distancia del OBD o del GPS, y **distancia desde el borrado de códigos**.
+- **Respaldo y restauración** de inicio, widgets, apariencia, fondos, diseños y ajustes de cada sección.
 - **Puertas abiertas** en pantallas HCN con CarInfo.
 - **Columnas del cajón**, **insignias de notificaciones**, **pantalla siempre encendida** y **regreso automático al inicio**.
-- **Carriles**, **calles que cruzan**, **radares sin ruta**, mapa sin temblor y mejoras de navegación.
-- **Catálogo de 28 autos**, incluido el Jeep Patriot, Wrangler, Audi A3, Corolla, SEAT León, Dodge Journey y el Trineo.
+- **Carriles 3D estables**, línea de ruta suave, **calles que cruzan**, **radares sin ruta**, guía por voz sin glorietas repetidas y **viajes largos sin conexión**.
+- **Doce Diseños** con tonos, ondas en el widget de Música, widget claro/oscuro, vista del auto con faros y paleta «Costa».
+- **Volumen:** número visible y botón de silencio.
+- **Catálogo de 28 autos** servido desde este repositorio, incluido el Jeep Patriot, Wrangler, Audi A3, Corolla, SEAT León, Dodge Journey y el Trineo. El código también admite el Nissan Qashqai 2010–2013 y los paquetes cerrados del catálogo original; estos últimos solo se abren con el módulo oficial, que no forma parte de este fork.
 
 ## Qué trae
 
 | | |
 | --- | --- |
-| **Navegación sin conexión** | Baja tu estado o región, o una zona, y busca, traza tu ruta y síguela vuelta por vuelta con tu auto en 3D: ruta azul, edificios en 3D y tu música junto al mapa. Sin internet, sin claves de API ni cuentas. Mapas de OpenStreetMap de 82 países, por estado o región ([pide el tuyo](https://github.com/IrvingGuerra/litedash/issues) o desde la app). Si no bajaste el mapa, la ruta puede trazarse en línea. |
-| **Escáner OBD2** (Taller) | Adaptador ELM327/VLinker por Bluetooth, BLE, Wi‑Fi o USB. Salud del auto, códigos, monitores, gráficas, 0 a 100 y viajes. En el Symbol usa **Renault KWP2000** (rpm, agua, aire, batería). |
+| **Navegación sin conexión** | Baja tu estado o región, o una zona, y busca, traza tu ruta y síguela vuelta por vuelta con tu auto en 3D: ruta azul, edificios en 3D y tu música junto al mapa. Sin internet, sin claves de API ni cuentas. Mapas de OpenStreetMap de 82 países, por estado o región ([pide el tuyo](https://github.com/IrvingGuerra/litedash/issues) o desde la app). Los viajes largos entre estados ya salen sin conexión y, si te sales de la ruta, se recalcula con las carreteras principales. |
+| **Escáner OBD2** (Taller) | Adaptador ELM327/VLinker por Bluetooth, BLE, Wi‑Fi o USB. Salud del auto, códigos, monitores, gráficas, 0 a 100 y viajes. Suma los datos de todas las centralitas y estima el consumo con el tamaño del motor si el auto no trae MAF. En el Symbol usa **Renault KWP2000** (rpm, agua, aire, batería, O2, MAP y TPS). |
 | **Presión de llantas (TPMS)** | Kits con receptor USB, sensores Bluetooth comunes o la presión de fábrica por OBD en algunos autos. Avisos de presión baja, fuga, calor y pila. |
 | **Radio FM de tu pantalla** | Controla la radio de fábrica (TopWay, NWD, Hengchen) desde su widget. En la HCN muestra “Buscando emisora…” al instante, relee el CAN/volante y el play abre la radio. |
 | **Música** | Reproductor USB propio, Bluetooth y **cualquier app** (Spotify, YouTube, Snaptube…). Muestra la canción en vivo, anterior/siguiente y la cola/biblioteca de la app. |
 | **Mapa** | Tu posición en vivo, plano o en 3D aunque no lleves ruta, con brújula y el nombre de la calle bajo tu flecha; en vez de la flecha, tu auto. De fondo en tu inicio, y Waze o Google Maps a un toque. |
 | **Velocímetros y medidores** | Por OBD o GPS: esfera, aguja, digital, barra o degradado; tacómetro, temperatura, gasolina, batería, turbo. |
 | **Tu auto en 3D** | Catálogo de 28 modelos, del color que quieras, con giro de 360°; si quieres, gira solo en tu inicio. |
-| **Diseños** | Seis estilos completos (Grafito, Nube, Pista, Ruta, Neón y Esmeralda) que ponen acomodo, colores y una foto de fondo de día y otra de noche de un toque, con «Deshacer». Guarda tu inicio como **Diseño tuyo**, con su nombre, y vuelve a él cuando quieras. |
-| **Tu inicio** | Widgets que se mueven y crecen, **App en ventana** (Waze/Maps dentro del inicio), **widgets de otras apps**, 5 páginas, tarjetas de vidrio/esmeriladas, plantillas, barra y cajón configurables, mandos al volante, día/noche y pantalla dividida. |
+| **Diseños** | Doce estilos completos (Grafito, Nube, Pista, Ruta, Neón, Esmeralda, Cenit, Mosaico, Aro, Malecón, Cabina y Horizonte) que ponen acomodo, colores, tonos y una foto de fondo de día y otra de noche de un toque, con «Deshacer». Guarda tu inicio como **Diseño tuyo**, con su nombre, y vuelve a él cuando quieras. |
+| **Tu inicio** | Widgets que se mueven, crecen y **se pasan a otra página**; **App en ventana** (Waze/Maps dentro del inicio), **widgets de otras apps**, 5 páginas, tarjetas de vidrio/esmeriladas, plantillas, barra y cajón configurables, mandos al volante, día/noche y pantalla dividida. |
+| **Servicio y respaldo** | Recordatorio de servicio por kilometraje, distancia desde el borrado de códigos y **respaldo/restauración** de todos tus ajustes en un archivo. |
 | **23 idiomas** | Español e inglés incluidos y 21 más que se descargan desde la app. |
 | **Android Auto y CarPlay** | Zlink, AutoKit, CarLink u Open Headunit a un toque. |
 | **AI Taller** | Guarda cada lectura OBD y la sube a `https://obd.yoyque.uk` con cola local y reintentos. Panel con salud, DTC, gráficas, historial y análisis Claude + DeepSeek. Incluye registro de errores del launcher. |
@@ -150,7 +157,7 @@ account. See the [comparison with other car launchers](https://litedash.dev/en/c
 ## Instalar / Install
 
 1. Descarga el APK de [Releases de SHT Car](https://github.com/hernan840308/HernandezLauncher/releases/latest)
-   (`litedash-1.15.0.apk` o `litedash.apk`). El paquete instalado es **`com.sthlauncher.tv`** y se
+   (`litedash-1.16.0.apk` o `litedash.apk`). El paquete instalado es **`com.sthlauncher.tv`** y se
    actualiza desde **Ajustes → Acerca de y ayuda → Acerca de**, buscando en este repositorio.
 2. Ábrelo y toca **Hazlo tu inicio**. En la pantalla Essgoo/Hiword también está en Ajustes →
    Aplicaciones → Pantalla de inicio, o en el menú del fabricante para elegir el launcher.
@@ -192,7 +199,7 @@ cajas CAN son de lo más útil.
 
 ## Licencia / License
 
-Código bajo [GPL-3.0](LICENSE). **SHT Car** es un fork de LiteDash 1.14.14: conserva la licencia,
+Código bajo [GPL-3.0](LICENSE). **SHT Car** es un fork de LiteDash 1.15.3: conserva la licencia,
 los avisos de copyright y la atribución al proyecto original. El nombre y el logo de LiteDash no están
 incluidos en esa licencia; el nombre e icono STH son propios de este fork. *The LiteDash name and logo are not covered by the
 code license.*

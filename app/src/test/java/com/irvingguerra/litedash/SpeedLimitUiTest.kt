@@ -221,4 +221,47 @@ class SpeedLimitUiTest {
         // Ya la había soltado al acabar el primer tono (se oyó): cero espera, sin segundo pitido.
         assertEquals(0L, leftWithin(capMs = 300, pollMs = 10) { false })
     }
+
+    /** #134, reporte C82622: el reporte dice qué pasó con el último pitido (antes no dejaba rastro). */
+    @Test
+    fun issue134_reportC82622_theReportSaysWhatTheLastBeepDid() {
+        val plain = BeepTrace(BeepPath.MUSIC, 1_000)
+        assertEquals("Pitido: último hace 4 s, como música", plain.describe(5_000))
+        // NWD con otra fuente: se dice la fuente y nada más (no se esperó).
+        val idle = BeepTrace(BeepPath.NAVIGATION, 0).apply { nwd = true; before = 0 }
+        assertEquals("Pitido: último hace 0 s, como navegación; NWD, fuente antes=0", idle.describe(900))
+        val radio = BeepTrace(BeepPath.MUSIC, 0).apply {
+            nwd = true; before = 4; afterTone = 4; afterWait = 0; leftMs = 300; second = true
+            checks += "1000 ms: fuente 0"; gaveBackMs = 1_000
+        }
+        assertEquals(
+            "Pitido: último hace 2 s, como música; NWD, fuente antes=4, al acabar el tono=4; soltó la radio a los 300 ms (fuente 0); " +
+                "segundo pitido=sí; después: 1000 ms: fuente 0; radio devuelta=a los 1000 ms",
+            radio.describe(2_000),
+        )
+        val stuck = BeepTrace(BeepPath.MUSIC, 0).apply { nwd = true; before = 4; afterTone = 4; afterWait = 4; leftMs = BeepTrace.NEVER }
+        assertTrue(stuck.describe(0).contains("no soltó la radio en 1500 ms; segundo pitido=no; radio devuelta=no"))
+    }
+
+    // #134 (43BF29, 78E675, C82622, 484385): se prueba primero lo de ahora, luego más espera y al final el otro camino.
+    @Test
+    fun issue134_waysAreTriedFromTheCurrentOne() {
+        val now = BeepWay(BeepPath.MUSIC, 0)
+        assertEquals(
+            listOf(now, BeepWay(BeepPath.MUSIC, 600), BeepWay(BeepPath.MUSIC, 1_200), BeepWay(BeepPath.NAVIGATION, 0), BeepWay(BeepPath.NAVIGATION, 600), BeepWay(BeepPath.NAVIGATION, 1_200)),
+            beepWays(now, radio = true),
+        )
+        // Sin la radio sonando, los dos caminos y nada más; lo aprendido de la espera no se pierde.
+        assertEquals(listOf(now, BeepWay(BeepPath.NAVIGATION, 0)), beepWays(now, radio = false))
+        val learned = BeepWay(BeepPath.NAVIGATION, 600)
+        assertEquals(listOf(learned, BeepWay(BeepPath.MUSIC, 600)), beepWays(learned, radio = false))
+        assertEquals(learned, beepWays(learned, radio = true).first())
+        assertEquals(6, beepWays(learned, radio = true).size)
+    }
+
+    @Test
+    fun issue134_theReportSaysTheLearnedWait() {
+        val t = BeepTrace(BeepPath.MUSIC, 0, marginMs = 600).apply { nwd = true; before = 4; afterTone = 0; afterWait = 0; leftMs = 0; second = true }
+        assertTrue(t.describe(1_000).contains("segundo pitido=sí (espera aprendida: 600 ms)"))
+    }
 }

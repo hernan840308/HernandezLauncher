@@ -26,6 +26,7 @@
     <string name="map_palette">Bảng màu</string>
     <string name="map_palette_interface">Giống giao diện của tôi</string>
     <string name="map_palette_custom">Màu riêng</string>
+    <string name="map_palette_coast">Bờ biển</string>
     <string name="map_route_flow">Tạo chuyển động cho tuyến đường</string>
     <string name="map_route_flow_help">Các mũi tên trên tuyến đường chạy về hướng bạn đi. Trên màn hình ít bộ nhớ, chúng đứng yên.</string>
     <string name="map_cross">Đường cắt ngang</string>
@@ -129,6 +130,12 @@
     <string name="route_via">qua %1$s</string>
     <string name="route_no_traffic">chưa tính kẹt xe</string>
     <string name="route_need_routes">Để lập lộ trình, cần tải đường phố của %1$s (%2$s).</string>
+    <string name="route_need_roads">Để đi sang tỉnh khác khi không có internet, cần tải đường chính của cả nước (%1$s).</string>
+    <string name="route_download_roads">Tải đường chính</string>
+    <string name="map_roads_title">Đường chính cả nước</string>
+    <string name="map_roads_help">Để lập lộ trình giữa các tỉnh khi không có internet.</string>
+    <string name="map_roads_delete_question">Xóa đường chính cả nước?</string>
+    <string name="map_roads_delete_message">Khi không có internet, bạn sẽ không lập được lộ trình giữa các tỉnh nữa.</string>
     <string name="route_download">Tải đường phố</string>
     <string name="route_download_failed">Không tải được. Hãy kiểm tra internet và thử lại.</string>
     <string name="route_other_state">Nơi đó thuộc %1$s. Khi không có internet, lộ trình cũng cần bản đồ đó: hãy tải về hoặc mở nơi đó trong ứng dụng bản đồ của bạn.</string>
@@ -223,6 +230,8 @@
     <string name="speed_beep">Kêu bíp khi vượt</string>
     <string name="speed_beep_help">Một tiếng bíp khi biển báo chuyển đỏ, và thêm mỗi 5 giây nếu bạn chạy nhanh thêm %1$s nữa.</string>
     <string name="speed_beep_test">Thử tiếng bíp</string>
+    <string name="speed_beep_testing">Đang thử…</string>
+    <string name="speed_beep_failed">Chưa tìm được cách nào nghe được. Không có gì thay đổi; hãy gửi báo cáo cho chúng tôi.</string>
     <string name="speed_beep_path">Tiếng bíp phát qua</string>
     <string name="speed_beep_path_help">Nếu không nghe thấy khi bật radio zin, hãy thử Dẫn đường.</string>
     <string name="speed_beep_quiet">Tắt tiếng bíp lặp lại sau</string>

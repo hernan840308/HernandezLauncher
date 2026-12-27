@@ -26,6 +26,7 @@
     <string name="map_palette">Palet</string>
     <string name="map_palette_interface">Seperti antarmuka saya</string>
     <string name="map_palette_custom">Warna sendiri</string>
+    <string name="map_palette_coast">Pantai</string>
     <string name="map_route_flow">Animasikan rute</string>
     <string name="map_route_flow_help">Panah pada rute mengalir ke arah tujuan Anda. Di layar dengan memori kecil, panah tetap diam.</string>
     <string name="map_cross">Jalan yang dilintasi</string>
@@ -129,6 +130,12 @@
     <string name="route_via">lewat %1$s</string>
     <string name="route_no_traffic">tanpa lalu lintas</string>
     <string name="route_need_routes">Untuk membuat rute, jalan di %1$s belum ada (%2$s).</string>
+    <string name="route_need_roads">Untuk pergi ke provinsi lain tanpa internet, jalan utama negara ini belum ada (%1$s).</string>
+    <string name="route_download_roads">Unduh jalan utama</string>
+    <string name="map_roads_title">Jalan utama negara</string>
+    <string name="map_roads_help">Untuk rute antarprovinsi tanpa internet.</string>
+    <string name="map_roads_delete_question">Hapus jalan utama negara?</string>
+    <string name="map_roads_delete_message">Tanpa internet, Anda tidak bisa lagi membuat rute antarprovinsi.</string>
     <string name="route_download">Unduh jalan</string>
     <string name="route_download_failed">Gagal mengunduh. Periksa internet Anda dan coba lagi.</string>
     <string name="route_other_state">Tempat itu ada di %1$s. Tanpa internet, rute juga butuh peta itu: unduh atau buka tempatnya di aplikasi peta Anda.</string>
@@ -223,6 +230,8 @@
     <string name="speed_beep">Bunyi saat melebihi batas</string>
     <string name="speed_beep_help">Satu bunyi saat rambu menjadi merah, dan lagi setiap 5 detik jika kamu melaju %1$s lebih cepat lagi.</string>
     <string name="speed_beep_test">Coba bunyi bip</string>
+    <string name="speed_beep_testing">Menguji…</string>
+    <string name="speed_beep_failed">Kami tidak menemukan cara yang terdengar. Tidak ada yang diubah; kirimkan laporan kepada kami.</string>
     <string name="speed_beep_path">Bunyi bip lewat</string>
     <string name="speed_beep_path_help">Jika tidak terdengar saat radio bawaan menyala, coba Navigasi.</string>
     <string name="speed_beep_quiet">Bisukan bip berulang setelah</string>

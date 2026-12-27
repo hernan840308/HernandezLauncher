@@ -8,6 +8,10 @@ import android.content.IntentFilter
 import android.database.ContentObserver
 import android.location.LocationManager
 import android.media.AudioDeviceCallback
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.ConnectivityManager
@@ -106,7 +110,8 @@ private fun Context.listen(receiver: BroadcastReceiver, action: String) =
 /**
  * Volumen de la música en la barra: un solo botón (bocina con el nivel). Al tocarlo flota su barra
  * hacia arriba (+ barra −; a un lado en la barra lateral) y se cierra sola a los [VOLUME_OPEN_MS] sin
- * tocarla o al tocar fuera. Con el volumen por tecla ([SystemVolume.byKey]) solo + y −.
+ * tocarla o al tocar fuera. Con el volumen por tecla ([SystemVolume.byKey]) la barra no se arrastra y solo sale si hay
+ * un nivel que enseñar; con «Tecla de volumen» elegida hay además botón de silencio.
  */
 @Composable
 fun Volume(buttonSize: Dp, vertical: Boolean = false) {
@@ -206,6 +211,8 @@ fun Volume(buttonSize: Dp, vertical: Boolean = false) {
                     OnSolid { Label(level.toString(), Typography.subtitle, maxLines = 1, modifier = Modifier.padding(vertical = 4.dp)) }
                 }
                 IconButton(Icons.minus, { adjust(AudioManager.ADJUST_LOWER) }, size = 48.dp)
+                // Con «Tecla de volumen» no se puede arrastrar a cero: el silencio va con su tecla (#136).
+                if (volume.chosenKey) IconButton(Icons.mute, { adjust(AudioManager.ADJUST_TOGGLE_MUTE) }, size = 48.dp, label = stringResource(R.string.wheel_mute))
             }
         }
     }
@@ -214,7 +221,7 @@ fun Volume(buttonSize: Dp, vertical: Boolean = false) {
 /**
  * El nivel de la música, con el mismo cálculo para la barra y el widget (cada uno tiene el suyo y escucha por su
  * cuenta). Escucha los cambios del sistema solo mientras el inicio se ve; con el volumen por tecla
- * ([SystemVolume.byKey]) no hay barra.
+ * ([SystemVolume.byKey]) la barra solo se ve (y solo si hay un nivel que enseñar).
  */
 @Stable
 private class VolumeLevel(context: Context) {
@@ -230,8 +237,24 @@ private class VolumeLevel(context: Context) {
     /** Lo que se enseña: el del MCU si se sabe, si no el de Android. */
     val shown: Int get() = mcu?.level ?: level
     val shownMax: Int get() = mcu?.max ?: max
-    /** Hay un nivel que enseñar (por tecla solo si el MCU lo dice). */
-    val known: Boolean get() = !fixed || mcu != null
+    /** Por tecla porque el usuario lo eligió y Android sí lleva un nivel: se enseña (solo se ve) ([showsAndroidLevel]). */
+    var androidLevel by mutableStateOf(false)
+        private set
+    /** El usuario eligió «Tecla de volumen»: además de + y − hay botón de silencio (#136). */
+    var chosenKey by mutableStateOf(false)
+        private set
+
+    /** Vuelve a decidir cómo se ve, con lo elegido y la familia que ya se sepa. */
+    fun decide(byKey: Boolean) {
+        val choice = VolumeKeys.chosen(app)
+        fixed = byKey
+        nwd = SystemVolume.nwdNow()
+        chosenKey = choice == VolumeKeys.KEY
+        androidLevel = showsAndroidLevel(choice, audio.isVolumeFixed, nwd)
+        refresh()
+    }
+    /** Hay un nivel que enseñar (por tecla solo si el MCU lo dice o si el de Android sigue a la tecla). */
+    val known: Boolean get() = !fixed || mcu != null || androidLevel
 
     private val main = Handler(Looper.getMainLooper())
     private val reread = Runnable { refresh() }
@@ -267,6 +290,8 @@ private fun rememberVolumeLevel(): VolumeLevel {
             override fun onReceive(c: Context, i: Intent) = volume.refresh()
         }
         context.listen(receiver, VOLUME_CHANGED)
+        // Silenciar no mueve el nivel: Android lo avisa aparte.
+        context.listen(receiver, MUTE_CHANGED)
         // NWD: su MCU avisa por sus propios avisos (de otras apps: por eso este registro va exportado) y anota el nivel
         // en los ajustes del sistema.
         val nwd = volume.nwd
@@ -284,16 +309,14 @@ private fun rememberVolumeLevel(): VolumeLevel {
             if (observer != null) context.contentResolver.unregisterContentObserver(observer)
         }
     }
-    // Por tecla (volumen fijo o pantalla NWD): solo + y −, sin barra ni número. La familia de la pantalla se busca
+    // Por tecla (elegida, volumen fijo o pantalla NWD): + y −; barra y número solo si hay un nivel que enseñar. La familia de la pantalla se busca
     // una vez y fuera del hilo principal; mientras, lo que ya se sepa.
     val fixed by produceState(SystemVolume.byKeyNow(context), VolumeKeys.version) {
         value = withContext(Dispatchers.IO) { SystemVolume.byKey(context) }
+        // La familia ya se sabe: con «Tecla» elegida el valor no cambia y el efecto de abajo no volvería a correr.
+        volume.decide(value)
     }
-    LaunchedEffect(fixed) {
-        volume.fixed = fixed
-        volume.nwd = SystemVolume.nwdNow()
-        volume.refresh()
-    }
+    LaunchedEffect(fixed, VolumeKeys.version) { volume.decide(fixed) }
     return volume
 }
 
@@ -336,12 +359,16 @@ fun VolumeTile(data: String, editing: Boolean) {
             // El del MCU solo se ve: no se arrastra.
             val drag = !editing && !volume.fixed
             val buttonSize = minOf(44.dp, if (horizontal) innerH else innerW)
+            // Con «Tecla de volumen» no se puede arrastrar a cero: el silencio va con su tecla, si cabe junto a + y − (#136).
+            val showMute = volume.chosenKey && showButtons && (if (horizontal) innerW else innerH) >= MUTE_FITS
+            val mute = stringResource(R.string.wheel_mute)
             Box(Modifier.fillMaxSize().padding(pad)) {
                 if (horizontal) Row(
                     Modifier.fillMaxSize(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 ) {
+                    if (showMute) IconButton(Icons.mute, { volume.adjust(AudioManager.ADJUST_TOGGLE_MUTE) }, size = buttonSize, label = mute)
                     if (showButtons) IconButton(Icons.minus, { volume.adjust(AudioManager.ADJUST_LOWER) }, size = buttonSize, label = down)
                     if (showNumber && number == WidgetFlags.NUMBER_START) Label(level.toString(), Typography.subtitle, maxLines = 1)
                     if (showBar) VolumeBar(
@@ -363,6 +390,7 @@ fun VolumeTile(data: String, editing: Boolean) {
                     )
                     if (showNumber && number == WidgetFlags.NUMBER_START) Label(level.toString(), Typography.subtitle, maxLines = 1)
                     if (showButtons) IconButton(Icons.minus, { volume.adjust(AudioManager.ADJUST_LOWER) }, size = buttonSize, label = down)
+                    if (showMute) IconButton(Icons.mute, { volume.adjust(AudioManager.ADJUST_TOGGLE_MUTE) }, size = buttonSize, label = mute)
                 }
             }
         }
@@ -667,6 +695,14 @@ object VolumeKeys {
     fun changed() { version++ }
 }
 
+/**
+ * Con «Tecla de volumen» elegida a mano, ¿se enseña el nivel de Android? Sí, salvo donde Android no lleva nivel
+ * (volumen fijo) o lo lleva el MCU (NWD): en esas pantallas la tecla mueve el sonido y también el número de Android
+ * (#136: la perilla lo mueve), así que el número dice la verdad aunque no se pueda arrastrar.
+ */
+internal fun showsAndroidLevel(choice: Int, volumeFixed: Boolean, nwd: Boolean): Boolean =
+    choice == VolumeKeys.KEY && !volumeFixed && !nwd
+
 /** ¿Por tecla? Lo elegido manda; en Automático, por tecla con el volumen fijo para Android o en pantallas NWD. */
 internal fun volumeByKey(choice: Int, fixed: Boolean, nwd: Boolean): Boolean = when (choice) {
     VolumeKeys.KEY -> true
@@ -674,8 +710,12 @@ internal fun volumeByKey(choice: Int, fixed: Boolean, nwd: Boolean): Boolean = w
     else -> fixed || nwd
 }
 
+/** Lo que debe medir el widget Volumen (a lo largo) para que quepa el botón de silencio junto a + y −. */
+private val MUTE_FITS = 200.dp
+
 /** El sistema lo manda al cambiar cualquier volumen; no está en el SDK público. */
 private const val VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
+private const val MUTE_CHANGED = "android.media.STREAM_MUTE_CHANGED_ACTION"
 /** Cuándo volver a leer el volumen del MCU tras apretar + o −. */
 private val MCU_REREAD_MS = longArrayOf(60, 250, 600)
 
@@ -706,10 +746,42 @@ internal data class McuVolume(val level: Int, val max: Int) {
 }
 
 /**
- * Wi-Fi o datos, audio Bluetooth conectado y ubicación encendida, en la barra de arriba.
- * Escucha al sistema solo mientras se ve (nada de revisar cada rato) y sin
- * permisos: el Bluetooth se nota por el audio conectado (tu celular, el estéreo).
+ * Wi-Fi o datos, Bluetooth con un aparato conectado y ubicación encendida, en la barra de arriba.
+ * Escucha al sistema solo mientras se ve (nada de revisar cada rato) y sin pedir permisos: el Bluetooth se nota
+ * por el audio conectado o porque el Bluetooth de Android tiene un celular enlazado ([bluetoothLinked]).
  */
+/**
+ * Los perfiles que cuentan como «hay un aparato conectado»: música y llamadas, de los dos lados. 11 (recibir la música
+ * del celular) y 16 (llamadas del celular) son los del estéreo y no están en el SDK público.
+ */
+private val BT_LINK_PROFILES = intArrayOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET, 11, 16)
+
+/** Los avisos de Android cuando se conecta o se va un aparato de esos perfiles, o se apaga el Bluetooth. */
+private val BT_LINK_ACTIONS = arrayOf(
+    BluetoothAdapter.ACTION_STATE_CHANGED,
+    BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED,
+    "android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED",
+    "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED",
+    "android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED",
+    "android.bluetooth.headsetclient.profile.action.CONNECTION_STATE_CHANGED",
+)
+
+/** Con el Bluetooth prendido, si alguno de los perfiles está conectado. [states] = el estado de cada uno; null = no se pudo leer. */
+internal fun bluetoothLinked(enabled: Boolean, states: List<Int?>): Boolean =
+    enabled && states.any { it == BluetoothProfile.STATE_CONNECTED }
+
+/**
+ * El Bluetooth de Android tiene un aparato conectado. Sin el permiso de aparatos cercanos (Android 12+) o con el
+ * Bluetooth en un chip propio del estéreo, Android no lo dice: false, como antes.
+ */
+@SuppressLint("MissingPermission") // sin el permiso solo no se sabe (runCatching): no se pide aquí
+private fun bluetoothLinked(adapter: BluetoothAdapter?): Boolean {
+    adapter ?: return false
+    return runCatching {
+        bluetoothLinked(adapter.isEnabled, BT_LINK_PROFILES.map { runCatching { adapter.getProfileConnectionState(it) }.getOrNull() })
+    }.getOrDefault(false)
+}
+
 @Composable
 fun StatusIcons() {
     val c = LocalColors.current
@@ -747,11 +819,18 @@ fun StatusIcons() {
         check()
 
         val audio = context.getSystemService(AudioManager::class.java)
+        val adapter = runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter }.getOrNull()
         fun checkAudio() {
-            bluetooth = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            val sound = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
                 it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
             }
+            // En un estéreo el celular es quien manda el sonido: no sale como salida de audio (D#143).
+            bluetooth = sound || bluetoothLinked(adapter)
         }
+        val linkReceiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) = checkAudio()
+        }
+        if (adapter != null) BT_LINK_ACTIONS.forEach { context.listen(linkReceiver, it) }
         val audioCallback = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = checkAudio()
             override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = checkAudio()
@@ -773,6 +852,7 @@ fun StatusIcons() {
         onStopOrDispose {
             runCatching { connectivity.unregisterNetworkCallback(netCallback) }
             audio.unregisterAudioDeviceCallback(audioCallback)
+            if (adapter != null) runCatching { context.unregisterReceiver(linkReceiver) }
             context.unregisterReceiver(locationReceiver)
         }
     }

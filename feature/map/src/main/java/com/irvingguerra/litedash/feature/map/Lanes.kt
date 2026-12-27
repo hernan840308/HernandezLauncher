@@ -131,6 +131,11 @@ class RouteLanes private constructor(private val startsM: DoubleArray, private v
 
     internal fun scaled(k: Double) = if (counts.isEmpty() || k == 1.0) this else RouteLanes(DoubleArray(startsM.size) { startsM[it] * k }, counts)
 
+    /** Estos carriles y, desde [atM] metros, los de [next] (una ruta detrás de otra). */
+    internal fun then(next: RouteLanes, atM: Double): RouteLanes =
+        of((if (counts.isEmpty()) doubleArrayOf(0.0) else startsM) + (if (next.counts.isEmpty()) doubleArrayOf(atM) else DoubleArray(next.startsM.size) { next.startsM[it] + atM }),
+            (if (counts.isEmpty()) intArrayOf(1) else counts) + (if (next.counts.isEmpty()) intArrayOf(1) else next.counts))
+
     companion object {
         val NONE = RouteLanes(DoubleArray(0), IntArray(0))
 
@@ -175,6 +180,9 @@ class LaneLayout(private val lanes: RouteLanes, private val atM: DoubleArray, pr
         val mid = g.count / 2
         (0 until g.count).filter { g.isGood(it) }.minByOrNull { kotlin.math.abs(it - mid) }
     }
+
+    /** A cuántos metros de la salida está el punto [point] de la ruta. */
+    fun meters(point: Int): Double = if (atM.isEmpty()) 0.0 else atM[point.coerceIn(0, atM.size - 1)]
 
     /** Del punto [point]: cuántos carriles (bits 8+) y en cuál vas (bits 0–7); 0 = menos de 2, sin rayas. */
     fun pack(point: Int): Int {

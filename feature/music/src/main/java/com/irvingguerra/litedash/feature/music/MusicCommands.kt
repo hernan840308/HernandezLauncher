@@ -87,6 +87,9 @@ internal fun MusicRepository.play(lens: Lens, onIdle: () -> Unit = {}) {
     if (silent) {
         // Nada por dónde darle play: la música se pone desde el celular. Solo que la pantalla deje pasar su sonido.
         trace("play $pkg: sin receptor, sesión ni servicio (se controla desde el celular)")
+        if (blindPlayYields(bluetoothKind.family, musicActive(), SystemClock.elapsedRealtime() - askedAt)) {
+            return trace("play $pkg: Android ya suena, no se pide la entrada")
+        }
         return calibrateBluetooth()
     }
     if (plan.route.isEmpty()) return onIdle()
@@ -101,6 +104,7 @@ internal fun MusicRepository.play(lens: Lens, onIdle: () -> Unit = {}) {
         }
         return
     }
+    val sounding = !radioLens && musicActive()
     if (!radioLens) quietRadio(pkg)
     if (plan.wake && pkg != null) lens.starting = appLabel(pkg)
     val via = deliver(pkg, lens, Command.PLAY, plan.route)
@@ -119,7 +123,12 @@ internal fun MusicRepository.play(lens: Lens, onIdle: () -> Unit = {}) {
         radioClaimedAt = SystemClock.elapsedRealtime()
     } else {
         if (via == Channel.SESSION || plan.wake) watchPlay(pkg)
-        if (playsBluetooth(sourceOf(pkg), standIn = mode == MusicMode.BLUETOOTH && pkg in BluetoothAvrcp.ANDROID_PACKAGES)) calibrateBluetooth()
+        val standIn = mode == MusicMode.BLUETOOTH && pkg in BluetoothAvrcp.ANDROID_PACKAGES
+        if (standIn && sessionPlayYields(bluetoothKind.family, sounding, heardWithoutInput)) {
+            trace("play $pkg: ya se oye por Android, no se pide la entrada")
+        } else if (playsBluetooth(sourceOf(pkg), standIn)) {
+            calibrateBluetooth()
+        }
     }
     // La radio por su perfil o abriéndola tiene su propia confirmación.
     if (plan.wake && via != Channel.PROFILE && via != Channel.OPEN) armWake(lens, pkg, opensAfterWake(plan, via, sourceOf(pkg)))
@@ -152,6 +161,7 @@ internal fun MusicRepository.pause(lens: Lens) {
             silent = silentFor(pkg, lens),
         ),
     )
+    if (!radioLens && pkg in BluetoothAvrcp.ANDROID_PACKAGES) heardWithoutInput = btApplied == null && musicActive()
     val via = deliver(pkg, lens, Command.PAUSE, plan.route)
     if (pkg != null && !isOwn(pkg) && (via == Channel.RECEIVER || via == Channel.SESSION_KEY || via == Channel.SYSTEM)) lens.assume(pkg, false)
     // La radio le había quitado la salida al Bluetooth de la pantalla: con el método Bluetooth, se le regresa.

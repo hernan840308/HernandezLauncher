@@ -27,6 +27,7 @@
     <string name="map_palette">Palett</string>
     <string name="map_palette_interface">Som mitt gränssnitt</string>
     <string name="map_palette_custom">Egen färg</string>
+    <string name="map_palette_coast">Kust</string>
     <string name="map_route_flow">Animera rutten</string>
     <string name="map_route_flow_help">Pilarna på rutten rör sig mot dit du ska. På skärmar med lite minne står de stilla.</string>
     <string name="map_cross">Korsande gator</string>
@@ -130,6 +131,12 @@
     <string name="route_via">via %1$s</string>
     <string name="route_no_traffic">utan trafik</string>
     <string name="route_need_routes">För rutten saknas gatorna i %1$s (%2$s).</string>
+    <string name="route_need_roads">För att köra till ett annat län utan internet saknas landets huvudvägar (%1$s).</string>
+    <string name="route_download_roads">Ladda ner vägar</string>
+    <string name="map_roads_title">Landets huvudvägar</string>
+    <string name="map_roads_help">För rutter mellan län utan internet.</string>
+    <string name="map_roads_delete_question">Radera landets huvudvägar?</string>
+    <string name="map_roads_delete_message">Utan internet kan du inte längre planera rutter mellan län.</string>
     <string name="route_download">Ladda ner gator</string>
     <string name="route_download_failed">Det gick inte att ladda ner. Kontrollera internet och försök igen.</string>
     <string name="route_other_state">Platsen ligger i %1$s. Utan internet behöver rutten också den kartan: ladda ner den eller öppna platsen i din kartapp.</string>
@@ -225,6 +232,8 @@
     <string name="speed_beep">Pip vid överskridande</string>
     <string name="speed_beep_help">Ett pip när skylten blir röd och ett till var 5:e sekund om du kör ytterligare %1$s fortare.</string>
     <string name="speed_beep_test">Testa pipet</string>
+    <string name="speed_beep_testing">Testar…</string>
+    <string name="speed_beep_failed">Vi hittade inget sätt som hörs. Inget har ändrats; skicka gärna en rapport till oss.</string>
     <string name="speed_beep_path">Pipet spelas via</string>
     <string name="speed_beep_path_help">Hörs det inte över fabriksradion, prova Navigering.</string>
     <string name="speed_beep_quiet">Tysta upprepade pip efter</string>

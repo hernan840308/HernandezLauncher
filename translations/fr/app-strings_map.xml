@@ -30,6 +30,7 @@
     <string name="map_palette">Palette</string>
     <string name="map_palette_interface">Comme mon interface</string>
     <string name="map_palette_custom">Ma couleur</string>
+    <string name="map_palette_coast">Côte</string>
     <string name="map_route_flow">Animer l\'itinéraire</string>
     <string name="map_route_flow_help">Les flèches de l\'itinéraire avancent vers votre destination. Sur les écrans avec peu de mémoire, elles restent fixes.</string>
     <string name="map_cross">Rues croisées</string>
@@ -133,6 +134,12 @@
     <string name="route_via">par %1$s</string>
     <string name="route_no_traffic">hors trafic</string>
     <string name="route_need_routes">Pour tracer l\'itinéraire, il manque les rues de %1$s (%2$s).</string>
+    <string name="route_need_roads">Pour aller dans une autre région sans Internet, il manque les grands axes du pays (%1$s).</string>
+    <string name="route_download_roads">Télécharger les routes</string>
+    <string name="map_roads_title">Grands axes du pays</string>
+    <string name="map_roads_help">Pour les itinéraires d\'une région à l\'autre sans Internet.</string>
+    <string name="map_roads_delete_question">Supprimer les grands axes du pays ?</string>
+    <string name="map_roads_delete_message">Sans Internet, vous ne pourrez plus tracer d\'itinéraires d\'une région à l\'autre.</string>
     <string name="route_download">Télécharger les rues</string>
     <string name="route_download_failed">Échec du téléchargement. Vérifiez votre internet et réessayez.</string>
     <string name="route_other_state">Ce lieu se trouve en %1$s. Sans Internet, l\'itinéraire a aussi besoin de cette carte : téléchargez-la ou ouvrez le lieu dans votre appli de cartes.</string>
@@ -228,6 +235,8 @@
     <string name="speed_beep">Bip en cas de dépassement</string>
     <string name="speed_beep_help">Un bip quand le panneau devient rouge, puis un autre toutes les 5 secondes si vous roulez encore %1$s plus vite.</string>
     <string name="speed_beep_test">Tester le bip</string>
+    <string name="speed_beep_testing">Test en cours…</string>
+    <string name="speed_beep_failed">Nous n\'avons pas trouvé de façon audible. Rien n\'a changé ; envoyez-nous un rapport.</string>
     <string name="speed_beep_path">Le bip passe par</string>
     <string name="speed_beep_path_help">Si tu ne l\'entends pas avec la radio d\'origine, essaie Navigation.</string>
     <string name="speed_beep_quiet">Couper les bips répétés après</string>

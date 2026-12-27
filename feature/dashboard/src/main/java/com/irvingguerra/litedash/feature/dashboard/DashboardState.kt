@@ -72,9 +72,23 @@ class DashboardState(private val store: DashboardStore) {
         if (c != grid) {
             grid = c
             pageTiles.clear()
-            tiles = load(c, page)
+            val refit = refit?.takeIf { it.page == page && now() - it.at < REFIT_NS }
+            this.refit = null
+            // Un Diseño que mueve la barra se acomodó en la cuadrícula de antes: en la nueva va su acomodo propio, no el
+            // de antes estirado ni uno guardado hace meses.
+            if (refit != null) change(fromTemplate(c, refit.template)) else tiles = load(c, page)
         }
     }
+
+    private class Refit(val page: Int, val template: Template, val at: Long)
+
+    private var refit: Refit? = null
+
+    /** Cuánto se espera el cambio de cuadrícula tras poner una plantilla que mueve la barra. */
+    private val REFIT_NS = 3_000_000_000L
+
+    /** El reloj de [refit]; las pruebas lo mueven. */
+    internal var now: () -> Long = System::nanoTime
 
     /**
      * Las piezas de todas las páginas en esta cuadrícula (las otras, como quedaron o leídas una vez): para lo que vale para
@@ -130,6 +144,32 @@ class DashboardState(private val store: DashboardStore) {
         images = List(pageCount) { store.image(it) }
         goTo(pageCount - 1)
         return true
+    }
+
+    /**
+     * Pasa el widget [id] de la página que se ve a [target], al primer hueco donde quepa (de su tamaño o del mínimo), y va
+     * a esa página. false si no cabe (nada cambia). Los escondidos de allá que tape se van, como al acomodar.
+     */
+    fun moveToPage(id: String, target: Int): Boolean {
+        val c = grid ?: return false
+        if (target == page || target !in 0 until pageCount) return false
+        val tile = tile(id) ?: return false
+        val there = pageTiles[target] ?: load(c, target)
+        val placed = placedIn(tile, there, c, limits(tile.type), hidden) ?: return false
+        // Primero allá: un widget de otra app nunca queda sin página (su número se soltaría).
+        store.save(c, placed, target)
+        pageTiles[target] = placed
+        change(tiles.filterNot { it.id == id })
+        goTo(target)
+        return true
+    }
+
+    /** Agrega una página y pasa ahí el widget [id]; false si ya hay [MAX_PAGES]. */
+    fun moveToNewPage(id: String): Boolean {
+        val from = page
+        if (tile(id) == null || !addPage()) return false
+        goTo(from)
+        return moveToPage(id, pageCount - 1)
     }
 
     /** Quita la página [p] (no la primera) y queda en la de antes. */
@@ -241,7 +281,9 @@ class DashboardState(private val store: DashboardStore) {
      * toca (mapa solo con la del mapa de fondo). Esa pieza también va en las plantillas de fábrica de otras cuadrículas
      * (otra escala u otra pantalla).
      */
-    fun template(p: Template, hero: String = TileTypes.CAR) {
+    fun template(p: Template, hero: String = TileTypes.CAR, gridWillChange: Boolean = false) {
+        // Si la cuadrícula está por cambiar (el Diseño mueve la barra), la plantilla se vuelve a poner en la nueva.
+        refit = if (gridWillChange) Refit(page, p, now()) else null
         // Las de mapa de fondo y las de los Diseños no eligen pieza grande: no cambian la de las otras plantillas.
         if (!p.mapBackground && !p.isDesign) store.saveHero(hero)
         grid?.let { change(p.tiles(it, hero, hidden)) }
@@ -343,6 +385,25 @@ class DashboardState(private val store: DashboardStore) {
         val after = tiles.map { t -> updates[t.id]?.let { t.copy(data = it) } ?: t }
         if (after != tiles) change(after)
     }
+}
+
+/**
+ * [there] (lo de otra página) con [tile] en su primer hueco libre: de su tamaño o, si no cabe, del mínimo ([limits]).
+ * null si no cabe. Los escondidos ([hidden]) no apartan lugar y los que tape se van; si allá ya hay uno con su id
+ * (los de las plantillas se repiten entre páginas), toma uno nuevo.
+ */
+internal fun placedIn(tile: Tile, there: List<Tile>, c: Grid, limits: SizeLimits, hidden: (String) -> Boolean): List<Tile>? {
+    val (off, shown) = there.partition { hidden(it.type) }
+    // Primero un hueco que no tape a nadie (tampoco a los escondidos, que el usuario no ve); solo si no hay, sobre ellos.
+    val tries = listOf(there, shown).flatMap { busy -> listOf(tile.width to tile.height, limits.minWidth to limits.minHeight).map { busy to it } }
+    for ((busy, size) in tries) {
+        val (w, h) = size
+        val (col, row) = busy.freeSpot(w, h, c) ?: continue
+        val id = if (there.none { it.id == tile.id }) tile.id else generateSequence(1) { it + 1 }.map { "${tile.type}-m$it" }.first { id -> there.none { it.id == id } }
+        val moved = tile.copy(id = id, col = col, row = row, width = w, height = h)
+        return shown + moved + off.filterNot { it.overlaps(moved) }
+    }
+    return null
 }
 
 /** ¿Los mismos widgets en los mismos lugares y tamaños (sin mirar sus datos ni si van sin tarjeta)? */

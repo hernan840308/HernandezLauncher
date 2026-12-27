@@ -181,6 +181,14 @@ internal const val PHONE_START_GAP_MS = 60_000L
 internal fun yieldsToAndroidAudio(family: HeadUnit, androidAudio: Boolean): Boolean = family == HeadUnit.TOPWAY && androidAudio
 
 /**
+ * ¿Un play sin canal (la música se controla desde el celular) deja en paz la salida de audio? Como en el aviso
+ * ([yieldsToAndroidAudio], #87), pero solo si llega a ciegas (el volante): el ▶ tocado en la pantalla hace menos de
+ * [ASKED_MS] ([sinceAskedMs]) es la persona pidiéndolo y siempre pide, igual que el toque al aviso.
+ */
+internal fun blindPlayYields(family: HeadUnit, androidAudio: Boolean, sinceAskedMs: Long): Boolean =
+    sinceAskedMs >= ASKED_MS && yieldsToAndroidAudio(family, androidAudio)
+
+/**
  * ¿Se pospone abrir la app de fábrica encima de LiteDash? Con el auto en movimiento, siempre. Sin dato de velocidad
  * ([speedUnknown]: ningún widget usa el GPS ni hay OBD) también, salvo que la persona acabe de tocar el aviso «Controla
  * la música desde tu celular» o el ▶ de la pieza en la pantalla ([asked]): está viendo la pantalla y pide justo eso
@@ -336,8 +344,27 @@ internal fun <T> withExtras(
 internal fun bluetoothGroup(avrcp: String?, brand: String?, linked: String?): List<String> =
     listOfNotNull(avrcp, brand, linked) + HeadUnit.bluetoothApps + BluetoothAvrcp.ANDROID_PACKAGES
 
-/** Una sesión de medios vista por la pieza: su app, si trae título, si suena y si suena o carga. */
-internal data class SessionView(val pkg: String, val titled: Boolean, val playing: Boolean, val busy: Boolean)
+/**
+ * Una sesión de medios vista por la pieza: su app, si trae título, si suena, si suena o carga y si está en pausa lista
+ * para un play ([ready]; solo se pregunta para la del Bluetooth de Android, ver [MusicRepository.idlePhone]).
+ */
+internal data class SessionView(val pkg: String, val titled: Boolean, val playing: Boolean, val busy: Boolean, val ready: Boolean = false)
+
+/**
+ * ¿La sesión del Bluetooth de Android, en pausa y sin canción, es el celular esperando un play? Solo si la app de
+ * Bluetooth de marca no tiene por dónde recibirlo ([silentBrand]), hay celular conectado y la sesión acepta play. Sin
+ * esto la pieza decía «Controla la música desde tu celular» teniendo con qué controlarla (reportes 22B193, 0E2400 y B6FB9A).
+ */
+internal fun phoneReady(silentBrand: Boolean, connected: Boolean, paused: Boolean, takesPlay: Boolean): Boolean =
+    silentBrand && connected && paused && takesPlay
+
+/**
+ * ¿El play al Bluetooth de Android deja en paz la salida de audio? En TopWay, si Android sonaba al dar play ([sounding]:
+ * la sesión estaba en pausa, así que es otra cosa, como Android Auto) o si antes de pausar ya sonaba sin haber pedido la
+ * entrada ([heardWithout]): pedirla le quitaría el sonido (#87).
+ */
+internal fun sessionPlayYields(family: HeadUnit, sounding: Boolean, heardWithout: Boolean): Boolean =
+    family == HeadUnit.TOPWAY && (sounding || heardWithout)
 
 /**
  * Qué sesión toma una pieza de [list] (ya filtrada a las suyas). El reproductor propio sonando o cargando siempre (lo
@@ -358,7 +385,7 @@ internal fun <T> pickSession(
         // La app fija sin sesión propia (la de Bluetooth de marca, que solo es una pantalla): vale la de quien toca por
         // ella ([standIns]: el Bluetooth de Android), si trae canción o suena. Reportes E9C1EE y 9EB0D5 (Essgoo).
         val mine = list.filter { view(it).pkg == fixed }.ifEmpty {
-            list.filter { view(it).let { v -> v.pkg in standIns && (v.titled || v.busy) } }
+            list.filter { view(it).let { v -> v.pkg in standIns && (v.titled || v.busy || v.ready) } }
         }
         return mine.firstOrNull { view(it).let { v -> v.titled && v.playing } }
             ?: mine.firstOrNull { view(it).titled }

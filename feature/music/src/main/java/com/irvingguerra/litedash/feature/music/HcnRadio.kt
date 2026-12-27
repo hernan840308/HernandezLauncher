@@ -51,9 +51,10 @@ internal class HcnRadio(
      */
     @Volatile private var seeking = false
     private val seekTimeout = Runnable {
-        if (!open) return@Runnable
+        // Aunque la pieza se haya cerrado mientras buscaba: si quedara en true, al reabrirla no se
+        // volvería a leer la estación y la tarjeta se quedaría en «Buscando emisora…».
         seeking = false
-        refresh()
+        if (open) refresh()
     }
 
     /**
@@ -113,6 +114,9 @@ internal class HcnRadio(
     override fun open(): Boolean {
         if (!connect()) return false
         trace("hcn abierto")
+        // Una búsqueda de la conexión anterior no debe silenciar las lecturas de esta.
+        seeking = false
+        main.removeCallbacks(seekTimeout)
         main.removeCallbacks(poll)
         main.postDelayed(poll, POLL_MS)
         return true

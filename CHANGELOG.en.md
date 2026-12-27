@@ -1,7 +1,32 @@
 # Changelog
 
-What people using LiteDash notice, in English. The full history (in Spanish) is in [CHANGELOG.md](CHANGELOG.md).
+What people using SHT Car notice, in English. The full history (in Spanish) is in [CHANGELOG.md](CHANGELOG.md).
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVer](https://semver.org/).
+
+## [1.16.0] - 2026-12-26
+
+### Merged from LiteDash 1.14.23–1.15.3
+- **Workshop (OBD):** merges the PIDs offered by every ECU, not just the first one that answers.
+- **Estimated fuel economy:** "Engine size" in Workshop → Adapter uses rpm and intake pressure when the car has no MAF or fuel rate. It also uses the MAP already read by Renault mode.
+- **Service by mileage:** reminders every 5,000–15,000 km (or 3,000–10,000 mi), with distance from OBD or GPS, "Remind me later" and "Done".
+- **Distance since codes were cleared** in Sensors & charts.
+- **Backup and restore** of home, widgets, look, wallpapers, designs and each section's settings.
+- **Move a widget to another page** from "Arrange home".
+- **Volume:** shows the number and adds a mute button.
+- **App in a window:** no longer covers the home screen after a failure and does not retry at startup.
+- **Six new Designs** (Zenith, Mosaic, Ring, Boardwalk, Cockpit and Horizon), tones per Design, Music widget waves, light/dark widget, car view with headlights and the "Coast" palette.
+- **Navigation:** long offline trips, "Country roads" (Mexico, 8 MB), rerouting without signal, lower memory on long routes, stable 3D lane lines and a smooth route line.
+- **Voice guidance:** no longer repeats the roundabout instruction.
+- **Catalog:** Nissan Qashqai 2010–2013 and support for sealed packages.
+- **Radio and Bluetooth:** TopWay/NWD fixes and learning the sound route that works on each screen.
+- **HCN radio:** reopening the tile cancels any pending seek, so it doesn't get stuck on "Searching for station…".
+
+### Kept from SHT Car
+- `com.sthlauncher.tv` package, SHT name and icon, own updater and catalog.
+- Immediate HCN radio, VLinker, Renault KWP2000/EMS3132 mode, AI Workshop, error log and universal music.
+
+### Note
+- The version moves to **1.16.0** to avoid clashing with the `v1.15.x` tags LiteDash published with the same numbers.
 
 ## [1.15.2] - 2026-12-21
 
@@ -39,6 +64,108 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVe
 ### Kept from SHT Car
 - `com.sthlauncher.tv` package, SHT name and icon, own updater and catalog.
 - Immediate HCN radio, VLinker, Renault KWP2000/EMS3132 mode, AI Workshop, error log and universal music.
+## [1.14.39] - 2026-12-24
+
+### Changed
+- **Car catalog:** the cars you already know can now also come in sealed packages with nothing changing for you: the one you have stays the same (no update prompt, it keeps its finishes) and a phone with an older LiteDash Connect can still send it.
+- If the list of new cars can't be read for a moment, the last one that arrived is used.
+
+## [1.14.38] - 2026-12-24
+
+### Added
+- **New car in the catalog: Nissan Qashqai 2010–2013.** Find it in Settings → Your car → Models → Nissan.
+
+### Changed
+- **New catalog cars come in sealed packages** that only LiteDash opens. Nothing changes for you: you download and switch them as always, from the screen or from LiteDash Connect (1.3.0 or newer). The first time you download one, the screen or the phone needs internet; after that it opens offline. The cars you already have don't change.
+
+## [1.14.37] - 2026-12-23
+
+### Changed
+- **Bluetooth icon in the top bar:** it now also shows when your phone is connected to the head unit for music or calls (before, only when the screen was sending audio to another device). On head units whose Bluetooth runs on its own chip, Android doesn't report it and the icon can't show.
+
+## [1.14.36] - 2026-12-23
+
+### Added
+- **Service by mileage:** in Settings → Your car → Reminders choose "Service every" 3,000, 5,000, 7,500 or 10,000 miles (or 5,000 to 15,000 km) and LiteDash counts what you drive since the last service; when it's due you get a notice on the home screen, with "Remind me later" and "Done". With the OBD scanner connected it takes the distance from the car (it also counts what you drove with LiteDash closed, if your car gives that value); without a scanner it uses GPS while LiteDash is on screen, and it may count less. You can correct the number by hand. Off by default.
+- **Workshop:** new value in Sensors and Charts, "Distance since codes were cleared", on cars that give it.
+
+### Changed
+- **Backup:** on screens without Android's file picker (up to Android 10), "Save backup" now puts it in Downloads, where it stays even if you uninstall LiteDash; it asks for the files permission and, if you don't give it, saves it in LiteDash's folder as before. The card and the privacy policy now say the file isn't encrypted and includes your saved places.
+
+## [1.14.35] - 2026-12-23
+
+### Added
+- **Backup of your settings:** in Settings → About & help → Backup, "Save backup" puts your home screen (widgets and pages), your look, your wallpapers, images and designs, and the settings of every section into one file; "Restore" brings them back, on the same screen or on another one. Useful before reinstalling or to move everything to a new screen. It doesn't include downloads (maps, cars, languages) or the link with your phone; factory sound settings are only restored on the same screen. Widgets from other apps have to be added again if you reinstalled.
+
+## [1.14.34] - 2026-12-23
+
+### Changed
+- **More useful reports:** the report now says what happened with the last speed limit beep (how it played and, on screens with the factory radio playing, whether the screen let go of it in time and whether it was given back), to find out why it can't be heard on some of them.
+
+## [1.14.33] - 2026-12-23
+
+### Fixed
+- **Long trips on low-memory screens:** when viewing a whole route that crosses very large states (for example Los Angeles → Oklahoma City offline), LiteDash could close on 1 GB screens. The far view of the map is now drawn with the memory available: if a huge state does not fit in full, its most important roads are shown.
+
+## [1.14.32] - 2026-12-23
+
+### Added
+- **Long trips without internet:** with the map of your state and the destination's downloaded, the route from one to the other now works offline, without downloading the states in between. It uses a new download, "Country's main roads" (Mexico for now, 8 MB): it is offered when you ask for your first route between states and it is in Settings → Navigation → Offline. It carries the main roads, so the route can be a little longer than the online one; with internet the online route is still used. In the states in between the map looks plain, with your route line.
+- **Rerouting mid-highway:** if you leave the route between one state and another and there is no signal, the new route starts from the main road you are on.
+
+## [1.14.31] - 2026-12-22
+
+### Changed
+- **More useful reports:** the report now says which cameras your screen has (the ones Android shows, the USB ones plugged in and its DVR or 360° view apps), to prepare what is coming for cameras. LiteDash only counts them: it does not open any camera or ask for that permission. With anonymous statistics on, the same summary is sent (how many there are and the technical name of those built-in apps).
+
+## [1.14.30] - 2026-12-22
+
+### Added
+- **Move a widget to another page:** in "Arrange home", tap the widget and then the new "Move to another page" button; at the top you pick which page it goes to (or "+" to put it on a new page). It lands in the first free spot and, if it does not fit at its size, it gets smaller; if the page is full, it tells you.
+
+### Fixed
+- **Radio on NWD screens:** the Radio widget now shows the station when the screen's radio is playing even if you have not opened its app; before, it could stay without a station.
+
+## [1.14.29] - 2026-12-22
+
+### Fixed
+- **"App in a window" widget:** on screens that claim to have free-form windows but open the app full screen, the app no longer takes over the screen again every time you go back home. LiteDash comes back on its own, the widget says it could not do it and does not try again until you tap it; if it happens twice in a row, it does not try when the car starts either.
+
+## [1.14.28] - 2026-12-22
+
+### Fixed
+- **Voice guidance:** an instruction is no longer repeated several times when you enter a roundabout slowly or wait to turn (like "Take exit 2 at the roundabout" four times in a row). Each turn is said once from afar and once right at it.
+
+## [1.14.27] - 2026-12-22
+
+### Changed
+- **More useful Music reports:** the report now says what the phone has connected over Bluetooth (music, control and calls) and whether each song notice said "playing" or "paused". It helps with the cases where the song shows but there is no sound.
+
+## [1.14.26] - 2026-12-22
+
+### Fixed
+- **TopWay screens with Android Auto or CarPlay (ZLink):** pressing play from the steering wheel with the Bluetooth method no longer takes the sound away from what is playing.
+
+### Changed
+- **Estimated fuel economy with "Engine size":** its help now says it is an estimate meant for gasoline engines, and in the Workshop the reading is called **"Air flow (estimated)"** so it isn't mistaken for a sensor's.
+
+## [1.14.25] - 2026-12-21
+
+### Changed
+- **Volume with "Volume key":** the bar and the widget now show the volume number (before, only + and −) and add a **mute** button, which presses the mute key just like your screen does.
+
+## [1.14.24] - 2026-12-21
+
+### Added
+- **Fuel economy on cars without an air flow sensor.** If your car reports neither air flow nor fuel rate, Workshop → Adapter now shows **"Engine size"**: enter its liters and LiteDash estimates fuel economy (instant and trip) from intake pressure. It is an estimate, meant for gasoline engines.
+
+## [1.14.23] - 2026-12-21
+
+### Fixed
+- **Workshop (OBD): readings were missing on cars with more than one computer.** If the transmission or another module answered before the engine, LiteDash only took its list and was left with rpm, speed and temperature. It now adds up what all of them offer: intake pressure, load, throttle, fuel trims and, if your car gives it, fuel economy are back.
+
+### Changed
+- **Engine hours in the top bar:** tapping them without the adapter connected opens "Trips and hours" with the hour meter and "Service done" already in view.
 
 ## [1.14.22] - 2026-12-21
 

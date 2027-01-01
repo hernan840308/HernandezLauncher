@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-> **SHT Car (fork personal de LiteDash)** · **v1.17.0** · base **LiteDash 1.15.28**, **GPL-3.0**
+> **SHT Car (fork personal de LiteDash)** · **v1.18.0** · base **LiteDash 1.15.28**, **GPL-3.0**
 >
 > Launcher adaptado para la pantalla **Essgoo/Hiword 9" 1280×720, Android 15, MTK**, MCU
 > **CVD1810**, CAN Hiword Renault/Dacia y radio **HCN/Hengchen**. Se conservan todos los módulos y
@@ -132,6 +132,10 @@ SHT Car no es una reimplementación: es el código de LiteDash 1.15.28 con cambi
 - **Mapas:** mapas sin conexión en tarjeta SD o USB, aviso de antena GPS, reanudar una ruta, ruta estable en túneles y límite/radares aunque el GPS no mande velocidad.
 - **Pantallas:** radio de fábrica enlazada sola en HCN/NWD/FYT/Jancar, Bluetooth de Microntek, detección de encendido/apagado y volumen por el chip en TopWay/NWD.
 - **Cámaras:** módulo opcional con vista en vivo, aviso si una cámara abre sin imagen y datos USB/DVR en los reportes. Todavía no graba.
+- **Taller → Pruebas:** batería/alternador, registro de sensores a CSV y consola OBD de solo lectura.
+- **Mi vehículo:** perfil, rendimiento real entre llenados, expediente de mantenimiento y última parada de LiteDash Connect.
+- **Modo rendimiento:** menos frecuencia OBD y sin ondas, demostración de Diseños ni animación de entrada.
+- **Dial de radio:** la tarjeta de Música muestra la emisora FM/AM como un dial.
 - **Más:** corrección del velocímetro, bienvenida con permisos básicos, pronóstico de 7 días, aviso de novedades, récords 0–100/0–60, respaldo más seguro y encontrar el auto con LiteDash Connect.
 - **Catálogo de 28 autos** servido desde este repositorio, incluido el Jeep Patriot, Wrangler, Audi A3, Corolla, SEAT León, Dodge Journey y el Trineo. El código también admite el Nissan Qashqai 2010–2013 y los paquetes cerrados del catálogo original; estos últimos solo se abren con el módulo oficial, que no forma parte de este fork.
 
@@ -170,7 +174,7 @@ account. See the [comparison with other car launchers](https://litedash.dev/en/c
 ## Instalar / Install
 
 1. Descarga el APK de [Releases de SHT Car](https://github.com/hernan840308/HernandezLauncher/releases/latest)
-   (`litedash-1.17.0.apk` o `litedash.apk`). El paquete instalado es **`com.sthlauncher.tv`** y se
+   (`litedash-1.18.0.apk` o `litedash.apk`). El paquete instalado es **`com.sthlauncher.tv`** y se
    actualiza desde **Ajustes → Acerca de y ayuda → Acerca de**, buscando en este repositorio.
 2. Ábrelo y toca **Hazlo tu inicio**. En la pantalla Essgoo/Hiword también está en Ajustes →
    Aplicaciones → Pantalla de inicio, o en el menú del fabricante para elegir el launcher.

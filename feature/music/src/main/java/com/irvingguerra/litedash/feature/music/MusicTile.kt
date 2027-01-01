@@ -92,6 +92,8 @@ private fun SongText(repo: MusicRepository, song: Song?, tall: Boolean, label: S
         Label(idleHint(repo).takeIf { it != label }.orEmpty(), Typography.small, c.textMuted, maxLines = 1)
     } else {
         SongLines(repo, song, tall)
+        val station = parseRadioStation(song.title + " " + song.artist)
+        if (tall && station != null && (song.source == SourceKind.RADIO || song.pkg.isBlank())) RadioDial(station)
         if (song.durationMs > 0) {
             Spacer(Modifier.height(10.dp))
             Progress(song, tall)

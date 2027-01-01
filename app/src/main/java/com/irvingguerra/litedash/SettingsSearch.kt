@@ -130,6 +130,10 @@ internal val SETTINGS_INDEX: List<SettingsEntry> = listOf(
         SettingsSection.WORKSHOP, R.string.tab_ai_taller,
         R.string.ai_taller_title, R.string.app_log_title,
     ),
+    entries(
+        SettingsSection.WORKSHOP, R.string.tab_tests,
+        R.string.tests_title, R.string.tests_battery, R.string.tests_log, R.string.tests_console,
+    ),
     entries(SettingsSection.TIRES, R.string.tab_sensors, R.string.tires_source, R.string.tires_rotate),
     entries(
         SettingsSection.TIRES, R.string.tires_pressure,

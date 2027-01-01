@@ -41,7 +41,7 @@ internal object Backup {
     const val FORMAT = 1
 
     /** Los almacenes que se guardan, por su nombre en el dispositivo (ver el KDoc para los que no). */
-    val STORES = listOf(PrefKeys.FILE, "dashboard", "music", "obd", "tires", "reminders", "engine_hours", "service_distance", "pro_car", "player", "weather")
+    val STORES = listOf(PrefKeys.FILE, "dashboard", "music", "obd", "tires", "reminders", "engine_hours", "service_distance", "pro_car", "player", "weather", "vehicle_center")
 
     /** Estos solo se restauran en la misma pantalla: son de su radio, su Bluetooth y su sonido de fábrica. */
     val SAME_SCREEN_ONLY = setOf("music")

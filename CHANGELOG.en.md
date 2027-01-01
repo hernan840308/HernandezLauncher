@@ -3,6 +3,17 @@
 What people using SHT Car notice, in English. The full history (in Spanish) is in [CHANGELOG.md](CHANGELOG.md).
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVer](https://semver.org/).
 
+## [1.18.0] - 2027-01-01
+
+### Added
+- **Workshop → Tests:** battery/alternator test, sensor logging to CSV and a read-only OBD console.
+- **My vehicle:** car profile (name, plate, year, engine and notes), real fuel economy between fill-ups, maintenance record and the last stop saved by LiteDash Connect.
+- **Performance mode:** lowers the OBD rate and turns off waves, Design demo and intro animation on tight units.
+- **Radio dial:** when FM/AM is playing, the Music card shows a dial with the station.
+
+### Kept
+- Immediate HCN radio, VLinker/Renault KWP2000, universal music, AI Workshop, fuel cost, backup and own catalog.
+
 ## [1.17.0] - 2027-01-01
 
 ### Merged from LiteDash 1.15.7–1.15.28

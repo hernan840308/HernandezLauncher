@@ -90,6 +90,17 @@ internal fun SystemSettings(d: Dependencies, openMaps: (String) -> Unit) {
             SettingsCard(stringResource(R.string.stats_title)) {
                 SwitchRow(stringResource(R.string.stats_switch), d.prefs.stats, { d.prefs.stats = it }, stringResource(R.string.stats_help))
             }
+            SettingsCard(stringResource(R.string.performance_title), stringResource(R.string.performance_help)) {
+                SwitchRow(
+                    stringResource(R.string.performance_switch),
+                    d.prefs.performanceMode,
+                    { on ->
+                        d.prefs.performanceMode = on
+                        com.irvingguerra.litedash.core.vehicle.PerformanceMode.enabled = on
+                    },
+                    stringResource(R.string.performance_switch_help),
+                )
+            }
         }
         SystemTab.ANDROID -> AndroidSettings()
         SystemTab.REPORT -> ScreenInfo(d, openMaps)

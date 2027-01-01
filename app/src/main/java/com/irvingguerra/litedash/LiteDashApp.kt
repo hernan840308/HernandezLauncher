@@ -12,6 +12,7 @@ import android.os.Looper
 import android.service.notification.StatusBarNotification
 import java.util.Locale
 import kotlin.concurrent.thread
+import com.irvingguerra.litedash.core.vehicle.PerformanceMode
 import com.irvingguerra.litedash.core.vehicle.Signal
 import com.irvingguerra.litedash.core.vehicle.VehicleBus
 import com.irvingguerra.litedash.feature.obd.ObdRepository
@@ -76,6 +77,7 @@ class LiteDashApp : Application() {
         val mapPackages = NAVIGATION_PACKAGES.toSet() +
             if (BuildConfig.DEBUG) setOf(NavigationRepository.TEST_PACKAGE) else emptySet()
         val prefs = Preferences(this)
+        PerformanceMode.enabled = prefs.performanceMode
         // Las conocidas y la elegida en Ajustes aunque no sea de ellas (al cambiarla se nota sin reiniciar).
         val listensTo = { pkg: String -> pkg in mapPackages || pkg == prefs.mapApp?.substringBefore('/') }
         val bus = VehicleBus()

@@ -1217,4 +1217,68 @@
         <item quantity="many">%d no son compatibles</item>
         <item quantity="other">%d no son compatibles</item>
     </plurals>
+
+    <!-- Taller: pruebas de solo lectura, perfil y mantenimiento -->
+    <string name="tab_tests">Pruebas</string>
+    <string name="tests_title">Pruebas del taller</string>
+    <string name="tests_help">Solo leen: no borran códigos ni cambian nada del auto. El resultado depende de lo que exponga tu ECU y tu adaptador.</string>
+    <string name="tests_connect">Conecta el escáner en Adaptador para usar las pruebas.</string>
+    <string name="tests_battery">Batería y alternador</string>
+    <string name="tests_battery_help">Mide el voltaje durante 15 segundos. Con el motor encendido debería quedarse entre 13,4 y 15,2 V.</string>
+    <string name="tests_battery_values">Promedio %1$s V · mínimo %2$s V · máximo %3$s V</string>
+    <string name="tests_battery_nodata">Sin voltaje todavía: enciende el motor o espera a que el escáner lo dé.</string>
+    <string name="tests_battery_low">El voltaje no llega a carga: revisa batería, correa y alternador.</string>
+    <string name="tests_battery_ok">Carga correcta.</string>
+    <string name="tests_battery_high">Voltaje alto: posible regulador del alternador.</string>
+    <string name="tests_start">Iniciar prueba</string>
+    <string name="tests_running">Midiendo…</string>
+    <string name="tests_clear">Borrar</string>
+    <string name="tests_log">Registrar sensores</string>
+    <string name="tests_log_help">Guarda durante 60 segundos las señales que el Taller tiene a la vista y las deja en un CSV.</string>
+    <string name="tests_log_count">%1$d segundos registrados</string>
+    <string name="tests_record">Empezar a registrar</string>
+    <string name="tests_recording">Registrando…</string>
+    <string name="tests_save_csv">Guardar CSV</string>
+    <string name="tests_saved">CSV guardado.</string>
+    <string name="tests_save_failed">No se pudo guardar el CSV.</string>
+    <string name="tests_log_keep">Puedes seguir viendo el Taller; el registro termina solo.</string>
+    <string name="tests_console">Consola de lectura</string>
+    <string name="tests_console_help">Pregunta un PID o un comando de lectura: 0100, 010C, 03, 09 02, ATDP, ATRV…</string>
+    <string name="tests_send">Enviar</string>
+    <string name="tests_sending">Enviando…</string>
+    <string name="tests_read_only">Solo lecturas: no se permiten borrados ni cambios de configuración.</string>
+
+    <string name="vehicle_profile">Mi vehículo</string>
+    <string name="vehicle_profile_help">Datos que el escáner no sabe: nombre, matrícula, año, motor y notas. Se incluyen en el respaldo.</string>
+    <string name="vehicle_alias">Nombre</string>
+    <string name="vehicle_plate">Matrícula</string>
+    <string name="vehicle_year">Año</string>
+    <string name="vehicle_engine">Motor</string>
+    <string name="vehicle_notes">Notas</string>
+    <string name="vehicle_fuel_real">Rendimiento real</string>
+    <string name="vehicle_fuel_real_help">Anota los kilómetros y los litros de cada llenado. Con el anterior calcula el rendimiento real, sin estimaciones.</string>
+    <string name="vehicle_last_fill">Último llenado: %1$d km · %2$s L</string>
+    <string name="vehicle_km">Kilómetros</string>
+    <string name="vehicle_liters">Litros</string>
+    <string name="vehicle_real_result">Rendimiento real: %1$s km/L</string>
+    <string name="vehicle_add_fill">Registrar llenado</string>
+    <string name="vehicle_fill_row">%1$d km · %2$s L</string>
+    <string name="vehicle_maintenance">Mantenimiento</string>
+    <string name="vehicle_maintenance_help">Servicios, reparaciones y cambios con su kilometraje. Se guardan en el expediente del coche.</string>
+    <string name="vehicle_service_kind">Servicio</string>
+    <string name="vehicle_cost">Costo</string>
+    <string name="vehicle_note">Nota</string>
+    <string name="vehicle_add_service">Añadir al expediente</string>
+    <string name="vehicle_service_default">Servicio</string>
+    <string name="vehicle_last_spot">Última parada conocida</string>
+    <string name="vehicle_last_spot_help">El último punto que guardó LiteDash Connect al estacionar. Se queda en la pantalla; no sale a Internet.</string>
+    <string name="vehicle_no_spot">Todavía no hay una parada guardada. Se guarda cuando el celular está enlazado y el auto se detiene.</string>
+    <string name="vehicle_spot_age">Hace %1$d minutos</string>
+    <string name="vehicle_open_map">Abrir en el mapa</string>
+
+    <string name="performance_title">Rendimiento</string>
+    <string name="performance_help">Para pantallas de 1 GB o que van justas: menos trabajo por segundo, sin perder datos.</string>
+    <string name="performance_switch">Modo rendimiento</string>
+    <string name="performance_switch_help">Baja la frecuencia del OBD, apaga las ondas de Música, la demostración de Diseños y la animación de entrada.</string>
+
 </resources>

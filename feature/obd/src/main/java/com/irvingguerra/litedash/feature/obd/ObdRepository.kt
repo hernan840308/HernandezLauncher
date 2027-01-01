@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import com.irvingguerra.litedash.core.vehicle.PerformanceMode
 import com.irvingguerra.litedash.core.vehicle.Signal
 import com.irvingguerra.litedash.core.vehicle.Source
 import com.irvingguerra.litedash.core.vehicle.VehicleBus
@@ -952,6 +953,16 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     /** Borra los códigos (el Taller pide confirmar antes con una alerta). */
     suspend fun clearCodes(): Boolean = withElm("borrar códigos") { it.clearCodes() } ?: false
 
+    /**
+     * Una pregunta de solo lectura para la consola del Taller. Devuelve lo que contestó el adaptador;
+     * el texto de error se enseña tal cual para que se entienda por qué no sirvió.
+     */
+    suspend fun rawCommand(raw: String): String {
+        val command = readOnlyObdCommand(raw) ?: return "Solo se permiten lecturas (01, 02, 03, 07, 09, 0A o ATDP/ATRV/ATI)."
+        val lines = withElm("consulta $command") { e -> e.command(command) } ?: return "Sin conexión con el escáner."
+        return lines.joinToString("\n").ifBlank { "Sin respuesta." }
+    }
+
     /** Para los reportes: estado, adaptador, protocolo, qué datos da el auto, su primera respuesta, las recetas de llantas y los últimos fallos. */
     suspend fun describe(): String {
         val protocol = withElm("ATDPN") { it.command("ATDPN").firstOrNull() } ?: "-"
@@ -1218,7 +1229,9 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
                     withContext(Dispatchers.Main) { bus.publish(ownSignal(turn.name), value, Source.OBD) }
                 }
                 val ownWaiting = !searching && ownTurns.next(own, SystemClock.elapsedRealtime()) != null
-                delay(pollGap(ownWaiting || pids.any { it.fast }, SystemClock.elapsedRealtime() - (lastSlow ?: now)))
+                val gap = pollGap(ownWaiting || pids.any { it.fast }, SystemClock.elapsedRealtime() - (lastSlow ?: now))
+                // Modo rendimiento: la mitad de preguntas por segundo; los datos siguen, solo cambia el ritmo.
+                delay(if (PerformanceMode.enabled) (gap * 2).coerceAtMost(1_200L) else gap)
             }
         }
     }

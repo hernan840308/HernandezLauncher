@@ -4,6 +4,17 @@ Todos los cambios que nota quien usa SHT Car. Formato
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones
 [SemVer](https://semver.org/lang/es/).
 
+## [1.18.0] - 2027-01-01
+
+### Agregado
+- **Taller → Pruebas:** prueba de batería/alternador, registro de sensores a CSV y consola de lecturas OBD de solo lectura.
+- **Mi vehículo:** perfil del coche (nombre, matrícula, año, motor y notas), rendimiento real entre llenados, expediente de mantenimiento y última parada guardada por LiteDash Connect.
+- **Modo rendimiento:** baja la frecuencia del OBD y apaga ondas, demostración de Diseños y animación de entrada en pantallas justas.
+- **Dial de radio:** cuando suena la FM/AM, la tarjeta de Música muestra un dial con la emisora.
+
+### Conservado
+- Radio HCN inmediata, VLinker/Renault KWP2000, música universal, AI Taller, gasto de combustible, respaldo y catálogo propios.
+
 ## [1.17.0] - 2027-01-01
 
 ### Integrado de LiteDash 1.15.7–1.15.28

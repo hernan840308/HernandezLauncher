@@ -371,7 +371,7 @@ fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, 
             d.music, revision, Modifier.expandable(p, actions), artwork = p.flag(WidgetFlags.ART), skip = p.flag(WidgetFlags.SKIP),
             onOpen = remember(p.id) { { actions.onExpand(Expanded.MEDIA, p) } },
             // Con el inicio tapado (estacionado, el auto en grande) las ondas no corren.
-            waves = WidgetFlags.value(p.data, WidgetFlags.WAVES).takeIf { !LocalHomeCovered.current },
+            waves = WidgetFlags.value(p.data, WidgetFlags.WAVES).takeIf { !LocalHomeCovered.current && !d.prefs.performanceMode },
         )
         TileTypes.RADIO -> RadioTile(
             d.music, revision,
@@ -698,7 +698,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     var showing by remember { mutableStateOf(false) }
     if (showing) KeepSpeed(d)
     LaunchedEffect(DesignShow.runs) {
-        if (!DesignShow.take()) return@LaunchedEffect
+        if (!DesignShow.take() || d.prefs.performanceMode) return@LaunchedEffect
         showing = true
         try {
             DesignShow.play { d.bus.value(Signal.SPEED) }
@@ -1387,7 +1387,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
         }
 
         // Animación de entrada con tu imagen, una vez por cada vez que se abre LiteDash (no al cambiar de idioma).
-        var intro by rememberSaveable { mutableStateOf(!MainActivity.takeRestarted() && d.prefs.logoIntro && d.prefs.welcomeSeen) }
+        var intro by rememberSaveable { mutableStateOf(!MainActivity.takeRestarted() && d.prefs.logoIntro && d.prefs.welcomeSeen && !d.prefs.performanceMode) }
         if (intro) LogoIntro { intro = false }
 
         if (!d.prefs.welcomeSeen) {

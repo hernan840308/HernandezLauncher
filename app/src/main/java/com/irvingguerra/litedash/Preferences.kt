@@ -153,6 +153,7 @@ internal object PrefKeys {
     const val BAR_HIDDEN = "bar_hidden"
     const val NOTIFICATION_BADGES = "notification_badges"
     const val LOGO_INTRO = "logo_intro"
+    const val PERFORMANCE_MODE = "performance_mode"
     const val LIGHTS_KEY = "lights_key"
     const val LIGHTS_ON = "lights_on_value"
     const val SPLIT_SCREEN = "split_screen"
@@ -1018,6 +1019,9 @@ class Preferences(context: Context) {
 
     /** Al abrir LiteDash, el logo se arma (o aparece tu imagen) unos instantes; prendida de fábrica (Irving, 2026-11-11). */
     var logoIntro by bool(PrefKeys.LOGO_INTRO, true)
+
+    /** Menos trabajo por segundo: OBD más lento, sin ondas ni demostración de Diseños. Para pantallas de 1 GB. */
+    var performanceMode by bool(PrefKeys.PERFORMANCE_MODE, false)
 
     /** Luces navideñas: el interruptor general (solo se ven en su temporada, `holidaySeason`) y dónde van: arriba, en la barra y en los widgets. */
     var holidayLights by bool(PrefKeys.HOLIDAY_LIGHTS, false)

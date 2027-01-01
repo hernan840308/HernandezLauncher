@@ -1185,4 +1185,68 @@
         <item quantity="one">%d isn\'t compatible</item>
         <item quantity="other">%d aren\'t compatible</item>
     </plurals>
+
+    <!-- Workshop: read-only tests, profile and maintenance -->
+    <string name="tab_tests">Tests</string>
+    <string name="tests_title">Workshop tests</string>
+    <string name="tests_help">Read-only: they don\'t clear codes or change anything in the car. Results depend on what your ECU and adapter expose.</string>
+    <string name="tests_connect">Connect the scanner under Adapter to use the tests.</string>
+    <string name="tests_battery">Battery and alternator</string>
+    <string name="tests_battery_help">Measures voltage for 15 seconds. With the engine running it should stay between 13.4 and 15.2 V.</string>
+    <string name="tests_battery_values">Average %1$s V · min %2$s V · max %3$s V</string>
+    <string name="tests_battery_nodata">No voltage yet: start the engine or wait for the scanner to report it.</string>
+    <string name="tests_battery_low">Voltage is not charging: check the battery, belt and alternator.</string>
+    <string name="tests_battery_ok">Charging correctly.</string>
+    <string name="tests_battery_high">Voltage too high: possible alternator regulator.</string>
+    <string name="tests_start">Start test</string>
+    <string name="tests_running">Measuring…</string>
+    <string name="tests_clear">Clear</string>
+    <string name="tests_log">Log sensors</string>
+    <string name="tests_log_help">Records the signals shown in the Workshop for 60 seconds and saves them to a CSV.</string>
+    <string name="tests_log_count">%1$d seconds recorded</string>
+    <string name="tests_record">Start recording</string>
+    <string name="tests_recording">Recording…</string>
+    <string name="tests_save_csv">Save CSV</string>
+    <string name="tests_saved">CSV saved.</string>
+    <string name="tests_save_failed">Could not save the CSV.</string>
+    <string name="tests_log_keep">You can keep using the Workshop; recording stops by itself.</string>
+    <string name="tests_console">Read console</string>
+    <string name="tests_console_help">Ask for a PID or a read command: 0100, 010C, 03, 09 02, ATDP, ATRV…</string>
+    <string name="tests_send">Send</string>
+    <string name="tests_sending">Sending…</string>
+    <string name="tests_read_only">Read-only: clearing codes and changing settings are not allowed.</string>
+
+    <string name="vehicle_profile">My vehicle</string>
+    <string name="vehicle_profile_help">Things the scanner doesn\'t know: name, plate, year, engine and notes. Included in backups.</string>
+    <string name="vehicle_alias">Name</string>
+    <string name="vehicle_plate">Plate</string>
+    <string name="vehicle_year">Year</string>
+    <string name="vehicle_engine">Engine</string>
+    <string name="vehicle_notes">Notes</string>
+    <string name="vehicle_fuel_real">Real fuel economy</string>
+    <string name="vehicle_fuel_real_help">Record kilometers and liters at every fill-up. It calculates real economy from the previous one, without estimates.</string>
+    <string name="vehicle_last_fill">Last fill-up: %1$d km · %2$s L</string>
+    <string name="vehicle_km">Kilometers</string>
+    <string name="vehicle_liters">Liters</string>
+    <string name="vehicle_real_result">Real economy: %1$s km/L</string>
+    <string name="vehicle_add_fill">Record fill-up</string>
+    <string name="vehicle_fill_row">%1$d km · %2$s L</string>
+    <string name="vehicle_maintenance">Maintenance</string>
+    <string name="vehicle_maintenance_help">Services, repairs and changes with their mileage. Kept in the car\'s record.</string>
+    <string name="vehicle_service_kind">Service</string>
+    <string name="vehicle_cost">Cost</string>
+    <string name="vehicle_note">Note</string>
+    <string name="vehicle_add_service">Add to record</string>
+    <string name="vehicle_service_default">Service</string>
+    <string name="vehicle_last_spot">Last known stop</string>
+    <string name="vehicle_last_spot_help">The last point LiteDash Connect saved when parking. It stays on the screen and never goes to the Internet.</string>
+    <string name="vehicle_no_spot">No saved stop yet. It is saved when the phone is linked and the car stops.</string>
+    <string name="vehicle_spot_age">%1$d minutes ago</string>
+    <string name="vehicle_open_map">Open in maps</string>
+
+    <string name="performance_title">Performance</string>
+    <string name="performance_help">For 1 GB units or ones that struggle: less work per second, without losing data.</string>
+    <string name="performance_switch">Performance mode</string>
+    <string name="performance_switch_help">Lowers the OBD rate and turns off Music waves, the Design demo and the intro animation.</string>
+
 </resources>

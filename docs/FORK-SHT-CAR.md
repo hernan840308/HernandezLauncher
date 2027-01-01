@@ -1,10 +1,10 @@
 # SHT Car — LiteDash 1.15.28
 
 Este proyecto **no reimplementa LiteDash**: parte del código fuente original (tag `v1.15.28`,
-GPL-3.0) y conserva sus módulos, diseño y funciones. La versión 1.17.0 de SHT Car integra las
+GPL-3.0) y conserva sus módulos, diseño y funciones. La versión 1.18.0 de SHT Car integra las
 novedades de LiteDash 1.14.23–1.15.28 (OBD multi-centralita y datos propios, consumo y autonomía,
 respaldo, servicio por kilometraje, Diseños, mapas en SD, cámaras, proyección, radio/Bluetooth y
-buscador de Ajustes) sin perder las personalizaciones del fork.
+buscador de Ajustes) y añade pruebas de taller, perfil/mantenimiento, modo rendimiento y dial de radio, sin perder las personalizaciones del fork.
 
 ## Unidad objetivo
 

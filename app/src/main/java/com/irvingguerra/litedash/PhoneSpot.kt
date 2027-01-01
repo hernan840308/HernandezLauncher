@@ -400,6 +400,9 @@ private object SpotStore {
     }
 }
 
+/** El último punto que guardó LiteDash Connect (o el aviso de apagado), para enseñarlo también en la pantalla. */
+internal fun lastSavedSpot(context: Context): SavedSpot? = SpotStore.read(context)
+
 /** Para el reporte (en IO), nunca con el lugar; null si el celular no lo pide y no hay punto. */
 internal fun spotInfo(context: Context, wanted: Boolean, permitted: Boolean): String? {
     val now = System.currentTimeMillis()

@@ -97,12 +97,13 @@ internal const val WORKSHOP_TABS = "workshop"
 internal val WORKSHOP_TAB_TITLES =
     listOf(
         R.string.tab_health, R.string.obd_codes, R.string.tab_sensors, R.string.tab_charts,
-        R.string.tab_adapter, R.string.tab_trips_hours, R.string.tab_ai_taller,
+        R.string.tab_adapter, R.string.tab_trips_hours, R.string.tab_ai_taller, R.string.tab_tests,
     )
 private const val CODES_TAB = 1
 internal const val ADAPTER_TAB = 4
 internal const val TRIPS_TAB = 5
 internal const val AI_TALLER_TAB = 6
+internal const val TESTS_TAB = 7
 
 /** Desde dónde se abrió el Taller: otro lado, un dato de la barra de arriba que también lleva las horas, o las horas mismas. */
 internal enum class HoursTap { NONE, BAR, HOURS }
@@ -210,9 +211,11 @@ internal fun Workshop(d: Dependencies, onTires: () -> Unit) {
             EngineHoursCard(d, show = showHours) { showHours = false }
             // Debajo del horómetro: al prenderlo, su botón aparece justo aquí, a la vista.
             TopCarDataCard(d.prefs)
+            VehicleCenterCards(d)
         }
         // AI Taller se puede configurar aunque el adaptador no esté conectado.
         tab == AI_TALLER_TAB -> TallerCloudSettings(d)
+        tab == TESTS_TAB -> WorkshopTests(d)
         // Salud sin adaptador: la misma pantalla en gris (sin lo leído antes).
         tab == 0 -> if (connected) {
             HealthView(d, report, connected = true, reading, ::read, onCodes = { selectTab(WORKSHOP_TABS, CODES_TAB) }, onTires = onTires)

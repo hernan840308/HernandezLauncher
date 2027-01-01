@@ -64,6 +64,15 @@ y hacer cambios pequeños y aislados.
    - No enviar el log automáticamente: solo con el botón.
    - `app/proguard-rules.pro` NO debe volver a quitar `android.util.Log`: el motor lo lee de logcat.
 
+8. **Taller de pruebas, centro del vehículo y rendimiento**:
+   - `WorkshopTests.kt` y `ObdCommands.kt`: pestaña Pruebas con batería, CSV y consola de solo lectura;
+     no permitir comandos de borrado o escritura en la consola.
+   - `VehicleCenter.kt`: perfil, llenados, mantenimiento y última parada de LiteDash Connect; su almacén
+     `vehicle_center` va en el respaldo.
+   - `PerformanceMode` + `Preferences.performanceMode`: baja el OBD y apaga ondas/demostración/intro;
+     no romper el modo normal.
+   - `RadioDial.kt`: dial FM/AM en la tarjeta de Música.
+
 ## Unidad objetivo
 
 Essgoo/Hiword 9" 1280×720, Android 15, MCU CVD1810, CAN Hiword Renault/Dacia, radio HCN

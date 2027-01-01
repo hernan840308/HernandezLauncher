@@ -58,6 +58,20 @@ buscador de Ajustes) y añade pruebas de taller, perfil/mantenimiento, modo rend
 5. **Radio HCN**: tocar play abre `com.hcn.autoradio` y pide el audio a su servicio para que empiece
    a sonar la emisora. Desde segundo plano Android puede impedir abrir la app; el audio se pide igual.
 
+6. **Taller de pruebas** (`app/.../WorkshopTests.kt`, `feature/obd/.../ObdCommands.kt`):
+   - pestaña **Taller → Pruebas** con batería/alternador, registro de sensores a CSV y consola OBD;
+   - la consola solo acepta lecturas (`01`, `02`, `03`, `07`, `09`, `0A`, `ATDP`, `ATDPN`, `ATRV`, `ATI`);
+   - el CSV graba las señales que el Taller puede leer y se guarda con el selector de archivos.
+
+7. **Centro del vehículo** (`app/.../VehicleCenter.kt`):
+   - perfil del coche, rendimiento real entre llenados y expediente de mantenimiento;
+   - muestra la última parada que guardó LiteDash Connect y la abre en el mapa;
+   - el almacén `vehicle_center` se incluye en el respaldo.
+
+8. **Modo rendimiento y dial de radio** (`core/vehicle/.../PerformanceMode.kt`, `feature/music/.../RadioDial.kt`):
+   - baja la frecuencia OBD y apaga ondas, demostración de Diseños y animación de entrada;
+   - la tarjeta de Música muestra un dial cuando la emisora FM/AM se puede leer del título o del artista.
+
 ## Compilar
 
 ```bash
@@ -80,7 +94,7 @@ un fork de LiteDash.
 
 - Remoto `upstream` (original): <https://github.com/IrvingGuerra/litedash>.
 - Los cambios propios viven en commits separados para poder hacer merge de las versiones nuevas.
-- LiteDash publicó etiquetas `v1.15.0`–`v1.15.28`; para no chocar con ellas, SHT Car usa `v1.17.x`
+- LiteDash publicó etiquetas `v1.15.0`–`v1.15.28`; para no chocar con ellas, SHT Car usa `v1.18.x`
   en adelante.
 - Al actualizar, revisar sobre todo `feature/music/.../HcnRadio.kt`, `FactoryRadio.kt`, strings de
   radio y `feature/obd`.

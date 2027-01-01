@@ -53,6 +53,9 @@ object WidgetFlags {
     const val TIME = "time"
     const val AVERAGE = "average"
     const val HEADING = "heading"
+
+    /** Viaje: cuánto falta para el servicio por kilometraje (D#143); solo sale con ese recordatorio prendido. */
+    const val SERVICE = "service"
     const val CAR = "car"
     const val ART = "art"
     const val SKIP = "skip"
@@ -78,7 +81,7 @@ object WidgetFlags {
     const val PICTURE_FILL = "fill"
 
     /**
-     * El auto 3D con la tarjeta de los demás widgets detrás ("card=on", con la piel elegida): sobre el mapa de fondo
+     * El auto 3D o la carretera con la tarjeta de los demás widgets detrás ("card=on", con la piel elegida): sobre el mapa de fondo
      * no se confunde con tu posición (D#119). De fábrica sin tarjeta: no se escribe.
      */
     const val CARD = "card"
@@ -91,6 +94,9 @@ object WidgetFlags {
     /** Si el auto [data] se ve desde arriba ([VIEW]). */
     fun carFromAbove(data: String) = value(data, VIEW) == VIEW_TOP
 
+    /** Si un widget [type] con [data] tiene dónde llevar la presión de las llantas: el auto visto desde arriba no. */
+    fun carriesTires(type: String, data: String) = !(type == TileTypes.CAR && carFromAbove(data))
+
     /** Los faros prendidos, con su haz de luz, en la vista desde arriba ("lights=on"). De fábrica apagados. */
     const val LIGHTS = "lights"
     const val LIGHTS_ON = "on"
@@ -98,7 +104,7 @@ object WidgetFlags {
     /** Si el auto [data] visto desde arriba lleva los faros prendidos ([LIGHTS]). */
     fun carLights(data: String) = value(data, LIGHTS) == LIGHTS_ON
 
-    /** Si el auto 3D [data] lleva tarjeta de fondo ([CARD]). */
+    /** Si el auto 3D o la carretera [data] lleva tarjeta de fondo ([CARD]). */
     fun carCard(data: String) = value(data, CARD) == CARD_ON
 
     fun on(data: String, key: String) = data.split(';').none { it == "$key=off" }
@@ -243,6 +249,8 @@ private fun WidgetOptionRows(d: Dependencies, tile: Tile, apps: List<App>, onPic
             FlagRow(d, tile, WidgetFlags.TIME, R.string.trip_time)
             FlagRow(d, tile, WidgetFlags.AVERAGE, R.string.trip_average)
             FlagRow(d, tile, WidgetFlags.HEADING, R.string.trip_heading)
+            // Sin el recordatorio por kilometraje no hay nada que mostrar: el renglón no sale.
+            if (d.prefs.serviceKm > 0) FlagRow(d, tile, WidgetFlags.SERVICE, R.string.reminder_service)
             PreciseLocationNote(d.trip)
             ResetTripButton(d.trip)
         }

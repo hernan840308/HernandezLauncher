@@ -11,6 +11,7 @@
     </plurals>
     <string name="map_location_off">Poloha v Androidu je vypnutá: zapni ji, aby tě mapa našla.</string>
     <string name="map_precise_missing">Chybí přesná poloha: s přibližnou tě mapa nemusí najít.</string>
+    <string name="map_no_signal">Žádný signál GPS: zkontroluj anténu nebo vyjeď pod otevřené nebe.</string>
     <string name="map_customize">Upravit mapu</string>
     <string name="map_orientation">Orientace</string>
     <string name="map_north">Automaticky</string>
@@ -64,6 +65,14 @@
     <string name="map_tab_style">Vzhled mapy</string>
     <string name="map_look_help">Změní všechny tvé widgety Mapa a mapu na celou obrazovku (i ty, které jsi změnil zvlášť).</string>
     <string name="map_pack_help">Celý tvůj kraj bez internetu, jedním stažením. Aktualizuje se několikrát ročně.</string>
+    <string name="map_place">Ukládat mapy do</string>
+    <string name="map_place_internal">Interní úložiště</string>
+    <string name="map_place_card">Externí úložiště</string>
+    <string name="map_place_free">%1$s · volno %2$s</string>
+    <string name="map_place_moving">Přesouvání map… %1$d %%</string>
+    <string name="map_place_no_room">Tvoje mapy se do tohoto úložiště nevejdou.</string>
+    <string name="map_place_failed">Přesun se nezdařil. Tvoje mapy jsou pořád tam, kde byly.</string>
+    <string name="map_place_missing">Úložiště s tvými mapami není připojené. Připoj ho, nebo klepni na interní a stáhni je tam.</string>
     <string name="map_pack_no_index">Připoj se k internetu a uvidíš dostupné mapy.</string>
     <string name="map_list_loading">Stahování seznamu map…</string>
     <string name="map_list_failed">Seznam map se nepodařilo stáhnout. Zkontroluj internet.</string>
@@ -152,7 +161,7 @@
     <string name="route_to_off">To místo je daleko od silnice.</string>
     <string name="route_no_path">Nenašli jsme tam cestu po silnici.</string>
     <string name="route_too_big">Tato cesta je na paměť této obrazovky příliš dlouhá. Zkuste bližší cíl.</string>
-    <string name="route_two_states">To místo je v jiném kraji. Bez internetu přijdou trasy mezi kraji později; zatím ho otevři v aplikaci s mapami.</string>
+    <string name="route_two_states">To místo je v jiném kraji a offline k němu nevedou žádné dálnice. Připoj se k internetu, nebo ho otevři v aplikaci s mapami.</string>
     <string name="route_online_failed">Trasu online se nepodařilo naplánovat. Zkus to znovu, nebo místo otevři v aplikaci s mapami.</string>
     <string name="route_online_failed_named">Trasu online se nepodařilo naplánovat. Zkus to znovu, nebo stáhni mapu %1$s.</string>
     <string name="route_other_state_off">To místo je v kraji %1$s. Trasa potřebuje i tuto mapu: stáhni ji, nebo místo otevři v aplikaci s mapami.</string>
@@ -160,9 +169,11 @@
     <string name="route_no_state_off">Trasa potřebuje mapu tvého kraje nebo země. Stáhni ji jednou (zóny slouží jen k prohlížení mapy).</string>
     <string name="route_no_state_named_off">Pro trasu potřebuješ mapu %1$s. Stáhni ji jednou (zóny slouží jen k prohlížení mapy).</string>
     <string name="route_no_map_off">Trasa potřebuje staženou mapu a pro tvou oblast zatím žádná není. Podívej se na dostupné a požádej o svou, nebo místo otevři v aplikaci s mapami.</string>
-    <string name="route_two_states_off">To místo je v jiném kraji. Trasy mezi kraji přijdou později; zatím ho otevři v aplikaci s mapami.</string>
+    <string name="route_two_states_off">To místo je v jiném kraji a offline k němu nevedou žádné dálnice: otevři ho v aplikaci s mapami.</string>
     <string name="guide_go">Jet</string>
     <string name="guide_end">Ukončit</string>
+    <string name="route_resume">Pokračovat v trase?</string>
+    <string name="route_resume_go">Pokračovat</string>
     <string name="guide_overview">Zobrazit trasu</string>
     <string name="guide_follow">Sledovat mě</string>
     <string name="guide_then">Potom</string>
@@ -240,6 +251,7 @@
     <string name="speed_beep">Pípnout při překročení</string>
     <string name="speed_beep_help">Jedno pípnutí, když značka zčervená, a další každých 5 sekund, pokud jedete ještě o %1$s rychleji.</string>
     <string name="speed_beep_test">Vyzkoušet pípnutí</string>
+    <string name="speed_beep_test_help">Zkoušku udělej se zapnutým rádiem.</string>
     <string name="speed_beep_testing">Zkouším…</string>
     <string name="speed_beep_failed">Nenašli jsme způsob, který by byl slyšet. Nic se nezměnilo; pošlete nám hlášení.</string>
     <string name="speed_beep_path">Pípnutí hraje přes</string>

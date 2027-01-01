@@ -4,6 +4,23 @@ Todos los cambios que nota quien usa SHT Car. Formato
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones
 [SemVer](https://semver.org/lang/es/).
 
+## [1.17.0] - 2027-01-01
+
+### Integrado de LiteDash 1.15.7–1.15.28
+- **Ajustes:** buscador para llegar directo a cualquier opción.
+- **Inicio:** flechas para cambiar de página, mover y redimensionar widgets con botones, deshacer una plantilla y un widget para abrir una pantalla de otra app.
+- **Taller y OBD:** datos propios del escáner (también importados de Torque), dato propio en el medidor, autonomía, gasto de gasolina por día/semana/mes/viaje, servicio restante en el widget Viaje, códigos completos con varias computadoras, medidores que se vacían al apagar el motor, escáneres que se cortaban al conectar, voltaje del adaptador sin aviso y datos propios que se conservan al cambiar de adaptador.
+- **Música:** letra `.lrc` en grande, canciones favoritas, salto de una canción dañada, radio por internet que reintenta y recuerda la última emisora, y controles de fábrica en FYT/NWD.
+- **Mapas:** mapas sin conexión en tarjeta SD o USB, aviso de antena GPS, reanudar una ruta a medias, ruta estable en túneles, búsqueda de estado por ciudad y límite/radares aunque el GPS no mande velocidad.
+- **Pantallas:** enlace automático de la radio de fábrica en HCN, NWD, FYT y Jancar; Bluetooth de Microntek; detección de encendido/apagado; volumen por el chip en TopWay/NWD y modo de noche por las luces del auto en FYT.
+- **Cámaras:** módulo nuevo apagado de fábrica, con vista en vivo, aviso si una cámara abre sin imagen y datos de USB/DVR en los reportes. Todavía no graba.
+- **Más:** corrección del velocímetro, bienvenida con permisos básicos, pronóstico de 7 días, aviso de novedades, página 1 eliminable, récords 0–100/0–60, respaldo y restauración más seguros, encontrar el auto con LiteDash Connect y Pro de la cuenta.
+
+### Conservado de SHT Car
+- Paquete `com.sthlauncher.tv`, nombre e icono STH, actualizador y catálogo propios.
+- Radio HCN inmediata, VLinker, modo Renault KWP2000/EMS3132, AI Taller, registro de errores y música de cualquier app.
+
+
 ## [1.16.1] - 2026-12-27
 
 ### Integrado de LiteDash 1.15.4–1.15.6

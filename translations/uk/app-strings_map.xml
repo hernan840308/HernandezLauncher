@@ -11,6 +11,7 @@
     </plurals>
     <string name="map_location_off">Місцезнаходження Android вимкнено: увімкніть його, щоб карта могла вас знайти.</string>
     <string name="map_precise_missing">Відсутнє точне місцезнаходження: з приблизним карта може вас не знайти.</string>
+    <string name="map_no_signal">Немає сигналу GPS: перевірте антену або виїдьте під відкрите небо.</string>
     <string name="map_customize">Налаштувати карту</string>
     <string name="map_orientation">Орієнтація</string>
     <string name="map_north">Автоматично</string>
@@ -64,6 +65,14 @@
     <string name="map_tab_style">Вигляд карти</string>
     <string name="map_look_help">Змінює всі ваші віджети «Карта» та повноекранну карту (включно з тими, які ви налаштовували окремо).</string>
     <string name="map_pack_help">Уся область без інтернету в одному завантаженні. Оновлюється кілька разів на рік.</string>
+    <string name="map_place">Зберігати карти в</string>
+    <string name="map_place_internal">Внутрішня пам’ять</string>
+    <string name="map_place_card">Зовнішня пам’ять</string>
+    <string name="map_place_free">%1$s · вільно %2$s</string>
+    <string name="map_place_moving">Перенесення карт… %1$d%%</string>
+    <string name="map_place_no_room">Ваші карти не вміщуються в цю пам’ять.</string>
+    <string name="map_place_failed">Не вдалося перенести. Ваші карти залишилися там, де були.</string>
+    <string name="map_place_missing">Пам’ять із вашими картами не під’єднано. Під’єднайте її або торкніться внутрішньої, щоб завантажити їх туди.</string>
     <string name="map_pack_no_index">Під’єднайтеся до інтернету, щоб переглянути доступні карти.</string>
     <string name="map_list_loading">Завантаження списку карт…</string>
     <string name="map_list_failed">Не вдалося завантажити список карт. Перевірте з’єднання з інтернетом.</string>
@@ -152,7 +161,7 @@
     <string name="route_to_off">Це місце знаходиться далеко від дороги.</string>
     <string name="route_no_path">Не вдалося знайти проїзд туди дорогами.</string>
     <string name="route_too_big">Цей маршрут задовгий для пам’яті цього пристрою. Спробуйте ближчий пункт призначення.</string>
-    <string name="route_two_states">Це місце в іншому регіоні. Без інтернету маршрути між регіонами з’являться пізніше; тим часом відкрийте місце у вашому застосунку карт.</string>
+    <string name="route_two_states">Це місце в іншому регіоні, і офлайн-трас, щоб туди доїхати, немає. Підключіться до інтернету або відкрийте місце у вашому застосунку карт.</string>
     <string name="route_online_failed">Не вдалося побудувати маршрут онлайн. Спробуйте ще раз або відкрийте місце у вашому застосунку карт.</string>
     <string name="route_online_failed_named">Не вдалося побудувати маршрут онлайн. Спробуйте ще раз або завантажте карту: %1$s.</string>
     <string name="route_other_state_off">Це місце знаходиться в регіоні %1$s. Для маршруту потрібна й ця карта: завантажте її або відкрийте місце у вашому застосунку карт.</string>
@@ -160,9 +169,11 @@
     <string name="route_no_state_off">Для побудови маршруту потрібна карта вашого регіону чи країни. Завантажте її один раз (зони призначені лише для перегляду карти).</string>
     <string name="route_no_state_named_off">Для побудови маршруту потрібна карта: %1$s. Завантажте її один раз (зони призначені лише для перегляду карти).</string>
     <string name="route_no_map_off">Для маршруту потрібна завантажена карта, а для вашого регіону її поки немає. Перегляньте доступні карти та надішліть запит або відкрийте місце у вашому застосунку карт.</string>
-    <string name="route_two_states_off">Це місце в іншому регіоні. Маршрути між регіонами з’являться пізніше; тим часом відкрийте місце у вашому застосунку карт.</string>
+    <string name="route_two_states_off">Це місце в іншому регіоні, і офлайн-трас, щоб туди доїхати, немає: відкрийте місце у вашому застосунку карт.</string>
     <string name="guide_go">Поїхали</string>
     <string name="guide_end">Завершити</string>
+    <string name="route_resume">Продовжити маршрут?</string>
+    <string name="route_resume_go">Продовжити</string>
     <string name="guide_overview">Весь маршрут</string>
     <string name="guide_follow">Стежити за рухом</string>
     <string name="guide_then">Далі</string>
@@ -240,6 +251,7 @@
     <string name="speed_beep">Сигнал при перевищенні</string>
     <string name="speed_beep_help">Один сигнал, коли знак стане червоним, і ще кожні 5 секунд, якщо їдете ще на %1$s швидше.</string>
     <string name="speed_beep_test">Перевірити сигнал</string>
+    <string name="speed_beep_test_help">Перевіряйте з увімкненим радіо.</string>
     <string name="speed_beep_testing">Перевірка…</string>
     <string name="speed_beep_failed">Не знайшли способу, за якого сигнал чути. Нічого не змінено; надішліть нам звіт.</string>
     <string name="speed_beep_path">Сигнал звучить через</string>

@@ -22,6 +22,7 @@ internal fun MusicRepository.switchMode(v: MusicMode, silence: Boolean = true) {
     // Lo que se supo del método anterior (avisos, supuestos) ya no vale.
     music.clear()
     if (users > 0) choose(sessions())
+    askMicrontek()
 }
 
 /**
@@ -71,7 +72,7 @@ internal fun MusicRepository.stopOthers(keep: String?) {
         }
     }
     val blind = music.song?.takeIf { it.blind && it.playing && it.pkg.isNotBlank() }
-    if (blind != null && blind.pkg != keep) pause(music)
+    if (blind != null && blind.pkg != keep) pause(music, automatic = true)
 }
 
 /** La canción del celular, si toca mostrarla en [lens]. */

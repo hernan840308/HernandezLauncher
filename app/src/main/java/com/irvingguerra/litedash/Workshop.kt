@@ -93,25 +93,52 @@ import kotlinx.coroutines.withContext
 internal var obdStoppedByUser = false
 
 /** Las pestañas del Taller (para recordar la elegida), la de códigos y la del adaptador (la última). */
-private const val WORKSHOP_TABS = "workshop"
+internal const val WORKSHOP_TABS = "workshop"
+internal val WORKSHOP_TAB_TITLES =
+    listOf(
+        R.string.tab_health, R.string.obd_codes, R.string.tab_sensors, R.string.tab_charts,
+        R.string.tab_adapter, R.string.tab_trips_hours, R.string.tab_ai_taller,
+    )
 private const val CODES_TAB = 1
-private const val ADAPTER_TAB = 4
-private const val TRIPS_TAB = 5
-private const val AI_TALLER_TAB = 6
+internal const val ADAPTER_TAB = 4
+internal const val TRIPS_TAB = 5
+internal const val AI_TALLER_TAB = 6
 
-/** Tocaron las horas del motor en la barra de arriba: sin adaptador, el Taller abre esta vez en «Viajes y horas». */
-private var openOnTrips = false
+/** Desde dónde se abrió el Taller: otro lado, un dato de la barra de arriba que también lleva las horas, o las horas mismas. */
+internal enum class HoursTap { NONE, BAR, HOURS }
 
-/** La próxima vez que se abra el Taller sin adaptador, que sea en «Viajes y horas» (donde está el horómetro). */
-internal fun openWorkshopHours() {
-    openOnTrips = true
+private var hoursTap = HoursTap.NONE
+
+/**
+ * La próxima vez que se abra el Taller, que sea en «Viajes y horas» (donde está el horómetro): siempre si tocaron las
+ * horas ([HoursTap.HOURS]); si fue otro dato de esa barra, solo sin adaptador.
+ */
+internal fun openWorkshopHours(tap: HoursTap) {
+    hoursTap = tap
+}
+
+/** La pestaña que se eligió en el buscador de Ajustes: manda sobre la de siempre, una sola vez. */
+private var askedTab: Int? = null
+
+/** La próxima vez que se abra el Taller, que sea en [tab] (aunque no haya adaptador). */
+internal fun openWorkshopTab(tab: Int) {
+    askedTab = tab
+}
+
+/** Con qué pestaña abre el Taller; null = la última que se usó. [linked] = conectado (o conectando) al adaptador. */
+internal fun workshopStart(tap: HoursTap, linked: Boolean): Int? = when {
+    tap == HoursTap.HOURS -> TRIPS_TAB
+    linked -> null
+    tap == HoursTap.BAR -> TRIPS_TAB
+    else -> ADAPTER_TAB
 }
 
 /**
  * El Taller (sección de Ajustes, "Salud del auto"), siempre con pestañas: el estado del auto por sistema,
- * códigos de falla (leer y borrar) con la verificación, sensores en vivo, gráficas, «Adaptador» y «Viajes y horas»
- * (conexión, alertas, gasolina, 0–100, viajes, horómetro y barra de arriba). Sin adaptador abre en «Adaptador» (o en «Viajes y horas» si se tocaron las horas del motor de la barra de arriba). Mientras se ve, quiere el escáner y el
- * OBD solo lee lo que hay aquí.
+ * códigos de falla (leer y borrar) con la verificación, sensores en vivo, gráficas, «Adaptador» (conexión, alertas,
+ * gasolina y motor) y «Viajes y horas» (0–100, viajes, horómetro y barra de arriba). Sin adaptador abre en «Adaptador»
+ * (tocando las horas del motor de la barra de arriba, siempre en «Viajes y horas»). Mientras se ve, quiere el escáner y
+ * el OBD solo lee lo que hay aquí.
  */
 @Composable
 internal fun Workshop(d: Dependencies, onTires: () -> Unit) {
@@ -162,30 +189,21 @@ internal fun Workshop(d: Dependencies, onTires: () -> Unit) {
 
     // Sin adaptador (ni conectando a uno) abre donde se conecta; lo demás se ve en gris. Si llegaron tocando las horas
     // del motor, en «Viajes y horas»: ahí están el horómetro y «Servicio hecho».
-    val onTrips = remember { openOnTrips.also { openOnTrips = false } }
-    var showHours by remember { mutableStateOf(onTrips) }
-    val tab = tabs(
-        listOf(
-            R.string.tab_health,
-            R.string.obd_codes,
-            R.string.tab_sensors,
-            R.string.tab_charts,
-            R.string.tab_adapter,
-            R.string.tab_trips_hours,
-            R.string.tab_ai_taller,
-        ),
-        WORKSHOP_TABS,
-        start = (if (onTrips) TRIPS_TAB else ADAPTER_TAB).takeIf { obd.state != ObdState.ON && obd.state != ObdState.CONNECTING },
-    )
+    val asked = remember { askedTab.also { askedTab = null } }
+    val start = remember {
+        (asked ?: workshopStart(hoursTap, linked = obd.state == ObdState.ON || obd.state == ObdState.CONNECTING)).also { hoursTap = HoursTap.NONE }
+    }
+    var showHours by remember { mutableStateOf(asked == null && start == TRIPS_TAB) }
+    val tab = tabs(WORKSHOP_TAB_TITLES, WORKSHOP_TABS, start = start)
     when {
-        // Los viajes guardados se ven aunque no haya adaptador conectado.
+        // Donde se conecta: se ve aunque no haya adaptador.
         tab == ADAPTER_TAB -> {
             Connection(d, permitted) { permitted = it }
             alerts()
             FuelCard(d.prefs)
             EngineSizeCard(d.prefs, obd)
         }
-        // Lo que se lleva la cuenta (tampoco necesita adaptador conectado para verse).
+        // Lo que se lleva la cuenta: los viajes guardados y las horas (tampoco necesita adaptador conectado para verse).
         tab == TRIPS_TAB -> {
             AccelTimerCard(d)
             TripsCard(d)
@@ -210,7 +228,10 @@ internal fun Workshop(d: Dependencies, onTires: () -> Unit) {
             }
             InspectionCard(report, reading)
         }
-        tab == 2 -> LiveSensors(d)
+        tab == 2 -> {
+            LiveSensors(d)
+            OwnPidsCard(obd)
+        }
         else -> LiveCharts(d)
     }
 }
@@ -317,10 +338,11 @@ class EngineAlertState {
  */
 @Composable
 fun EngineAlertBanner(d: Dependencies, state: EngineAlertState) {
-    if (rememberObd(d, d.prefs.engineAlerts)?.state != ObdState.ON) return
+    val obd = rememberObd(d, d.prefs.engineAlerts)
+    if (obd?.state != ObdState.ON) return
     val coolant = d.bus.watch(Signal.COOLANT)
     val voltage = d.bus.watch(Signal.VOLTAGE)
-    val alert = engineAlert(coolant, voltage, d.bus.watch(Signal.RPM))
+    val alert = engineAlert(coolant, voltage.takeUnless { obd.voltageFromAdapter }, d.bus.watch(Signal.RPM))
     var shown by state::shown
     var dismissed by state::dismissed
     // Una falla tiene que durar ([EngineAlert.holdMs]) antes de avisar; y para volver a
@@ -648,7 +670,9 @@ private fun CodesCard(obd: ObdRepository, scope: CoroutineScope, report: EngineR
                 r.permanent.map { code -> code to CodeKind.PERMANENT } +
                 r.pending.map { code -> code to CodeKind.PENDING })
                 .groupBy({ it.first }, { it.second }).toList()
-            if (codes.isEmpty()) {
+            if (r.codes == null) {
+                StatTile(stringResource(R.string.obd_codes), stringResource(R.string.obd_codes_silent), Modifier.fillMaxWidth(), valueColor = c.textMuted)
+            } else if (codes.isEmpty()) {
                 StatTile(stringResource(R.string.obd_codes), stringResource(R.string.obd_no_codes), Modifier.fillMaxWidth(), valueColor = c.good, dot = c.good)
             } else {
                 TileGrid(codes, minWidth = 280.dp, maxColumns = 2) { (code, kinds), modifier -> CodeTile(code, kinds, modifier) }
@@ -801,11 +825,15 @@ fun sensorText(signal: String, v: Float, units: UnitChoice, locale: java.util.Lo
         Signal.TIMING -> String.format(locale, "%.1f°", v)
         // Horas y minutos (h:mm).
         Signal.RUN_TIME -> (v / 60).toInt().let { m -> String.format(locale, "%d:%02d", m / 60, m % 60) }
-        Signal.DISTANCE_MIL, Signal.DISTANCE_CLEARED -> if (units.miles) with(String.format(locale, "%.0f", v.toMiles(true)), R.string.unit_mi) else with(String.format(locale, "%.0f", v), R.string.unit_km)
+        Signal.DISTANCE_MIL, Signal.DISTANCE_CLEARED -> with(carDistanceText(v, units.miles, locale), if (units.miles) R.string.unit_mi else R.string.unit_km)
         // Admisión y ambiente.
         else -> tempText(v, units.fahrenheit)
     }
 }
+
+/** Un contador de distancia del auto; en su tope ya no sigue contando: «65535+». */
+internal fun carDistanceText(km: Float, miles: Boolean, locale: java.util.Locale): String =
+    String.format(locale, "%.0f", km.toMiles(miles)) + if (km >= CAR_COUNTER_FULL_KM) "+" else ""
 
 private fun monitorName(m: MonitorName) = when (m) {
     MonitorName.MISFIRE -> R.string.monitor_misfire

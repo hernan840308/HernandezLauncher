@@ -11,6 +11,7 @@
     </plurals>
     <string name="map_location_off">Геолокация Android выключена: включи её, чтобы карта нашла тебя.</string>
     <string name="map_precise_missing">Нет точного местоположения: с приблизительным карта может тебя не найти.</string>
+    <string name="map_no_signal">Нет сигнала GPS: проверь антенну или выезжай под открытое небо.</string>
     <string name="map_customize">Настроить карту</string>
     <string name="map_orientation">Ориентация</string>
     <string name="map_north">Авто</string>
@@ -64,6 +65,14 @@
     <string name="map_tab_style">Вид карты</string>
     <string name="map_look_help">Меняет все твои виджеты «Карта» и полноэкранную карту (даже те, что ты менял отдельно).</string>
     <string name="map_pack_help">Весь регион без интернета, одной загрузкой. Обновляется несколько раз в год.</string>
+    <string name="map_place">Сохранять карты в</string>
+    <string name="map_place_internal">Внутренняя память</string>
+    <string name="map_place_card">Внешняя память</string>
+    <string name="map_place_free">%1$s · свободно %2$s</string>
+    <string name="map_place_moving">Перенос карт… %1$d%%</string>
+    <string name="map_place_no_room">Твои карты не помещаются в эту память.</string>
+    <string name="map_place_failed">Не удалось перенести. Твои карты остались там, где были.</string>
+    <string name="map_place_missing">Память с твоими картами не подключена. Подключи её или нажми на внутреннюю, чтобы скачать их туда.</string>
     <string name="map_pack_no_index">Подключись к интернету, чтобы увидеть доступные карты.</string>
     <string name="map_list_loading">Загрузка списка карт…</string>
     <string name="map_list_failed">Не удалось загрузить список карт. Проверь интернет.</string>
@@ -152,7 +161,7 @@
     <string name="route_to_off">Это место далеко от дороги.</string>
     <string name="route_no_path">Не нашли путь туда по дорогам.</string>
     <string name="route_too_big">Этот маршрут слишком длинный для памяти этого экрана. Попробуйте пункт назначения поближе.</string>
-    <string name="route_two_states">Это место в другом регионе. Без интернета маршруты между регионами появятся позже; пока открой его в своём приложении карт.</string>
+    <string name="route_two_states">Это место в другом регионе, и офлайн-трасс, чтобы туда доехать, нет. Подключись к интернету или открой его в своём приложении карт.</string>
     <string name="route_online_failed">Не удалось построить маршрут онлайн. Попробуй ещё раз или открой место в своём приложении карт.</string>
     <string name="route_online_failed_named">Не удалось построить маршрут онлайн. Попробуй ещё раз или скачай карту: %1$s.</string>
     <string name="route_other_state_off">Это место в регионе %1$s. Для маршрута нужна и эта карта: скачай её или открой место в своём приложении карт.</string>
@@ -160,9 +169,11 @@
     <string name="route_no_state_off">Для маршрута нужна карта твоего региона или страны. Скачай её один раз (зоны только для просмотра карты).</string>
     <string name="route_no_state_named_off">Для маршрута нужна карта: %1$s. Скачай её один раз (зоны только для просмотра карты).</string>
     <string name="route_no_map_off">Для маршрута нужна скачанная карта, а для твоего района её пока нет. Посмотри доступные и попроси свою или открой место в своём приложении карт.</string>
-    <string name="route_two_states_off">Это место в другом регионе. Маршруты между регионами появятся позже; пока открой его в своём приложении карт.</string>
+    <string name="route_two_states_off">Это место в другом регионе, и офлайн-трасс, чтобы туда доехать, нет: открой его в своём приложении карт.</string>
     <string name="guide_go">Поехали</string>
     <string name="guide_end">Завершить</string>
+    <string name="route_resume">Продолжить маршрут?</string>
+    <string name="route_resume_go">Продолжить</string>
     <string name="guide_overview">Весь маршрут</string>
     <string name="guide_follow">Следовать за мной</string>
     <string name="guide_then">Затем</string>
@@ -240,6 +251,7 @@
     <string name="speed_beep">Сигнал при превышении</string>
     <string name="speed_beep_help">Один сигнал, когда знак станет красным, и ещё каждые 5 секунд, если едете ещё на %1$s быстрее.</string>
     <string name="speed_beep_test">Проверить сигнал</string>
+    <string name="speed_beep_test_help">Проверяй при включённом радио.</string>
     <string name="speed_beep_testing">Проверка…</string>
     <string name="speed_beep_failed">Не нашлось способа, при котором сигнал слышно. Ничего не изменилось; отправьте нам отчёт.</string>
     <string name="speed_beep_path">Сигнал звучит через</string>

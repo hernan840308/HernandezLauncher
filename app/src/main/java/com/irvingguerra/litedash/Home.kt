@@ -95,11 +95,13 @@ import com.irvingguerra.litedash.core.ui.Button
 import com.irvingguerra.litedash.core.ui.Card
 import com.irvingguerra.litedash.core.ui.CardLook
 import com.irvingguerra.litedash.core.ui.CardStyle
+import com.irvingguerra.litedash.core.ui.IconButton
 import com.irvingguerra.litedash.core.ui.Icons
 import com.irvingguerra.litedash.core.ui.Label
 import com.irvingguerra.litedash.core.ui.LiteDashTheme
 import com.irvingguerra.litedash.core.ui.LocalCardLook
 import com.irvingguerra.litedash.core.ui.LocalColors
+import com.irvingguerra.litedash.core.ui.Segmented
 import com.irvingguerra.litedash.core.ui.LocalPlainCard
 import com.irvingguerra.litedash.core.ui.Radius
 import com.irvingguerra.litedash.core.ui.Typography
@@ -170,6 +172,8 @@ sealed interface Panel {
     data object BarSettings : Panel
     /** Elegir app para una pieza existente ([tileId]) o para una nueva (null); al elegir, regresa a [back]. */
     data class PickApp(val tileId: String?, val back: Panel? = null) : Panel
+    /** Elegir una pantalla suelta de otra app para el inicio: la lista de apps (null) o las pantallas de [owner]. */
+    data class PickScreen(val owner: App? = null) : Panel
     /** Elegir un widget de otra app para una pieza existente ([tileId]) o para una nueva (null). */
     data class PickWidget(val tileId: String?) : Panel
     /** Ajustes abiertos en el Taller (pieza de acceso directo). */
@@ -344,7 +348,7 @@ fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, 
                 // y así se eligió); si no, en las esquinas. En una pieza chica las cuatro pastillas
                 // taparían todo: ahí solo la pieza Llantas o el aviso. Sin llantas no hace falta medir la pieza.
                 // Cada carretera y auto dice si las lleva (su ajuste); si no lo tiene, lo de Ajustes → Llantas.
-                if (d.hasTpmsSource && showsTires(d, p) && !(p.type == TileTypes.CAR && WidgetFlags.carFromAbove(p.data))) BoxWithConstraints(hero) {
+                if (d.hasTpmsSource && showsTires(d, p) && WidgetFlags.carriesTires(p.type, p.data)) BoxWithConstraints(hero) {
                     val wheels = d.prefs.tiresOnCar != TiresOnCar.CORNERS
                     // Dónde pisa cada rueda: un archivo chico aparte del paquete, se pide la primera vez.
                     if (p.type == TileTypes.CAR && wheels) LaunchedEffect(car) { d.cars.fetchWheels(car) }
@@ -356,9 +360,9 @@ fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, 
                     }
                 } else Box(hero) { content(null) }
             }
-            // El auto 3D con la tarjeta de los demás widgets detrás, si así se eligió (sobre el mapa de fondo no se
-            // confunde con tu posición, D#119). La tarjeta se queda en su lugar mientras el auto crece.
-            if (p.type == TileTypes.CAR && WidgetFlags.carCard(p.data)) {
+            // El auto 3D o la carretera con la tarjeta de los demás widgets detrás, si así se eligió (sobre el mapa de
+            // fondo no se confunde con tu posición, D#119). La tarjeta se queda en su lugar mientras el auto crece.
+            if (p.type != TileTypes.IMAGE && WidgetFlags.carCard(p.data)) {
                 CompositionLocalProvider(LocalPlainCard provides false) { Card(Modifier.fillMaxSize()) { piece() } }
             } else piece()
         }
@@ -387,11 +391,11 @@ fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, 
         TileTypes.VOLUME -> VolumeTile(p.data, editing = actions.editing())
         TileTypes.PHONE_SCREEN -> PhoneScreenTile(d, p.data, editing = actions.editing())
         TileTypes.APP_WINDOW -> AppWindowTile(
-            d, p.id, appKeyOf(p.data)?.let { if (loaded == null) appOfKey(it) else d.apps.find(apps, it) }, editing = actions.editing(),
+            d, p.id, savedApp(d, loaded, p.data), editing = actions.editing(),
             onPick = { if (loaded != null) actions.onPanel(Panel.PickApp(p.id)) },
         )
         TileTypes.WEATHER -> WeatherTile(d.weather, days = p.flag(WidgetFlags.DAYS), range = p.flag(WidgetFlags.RANGE))
-        TileTypes.TRIP -> TripTile(d, time = p.flag(WidgetFlags.TIME), average = p.flag(WidgetFlags.AVERAGE), heading = p.flag(WidgetFlags.HEADING))
+        TileTypes.TRIP -> TripTile(d, time = p.flag(WidgetFlags.TIME), average = p.flag(WidgetFlags.AVERAGE), heading = p.flag(WidgetFlags.HEADING), service = p.flag(WidgetFlags.SERVICE))
         TileTypes.SPEEDOMETER -> SpeedometerTile(d, remember(p.data) { GaugeLook.parse(p.data) })
         TileTypes.GAUGE -> GaugeTile(
             d, signalOf(p.data), remember(p.data) { GaugeLook.parse(p.data) },
@@ -434,12 +438,17 @@ fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, 
         TileTypes.HOST_WIDGET -> HostWidgetTile(d, p, onPick = { actions.onPanel(Panel.PickWidget(p.id)) })
         TileTypes.APP -> {
             // Cargando la lista (#84): la app guardada en su lugar y abre directo; «Elegir app» solo ya cargada.
-            val app = appKeyOf(p.data)?.let { if (loaded == null) appOfKey(it) else d.apps.find(apps, it) }
+            val app = savedApp(d, loaded, p.data)
             AppTile(d.apps, app, named = p.flag(WidgetFlags.NAME)) {
                 if (app != null) d.apps.open(context, app) else if (loaded != null) actions.onPanel(Panel.PickApp(p.id))
             }
         }
     }
+}
+
+/** La app (o pantalla suelta) del widget [data]; mientras se busca, sin nombre en su lugar (#84). Null = ninguna o ya no existe. */
+private fun savedApp(d: Dependencies, loaded: List<App>?, data: String): App? = appKeyOf(data)?.let { key ->
+    if (loaded == null) appOfKey(key) else d.apps.find(loaded, key) ?: appOfKey(key).takeIf { key !in d.apps.screens }
 }
 
 /** Llena la pieza y avisa dónde está: de ahí crece al verse en grande ([Expanded]). */
@@ -570,6 +579,40 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     val carLayer = rememberOverlay(CAR_WAIT_MS, CAR_GROW_MS, CAR_SHRINK_MS)
     // Las llantas a pantalla completa: aparecen cuando el auto de arriba ya está pintado (la primera vez tarda en leerse).
     val tiresLayer = rememberOverlay(TIRES_WAIT_MS, TIRES_FADE_MS, TIRES_FADE_MS)
+    // El auto en grande con sus opciones al lado («Personalizar») y, si las llantas se abrieron desde el auto 3D, esa
+    // pieza: así las dos vistas se cambian entre sí arriba («3D | Llantas») y la siguiente vez abre la última.
+    var carStudio by remember { mutableStateOf(false) }
+    var tiresOfCar by remember { mutableStateOf<Tile?>(null) }
+    fun openTires(from: Tile? = null) {
+        tiresOfCar = from
+        tiresLayer.open = true
+    }
+    LaunchedEffect(carLayer.open) { if (!carLayer.open) carStudio = false }
+    // Cambio directo entre las dos vistas en grande, sin animación propia: la que llega tapa a la otra (las llantas
+    // se funden encima del auto; el auto aparece de golpe debajo de las llantas, que se van) y la tapada se quita.
+    var carSwap by remember { mutableStateOf<CarTap?>(null) }
+    LaunchedEffect(carSwap) {
+        when (carSwap) {
+            CarTap.TIRES -> {
+                tiresLayer.open = true
+                snapshotFlow { tiresLayer.covers || !tiresLayer.open }.first { it }
+                if (tiresLayer.open && carLayer.open) {
+                    carLayer.instant = true
+                    carLayer.open = false
+                }
+            }
+            CarTap.BIG -> {
+                if (!carLayer.open) {
+                    carLayer.instant = true
+                    carLayer.open = true
+                }
+                snapshotFlow { carLayer.covers || !carLayer.open }.first { it }
+                tiresLayer.open = false
+            }
+            null -> return@LaunchedEffect
+        }
+        carSwap = null
+    }
     // Lo que esté encima del tablero se quita para ver [what] en grande, creciendo desde el widget [from] (si ya
     // se está encogiendo otra cosa, sigue el origen de esa: no salta a medio camino).
     fun expand(what: Expanded, from: Tile?) {
@@ -651,7 +694,18 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     // su aviso con «Deshacer» (acomodando no hay avisos).
     LaunchedEffect(DesignNotice.shown) { if (DesignNotice.active) editing = false }
     // Al aplicar un Diseño, unos segundos de demostración (agujas y ondas se mueven solas).
-    LaunchedEffect(DesignShow.runs) { if (DesignShow.take()) DesignShow.play() }
+    // En marcha no: una velocidad falsa manejando confunde. La de verdad se sigue pidiendo mientras dura.
+    var showing by remember { mutableStateOf(false) }
+    if (showing) KeepSpeed(d)
+    LaunchedEffect(DesignShow.runs) {
+        if (!DesignShow.take()) return@LaunchedEffect
+        showing = true
+        try {
+            DesignShow.play { d.bus.value(Signal.SPEED) }
+        } finally {
+            showing = false
+        }
+    }
     // El permiso de Android para poner un widget de otra app: aquí (siempre presente), no en la lista, que se cierra.
     val hostContext = LocalContext.current
     val bindWidget = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -672,6 +726,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     fun backOf(p: Panel?): Panel? = when (p) {
         is Panel.PickApp -> p.back
         is Panel.PickGauge -> p.back
+        is Panel.PickScreen -> if (p.owner != null) Panel.PickScreen() else Panel.AddTile
         else -> null
     }
 
@@ -757,6 +812,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     if (d.prefs.welcomeSeen) {
         TripRecorderEffect(d)
         TripAverageEffect(d)
+        RangeEffect(d)
         EngineHoursEffect(d)
         ServiceDistanceEffect(d)
     }
@@ -765,6 +821,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
         when {
             panel != null -> panel = backOf(panel)
             tiresLayer.open -> tiresLayer.open = false
+            carLayer.open && carStudio -> carStudio = false
             carLayer.open -> carLayer.open = false
             expanded != null -> expanded = null
             else -> editing = false
@@ -791,8 +848,8 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
             onPanel = { panel = it },
             onNavigate = { app -> openNavigation(context, d.apps, app) },
             onCarOnly = {
-                // Con Llantas activo, tocar el auto 3D abre las llantas; si no, lo agranda.
-                if (it.type == TileTypes.CAR && d.hasTpmsSource && d.prefs.carTap == CarTap.TIRES) tiresLayer.open = true
+                // Con Llantas activo, tocar el auto 3D abre la vista que se dejó la última vez (el auto o sus llantas).
+                if (it.type == TileTypes.CAR && d.hasTpmsSource && d.prefs.carTap == CarTap.TIRES) openTires(from = it)
                 else {
                     bigTile = it
                     carLayer.open = true
@@ -800,7 +857,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
             },
             onCarBounds = { id, rect -> if (tileBounds[id] != rect) tileBounds[id] = rect },
             carHidden = { id -> carLayer.shown && bigTile?.id == id && carLayer.progress.value > 0f },
-            onTires = { tiresLayer.open = true },
+            onTires = { openTires() },
             editing = { editing },
             onMedia = { openMedia(it) },
             onExpand = { what, tile ->
@@ -817,6 +874,12 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
     val barActions = remember {
         BarActions(
             onHome = { backToDashboard() },
+            // Cierra lo que tape el inicio y cambia de página; al acomodar, sigue acomodando en la otra.
+            onPage = { by ->
+                if (!editing) backToDashboard()
+                moving = null
+                d.dashboard.goTo(d.dashboard.page + by)
+            },
             onApps = { panel = Panel.Drawer },
             onMusic = { if (expanded == Expanded.MEDIA) expanded = null else openMedia(null) },
             onNavigate = { if (expanded == Expanded.MAP) expanded = null else openMapShortcut() },
@@ -977,7 +1040,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                     // Lo que deja libre al ocultarse: el tablero lo gana, pero la cuadrícula no lo cuenta.
                     val freed = if (barShown) 0.dp else barThickness(d.prefs, rail)
                     val bar = @Composable { vertical: Boolean ->
-                        AppBar(d.apps, d.prefs, favorites, vertical, editing, musicBig, barActions, mapOpen = expanded == Expanded.MAP, guiding = session != null) {
+                        AppBar(d.apps, d.prefs, favorites, vertical, editing, musicBig, barActions, mapOpen = expanded == Expanded.MAP, guiding = session != null, page = d.dashboard.page, pageCount = d.dashboard.pageCount) {
                             if (twinkle != null && d.prefs.holidayLightsBar) BarLights(twinkle, vertical, railRight, Modifier.matchParentSize())
                         }
                     }
@@ -1009,8 +1072,11 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                 onMoved = { ok -> if (ok) moving = null else moveFailed = true },
                                 guide = guidePill,
                                 carData = if (carData) ({
-                                    TopCarData(d) {
-                                        if (d.prefs.engineHours && TOP_ENGINE_HOURS in d.prefs.topCarData) openWorkshopHours()
+                                    TopCarData(d, onHours = {
+                                        openWorkshopHours(HoursTap.HOURS)
+                                        panel = Panel.Workshop
+                                    }) {
+                                        if (d.prefs.engineHours && TOP_ENGINE_HOURS in d.prefs.topCarData) openWorkshopHours(HoursTap.BAR)
                                         panel = Panel.Workshop
                                     }
                                 }) else null,
@@ -1118,18 +1184,28 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                         if (calm && !d.prefs.dontAskHome && !isShortScreen()) HomePrompt(d.prefs, revision)
                                         EngineAlertBanner(d, engineAlert)
                                         TiresAlertBanner(d, actions.onTires, tiresAlert)
+                                        if (calm) UnfinishedRouteBanner(d, onGuide = ::showGuide)
                                         if (calm && !isShortScreen()) ReminderBanner(d.reminders)
                                         if (calm && !isShortScreen()) EngineServiceBanner(d)
                                         if (calm && !isShortScreen()) ServiceDistanceBanner(d)
-                                        if (calm) PhoneScreenNotice(d) { page -> if (page == null) expand(Expanded.PHONE, null) else d.dashboard.goTo(page) }
-                                        if (calm) d.updates?.Banner(onOpen = { openAbout(); panel = Panel.Updates })
+                                        if (calm && !isShortScreen()) WhatsNewBanner(d, onSee = { panel = Panel.PhoneSettings })
+                                        // Mientras la vista en grande crece o se encoge, no: quedaría encima de ella.
+                                        if (calm && expandedShown != Expanded.PHONE) PhoneScreenNotice(d) { page -> if (page == null) expand(Expanded.PHONE, null) else d.dashboard.goTo(page) }
+                                        // Por debajo de la versión mínima, su aviso (fijo) en lugar del de versión nueva.
+                                        if (rememberBelowMinimum(revision)) {
+                                            if (calm) MinVersionNotice(onUpdate = { if (d.updates != null) { openAbout(); panel = Panel.Updates } else openStore(context) })
+                                        } else if (calm) d.updates?.Banner(onOpen = { openAbout(); panel = Panel.Updates })
                                         val newModel = d.cars.outdated?.takeIf { it.id == car?.id }
                                         if (calm && car != null && newModel != null && carNoticeClosed != newModel.id) {
                                             CarUpdateNotice(d.cars, car, newModel, onClose = { carNoticeClosed = newModel.id })
                                         }
+                                        if (calm) ScreenRejectedNotice(d)
                                         if (calm) DesignAppliedNotice(d)
+                                        if (calm) TemplateAppliedNotice(d.dashboard)
                                     }
                                 }
+                                // Al acomodar, solo este: las plantillas se ponen desde ahí.
+                                if (editing) Box(Modifier.align(Alignment.TopCenter).widthIn(max = PROMPTS_MAX_WIDTH)) { TemplateAppliedNotice(d.dashboard) }
                             }
                             if (barBelow) bar(false)
                         }
@@ -1191,7 +1267,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                             Panel.Language, Panel.Appearance -> SettingsSection.APPEARANCE
                             else -> SettingsSection.CAR
                         },
-                        onTires = { panel = null; tiresLayer.open = true },
+                        onTires = { panel = null; openTires() },
                         onSection = { settingsSection = it },
                     )
                     Panel.Templates -> TemplatesPanel(d.dashboard, close = { panel = null }, onDesigns = { panel = Panel.Designs })
@@ -1212,11 +1288,13 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                         d,
                         close = { panel = null },
                         onPickApp = { panel = Panel.PickApp(null) },
+                        onPickScreen = { panel = Panel.PickScreen() },
                         onPickWidget = { panel = Panel.PickWidget(null) },
                         onPickGauge = { panel = Panel.PickGauge(null) },
                         onTiresSettings = { panel = Panel.TiresSettings },
                     )
                     is Panel.PickApp -> PickAppPanel(d, apps, p.tileId, close = { panel = backOf(p) })
+                    is Panel.PickScreen -> PickScreenPanel(d, p.owner, onOwner = { panel = Panel.PickScreen(it) }, back = { panel = backOf(p) }, close = { panel = null })
                     is Panel.PickWidget -> PickWidgetPanel(d, p.tileId, cell, close = { panel = null })
                     is Panel.PickGauge -> PickGaugePanel(d, p.tileId, close = { panel = backOf(p) })
                     // Las vistas previas llevan la piel de la página ([homeLook]): sobre el mapa de fondo no es la del
@@ -1234,7 +1312,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                         onPickApp = { panel = Panel.PickApp(p.tileId, back = p) },
                         onPickWidget = { panel = Panel.PickWidget(p.tileId) },
                         onSound = { openVolumeKeys(); panel = Panel.AppsSettings },
-                        preview = { t -> CompositionLocalProvider(LocalCardLook provides homeLook, LocalWidgetPreview provides true) { TileContent(d, t, loaded, car, revision, actions) } },
+                        preview = { t -> CompositionLocalProvider(LocalCardLook provides homeLook) { TileContent(d, t, loaded, car, revision, actions) } },
                     )
                 }
             } }
@@ -1248,12 +1326,39 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
 
         val big = bigTile
         if (carLayer.shown && panel == null && big != null) {
+            // El auto 3D lleva arriba sus botones (la carretera y la imagen, no) y, con «Personalizar», sus opciones al lado.
+            val isCar = big.type == TileTypes.CAR
             CarOnly(
                 d, car, big, tileBounds[big.id] ?: Rect.Zero, { carLayer.progress.value }, backdrop,
-                onTap = { carLayer.open = false }, onReady = { carLayer.ready = true },
+                // Con las opciones abiertas, el primer toque las cierra.
+                onTap = { if (carStudio) carStudio = false else carLayer.open = false }, onReady = { carLayer.ready = true },
+                top = if (isCar && carStudio) CAR_BAR_HEIGHT else 0.dp,
+                side = if (isCar && carStudio) { m -> CarLookPanel(d, car, m) } else null,
             )
             // Con la guía, su pastilla arriba (como en la música en grande); el resto de la pantalla sigue cerrando el auto.
-            if (guidePill != null) Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 12.dp, start = 16.dp, end = 16.dp)) { guidePill() }
+            if (!isCar && guidePill != null) Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 12.dp, start = 16.dp, end = 16.dp)) { guidePill() }
+            if (isCar) Row(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().safeDrawingPadding().padding(top = 12.dp, start = 16.dp, end = 16.dp)
+                    .graphicsLayer { alpha = carLayer.progress.value },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { guidePill?.invoke() }
+                // Con el módulo Llantas: cambiar a verlas, y así se queda para la siguiente vez.
+                if (d.hasTpmsSource) Segmented(
+                    listOf(CarTap.BIG to stringResource(R.string.car_view_3d), CarTap.TIRES to stringResource(R.string.tires)),
+                    CarTap.BIG,
+                    {
+                        if (it == CarTap.TIRES) {
+                            d.prefs.carTap = CarTap.TIRES
+                            tiresOfCar = big
+                            carSwap = CarTap.TIRES
+                        }
+                    },
+                )
+                Button(stringResource(R.string.design_customize), { carStudio = !carStudio }, primary = carStudio)
+                IconButton(Icons.close, { carLayer.open = false }, background = LocalColors.current.surfaceHigh)
+            }
         }
 
         if (tiresLayer.shown && panel == null) FitShort {
@@ -1264,6 +1369,14 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                     onClose = { tiresLayer.open = false },
                     onSettings = { tiresLayer.open = false; panel = Panel.TiresSettings },
                     onReady = { tiresLayer.ready = true },
+                    // Abiertas desde el auto 3D: de regreso al auto, y así se queda para la siguiente vez.
+                    onCar = tiresOfCar?.let { tile ->
+                        {
+                            d.prefs.carTap = CarTap.BIG
+                            bigTile = tile
+                            carSwap = CarTap.BIG
+                        }
+                    },
                 )
             }
         }
@@ -1302,6 +1415,9 @@ private class Overlay {
     var ready by mutableStateOf(false)
     val progress = Animatable(0f)
 
+    /** El siguiente cambio de [open] va de golpe, sin animación (lo tapa la otra capa: no se vería). */
+    var instant = false
+
     /** Ya completa: tapa todo el inicio. */
     val covers get() = shown && progress.value >= 1f
 }
@@ -1314,9 +1430,11 @@ private fun rememberOverlay(waitMs: Long, inMs: Int, outMs: Int): Overlay {
         if (layer.open) {
             layer.shown = true
             withTimeoutOrNull(waitMs) { snapshotFlow { layer.ready }.first { it } }
-            layer.progress.animateTo(1f, tween(inMs, easing = FastOutSlowInEasing))
+            if (layer.instant) layer.progress.snapTo(1f) else layer.progress.animateTo(1f, tween(inMs, easing = FastOutSlowInEasing))
+            layer.instant = false
         } else if (layer.shown) {
-            layer.progress.animateTo(0f, tween(outMs, easing = FastOutSlowInEasing))
+            if (layer.instant) layer.progress.snapTo(0f) else layer.progress.animateTo(0f, tween(outMs, easing = FastOutSlowInEasing))
+            layer.instant = false
             layer.shown = false
             layer.ready = false
         }
@@ -1393,7 +1511,7 @@ private val PROMPTS_MAX_WIDTH = 720.dp
 /** Tus apps favoritas de la barra ([dockFavorites]), al día con lo que cambie. */
 @Composable
 fun rememberFavorites(d: Dependencies, apps: List<App>): List<App> =
-    remember(apps, d.prefs.dock, d.music.preferred, d.prefs.projectionApp, BarItem.PROJECTION in d.prefs.barItems) { dockFavorites(d, apps) }
+    remember(apps, d.apps.screens, d.prefs.dock, d.music.preferred, d.prefs.projectionApp, BarItem.PROJECTION in d.prefs.barItems) { dockFavorites(d, apps) }
 
 /** Las del usuario, o unas sugeridas con lo que tenga instalado (navegación, música, mensajes). */
 fun dockFavorites(d: Dependencies, apps: List<App>): List<App> {
@@ -1552,6 +1670,8 @@ private val PILLS_MIN_WIDTH = 220.dp
 private val PILLS_MIN_HEIGHT = 160.dp
 
 /** Lo más que el auto en grande espera a estar pintado antes de crecer, lo que tarda en crecer y en regresar. */
+/** El lugar de los botones del auto en grande, arriba: con sus opciones abiertas, el auto y ellas empiezan debajo (solo, el auto no los toca). */
+private val CAR_BAR_HEIGHT = 56.dp
 private const val CAR_WAIT_MS = 600L
 private const val CAR_GROW_MS = 480
 private const val CAR_SHRINK_MS = 520

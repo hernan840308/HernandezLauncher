@@ -4,6 +4,7 @@ import com.irvingguerra.litedash.feature.car.StageThickness
 import com.irvingguerra.litedash.feature.car.StageLook
 import com.irvingguerra.litedash.feature.car.StageColor
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.compose.runtime.getValue
@@ -69,6 +70,7 @@ internal object PrefKeys {
     const val WELCOME_SEEN = "welcome_seen"
     const val WELCOME_STEP = "welcome_step"
     const val DONT_ASK_HOME = "dont_ask_home"
+    const val WHATS_NEW_SEEN = "whats_new_seen"
     const val OPEN_ON_BOOT = "open_on_boot"
     const val LANGUAGE = "language"
     const val HIDDEN = "hidden_apps"
@@ -84,6 +86,7 @@ internal object PrefKeys {
     const val GUIDE_CAR_VIEW = "guide_car_view"
     const val SPEED_LIMIT = "speed_limit"
     const val SPEED_ALERT = "speed_alert"
+    const val SPEED_CORRECTION = "speed_correction"
     const val SPEED_BEEP = "speed_beep"
     const val SPEED_BEEP_PATH = "speed_beep_path"
     const val SPEED_BEEP_QUIET = "speed_beep_quiet"
@@ -123,6 +126,9 @@ internal object PrefKeys {
     const val FUEL_SHOW = "fuel_show"
     const val FUEL_ECONOMY = "fuel_economy"
     const val FUEL_TANK_L = "fuel_tank_l"
+    const val FUEL_PRICE = "fuel_price"
+    const val RANGE_KM = "range_km"
+    const val RANGE_LITERS = "range_liters"
     const val ENGINE_LITERS = "engine_liters"
     const val TOP_CAR_DATA = "top_car_data"
     const val ENGINE_HOURS = "engine_hours"
@@ -142,6 +148,7 @@ internal object PrefKeys {
     const val BAR_BLUETOOTH_ADDED = "bar_bluetooth_added"
     const val BAR_HOME_ADDED = "bar_home_added"
     const val BAR_PROJECTION_ADDED = "bar_projection_added"
+    const val BAR_PAGES_ADDED = "bar_pages_added"
     const val BAR_STYLE = "bar_style"
     const val BAR_HIDDEN = "bar_hidden"
     const val NOTIFICATION_BADGES = "notification_badges"
@@ -156,6 +163,7 @@ internal object PrefKeys {
     const val SPLIT_OFF_BY_FAILURE = "split_off_by_failure"
     const val TRIP_LOG = "trip_log"
     const val BEST_ACCEL = "best_0_100"
+    const val BEST_ACCEL_MPH = "best_0_60"
     const val STATS = "anonymous_stats"
     const val HIDE_STATUS_BAR = "hide_status_bar"
     const val KEEP_SCREEN_ON = "keep_screen_on"
@@ -167,6 +175,9 @@ internal object PrefKeys {
     const val CAR_TAP = "car_tap"
     /** Boolean; sin guardar = prendido si ya hay un adaptador OBD. */
     const val OBD_MODULE = "obd_module"
+    const val CAMERA_MODULE = "camera_module"
+    const val CAMERA_ID = "camera_id"
+    const val CAMERA_TURN = "camera_turn"
     const val SPEED_UNITS = "speed_units"
     const val TEMP_UNITS = "temp_units"
 }
@@ -182,7 +193,7 @@ enum class TiresOnCar(val stored: String) {
     }
 }
 
-/** Qué hace tocar el auto 3D con Llantas activo: verlo en grande o subir a ver sus llantas. */
+/** Qué abre tocar el auto 3D con Llantas activo: el auto en grande o sus llantas. Se cambia arriba de las dos vistas («3D | Llantas») y se queda la última. */
 enum class CarTap(val stored: String) {
     BIG("big"), TIRES("tires");
 
@@ -226,7 +237,11 @@ enum class BarSize(val stored: String, val scale: Float) {
  * sin él no habría cómo salir del inicio.
  */
 enum class BarItem(val stored: String) {
-    HOME("home"), APPS("apps"), MUSIC("music"), VOLUME("volume"), NAVIGATE("navigate"), BLUETOOTH("bluetooth"), PROJECTION("projection"),
+    HOME("home"),
+
+    /** Las flechas ‹ › para cambiar de página; solo se ven con dos páginas o más. */
+    PAGES("pages"),
+    APPS("apps"), MUSIC("music"), VOLUME("volume"), NAVIGATE("navigate"), BLUETOOTH("bluetooth"), PROJECTION("projection"),
     PHONE("phone"),
     VOICE("voice"), SCREEN_OFF("screen_off"), FAVORITES("favorites"), SETTINGS("settings"),
 
@@ -284,6 +299,13 @@ enum class BarItem(val stored: String) {
             return normalize(all.toMutableList().apply { add(at, PROJECTION) })
         }
 
+        /** [items] con las flechas de página puestas (si no las tiene): después de Inicio; sin él, al principio. */
+        fun withPages(items: List<BarItem>): List<BarItem> {
+            val all = normalize(items)
+            if (PAGES in all) return all
+            return all.toMutableList().apply { add(all.indexOf(HOME) + 1, PAGES) }
+        }
+
         /**
          * El agregado de una sola vez a una barra guardada: como [withProjection], salvo que ya tenga una app de Android
          * Auto / CarPlay entre sus favoritas PROPIAS a la vista ([ownFavorites] = sus claves de app; null = las sugeridas,
@@ -298,11 +320,11 @@ enum class BarItem(val stored: String) {
 }
 
 /**
- * La barra de fábrica: Inicio, Apps, volumen y Música; tus favoritas (vacías: ninguna app de fábrica); Navegar, Bluetooth,
+ * La barra de fábrica: Inicio, las flechas de página (solo se ven con varias), Apps, volumen y Música; tus favoritas (vacías: ninguna app de fábrica); Navegar, Bluetooth,
  * Android Auto / CarPlay, voz y Ajustes. Teléfono se agrega si se quiere.
  */
 private val DEFAULT_BAR = listOf(
-    BarItem.HOME, BarItem.APPS, BarItem.VOLUME, BarItem.MUSIC, BarItem.FAVORITES, BarItem.NAVIGATE, BarItem.BLUETOOTH, BarItem.PROJECTION, BarItem.VOICE,
+    BarItem.HOME, BarItem.PAGES, BarItem.APPS, BarItem.VOLUME, BarItem.MUSIC, BarItem.FAVORITES, BarItem.NAVIGATE, BarItem.BLUETOOTH, BarItem.PROJECTION, BarItem.VOICE,
 )
 
 /** Las opciones de la barra de antes de poder editarla: si alguna se guardó, se respeta lo de esa persona. */
@@ -356,6 +378,11 @@ object Language {
 
     internal fun changed(language: String) {
         current = language
+    }
+
+    /** Se vuelve a leer del disco: un respaldo se pone al arrancar, cuando Android ya pidió textos y el idioma ya se leyó. */
+    internal fun forget() {
+        current = null
     }
 }
 
@@ -444,6 +471,7 @@ class Preferences(context: Context) {
 
     init {
         keepClockAndVolumeBareInDesigns()
+        p.splitBestAccel()
         if (freshInstall) p.edit {
             // Tus favoritas de la barra empiezan vacías (antes se sugerían las instaladas, y quien ya tenía LiteDash las
             // conserva).
@@ -649,6 +677,9 @@ class Preferences(context: Context) {
     /** El usuario pidió no volver a ver el aviso de "hazlo tu pantalla de inicio". */
     var dontAskHome by bool(PrefKeys.DONT_ASK_HOME, false)
 
+    /** La última novedad ([WHATS_NEW]) que ya se vio en esta pantalla; 0 = ninguna. */
+    var whatsNewSeen by int(PrefKeys.WHATS_NEW_SEEN, 0)
+
     /** Abrir LiteDash al encender la pantalla ([BootLaunch]); apagado de fábrica. */
     var openOnBoot by bool(PrefKeys.OPEN_ON_BOOT, false)
 
@@ -701,6 +732,9 @@ class Preferences(context: Context) {
 
     /** Navegando en un mapa grande (widget o en grande): la vista Auto (tu auto de espaldas) en vez de la Flecha. */
     var guideCarView by bool(PrefKeys.GUIDE_CAR_VIEW, false)
+
+    /** Por ciento que se suma (o resta) a la velocidad que se enseña, para que coincida con el tablero; 0 = sin corrección. */
+    var speedCorrection by int(PrefKeys.SPEED_CORRECTION, 0)
 
     /** El letrero del límite de velocidad de la calle (de tus mapas bajados) en la guía y el mapa. */
     var speedLimit by bool(PrefKeys.SPEED_LIMIT, true)
@@ -806,6 +840,16 @@ class Preferences(context: Context) {
     }
 
     /**
+     * Las flechas de página llegaron en la 1.15.27 (Irving: para pantallas donde deslizar no responde bien): una sola vez
+     * se le ponen a quien ya tenía su barra. Si luego las quita, no regresan.
+     */
+    fun addPagesToBar() {
+        if (p.getBoolean(PrefKeys.BAR_PAGES_ADDED, false)) return
+        p.edit { putBoolean(PrefKeys.BAR_PAGES_ADDED, true) }
+        if (BarItem.PAGES !in barItems) barItems = BarItem.withPages(barItems)
+    }
+
+    /**
      * El botón de Bluetooth llegó a la barra en la 1.4.140 (Irving: "por defecto, como el del mapa"): una
      * sola vez se le pone, junto al de navegar, a quien ya tenía su barra. Si luego lo quita, no regresa.
      */
@@ -892,8 +936,11 @@ class Preferences(context: Context) {
     /** Contar esta pantalla en las estadísticas anónimas (ver [Stats]); prendido de fábrica. */
     var stats by bool(PrefKeys.STATS, true)
 
-    /** El mejor 0 a 100 (segundos); 0 = todavía no hay. */
+    /** El mejor 0 a 100 km/h (segundos); 0 = todavía no hay. */
     var bestAccel by float(PrefKeys.BEST_ACCEL, 0f)
+
+    /** El mejor 0 a 60 mph, aparte (es más fácil); 0 = todavía no hay. */
+    var bestAccelMph by float(PrefKeys.BEST_ACCEL_MPH, 0f)
 
     /** Llantas sobre la pieza del auto (con una fuente de llantas elegida). */
     var tiresOnCar by mapped(PrefKeys.TIRES_ON_CAR, TiresOnCar::fromStored) { it.stored }
@@ -905,6 +952,15 @@ class Preferences(context: Context) {
     var obdModule by Stored(if (p.contains(PrefKeys.OBD_MODULE)) p.getBoolean(PrefKeys.OBD_MODULE, false) else null) { v ->
         p.edit { if (v == null) remove(PrefKeys.OBD_MODULE) else putBoolean(PrefKeys.OBD_MODULE, v) }
     }
+
+    /** El módulo Cámaras (ver en vivo las cámaras de la pantalla); apagado de fábrica. */
+    var cameraModule by bool(PrefKeys.CAMERA_MODULE, false)
+
+    /** La cámara que se ve en Ajustes → Cámaras; null = la primera. */
+    var cameraId by string(PrefKeys.CAMERA_ID)
+
+    /** Giro de la imagen de la cámara, en grados (0, 90, 180, 270): cada pantalla monta las suyas distinto. */
+    var cameraTurn by int(PrefKeys.CAMERA_TURN, 0)
 
     /** Aviso arriba del inicio cuando una llanta tiene problema. */
     var tiresBanner by bool(PrefKeys.TIRES_BANNER, true)
@@ -923,6 +979,13 @@ class Preferences(context: Context) {
 
     /** Tamaño del tanque en litros (0 = sin escribir); se escribe en galones con unidades de EE. UU. */
     var fuelTankL by float(PrefKeys.FUEL_TANK_L, 0f)
+
+    /** Lo que cuesta el litro de gasolina (0 = sin escribir), para el gasto de los viajes; ver [UnitChoice.pricePerGallon]. */
+    var fuelPrice by float(PrefKeys.FUEL_PRICE, 0f)
+
+    /** Lo juntado para el rendimiento de la autonomía ([com.irvingguerra.litedash.feature.obd.RangeAverage]). */
+    var rangeKm by float(PrefKeys.RANGE_KM, 0f)
+    var rangeLiters by float(PrefKeys.RANGE_LITERS, 0f)
 
     /** Cilindrada del motor en litros (0 = sin escribir): para estimar el consumo en autos sin sensor de flujo de aire. */
     var engineLiters by float(PrefKeys.ENGINE_LITERS, 0f)
@@ -1055,3 +1118,12 @@ internal fun bareLayouts(json: String): String = runCatching {
     }
     org.json.JSONTokener(json).nextValue().also(::walk).toString()
 }.getOrDefault(json)
+
+/**
+ * El récord de 0 a 60 mph se guarda aparte del de 0 a 100 km/h: la primera vez se copia el que había, para que nadie lo
+ * pierda. Se guarda aunque no haya ninguno: así uno nuevo de km/h ya no se copia después.
+ */
+internal fun SharedPreferences.splitBestAccel() {
+    if (contains(PrefKeys.BEST_ACCEL_MPH)) return
+    edit { putFloat(PrefKeys.BEST_ACCEL_MPH, getFloat(PrefKeys.BEST_ACCEL, 0f)) }
+}

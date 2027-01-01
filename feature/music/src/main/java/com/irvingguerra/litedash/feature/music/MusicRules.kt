@@ -15,6 +15,8 @@ internal enum class Channel(val label: String) {
     OWN("reproductor propio"),
     /** El perfil de la radio de fábrica de su marca ([FactoryRadio]). */
     PROFILE("perfil"),
+    /** Los botones propios de la música de fábrica ([FactoryMusicButtons]: FYT y NWD). */
+    FACTORY("botones de fábrica"),
     /** Los controles de su sesión de medios. */
     SESSION("sesión"),
     /** La tecla multimedia a su receptor del botón, como el volante. */
@@ -209,16 +211,47 @@ internal fun playsBluetooth(source: SourceKind?, standIn: Boolean): Boolean = so
  */
 internal fun retriesPostponed(speedUnknown: Boolean, asked: Boolean): Boolean = !speedUnknown || asked
 
+/** Qué hacer al tocar el reintento de una receta pospuesta ([retryPostponed]). */
+internal enum class PostponedRetry { DROP, WAIT, TRY }
+
+/**
+ * El reintento de una receta pospuesta que aún vale ([wanted]) tras [tries] intentos: con la radio sonando espera a que se
+ * calle, sin gastar un intento (nada automático le quita el sonido a la radio: el daño del reporte 5D6B0F).
+ */
+internal fun postponedRetry(wanted: Boolean, radioOn: Boolean, tries: Int): PostponedRetry = when {
+    !wanted || tries >= POSTPONED_RETRIES -> PostponedRetry.DROP
+    radioOn -> PostponedRetry.WAIT
+    else -> PostponedRetry.TRY
+}
+
+/** Qué hacer con la entrada del Bluetooth que pide el aviso, según la radio ([radioFirst]). */
+internal enum class RadioFirst { ASK, WAIT, HOLD }
+
+/**
+ * ¿Se pide la entrada del Bluetooth por el aviso, o la radio va primero? Sonando ([radioOn]), no se pide. En una TopWay con
+ * radio enlazada ([linked]) que aún no dice si tiene el audio (null: LiteDash acaba de abrir), se espera hasta
+ * [RADIO_KNOWN_MS] a saberlo: pedir la fuente 8 antes callaba la FM que ya sonaba (reporte 5D6B0F). Sin respuesta, se pide.
+ */
+internal fun radioFirst(family: HeadUnit, linked: Boolean, radioOn: Boolean?, waitedMs: Long): RadioFirst = when {
+    radioOn == true -> RadioFirst.HOLD
+    radioOn == null && family == HeadUnit.TOPWAY && linked && waitedMs < RADIO_KNOWN_MS -> RadioFirst.WAIT
+    else -> RadioFirst.ASK
+}
+
+internal const val RADIO_KNOWN_MS = 2_000L
+
 /** El celular primero; si ya no hay enlace, el camino de siempre. */
 private fun phoneFirst(rest: Plan) = rest.copy(route = listOf(Channel.PHONE) + rest.route)
 
 /**
  * Tras un play que llegó por [via] a una app que no dice qué hace, ¿se da por hecho que suena ([MusicRepository.Lens.assume])?
  * A ciegas (estaba a la vista): si la tecla llegó (receptor, sesión o sistema). Al despertarla: si contestó su receptor
- * o su sesión y es la de la pantalla ([source]: Bluetooth o FM, no avisan) o no tiene servicio que diga más.
+ * o su sesión y es la de la pantalla ([source]: Bluetooth o FM, no avisan) o no tiene servicio que diga más. Por los botones
+ * de la música de fábrica, siempre (no avisa).
  */
 internal fun assumesPlay(plan: Plan, via: Channel?, source: Boolean, hasService: Boolean): Boolean = when {
     via == null -> false
+    via == Channel.FACTORY -> true
     plan.wake -> (via == Channel.RECEIVER || via == Channel.SESSION) && (source || !hasService)
     else -> via == Channel.RECEIVER || via == Channel.SESSION_KEY || via == Channel.SYSTEM
 }

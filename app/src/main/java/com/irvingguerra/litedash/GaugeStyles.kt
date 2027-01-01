@@ -291,11 +291,14 @@ data class RoadLook(
     val gauge: GaugeLook = GaugeLook(),
     val trip: Set<RoadTrip> = DEFAULT_TRIP,
     val tires: Boolean? = null,
+    /** Con la tarjeta de los demás widgets detrás ([WidgetFlags.CARD], como el auto 3D; D#119). De fábrica, sin ella. */
+    val card: Boolean = false,
 ) {
     fun encode(): String = (
         listOf(gauge.encode()) + listOfNotNull(
             speed.takeIf { it != RoadSpeed.TEXT }?.let { "$SPEED=${it.stored}" },
             tires?.let { TileTires.encode(it) },
+            "${WidgetFlags.CARD}=${WidgetFlags.CARD_ON}".takeIf { card },
             // Vacío ("trip=") = sin datos del viaje.
             trip.takeIf { it != DEFAULT_TRIP }?.let { t -> "$TRIP=" + RoadTrip.entries.filter { it in t }.joinToString(",") { it.stored } },
         )
@@ -316,6 +319,7 @@ data class RoadLook(
                     ?.mapNotNull { s -> RoadTrip.entries.firstOrNull { it.stored == s } }?.toSet()
                     ?: DEFAULT_TRIP,
                 tires = TileTires.parse(data),
+                card = WidgetFlags.carCard(data),
             )
         }
     }
@@ -356,7 +360,7 @@ private fun Colors.shades(p: GaugeParts): List<Color> = when {
 }
 
 /** El color de lo que se llena para el valor [f] (0–1); lo que preocupa, siempre rojo. */
-private fun Colors.gauge(color: GaugeColor, car: Color, f: Float, warning: Boolean): Color =
+internal fun Colors.gauge(color: GaugeColor, car: Color, f: Float, warning: Boolean): Color =
     if (warning) danger else colorAt(ramp(color, car), f)
 
 /** Lo mismo que [gauge] para cualquier valor con [colorAt]: se arma una vez fuera del dibujo, no por cuadro. */
@@ -689,8 +693,6 @@ private fun GradientGauge(number: String, unit: String, tag: String, p: GaugePar
         val track = Stroke(band)
         val trackBox = Size((outer - band / 2) * 2, (outer - band / 2) * 2)
         val trackAt = Offset(d.center.x - outer + band / 2, d.center.y - outer + band / 2)
-        val glowAt = Offset(d.center.x - outer + band / 2, d.center.y - outer + band / 2)
-        val glowBox = Size((outer - band / 2) * 2, (outer - band / 2) * 2)
         val glowStroke = Stroke(band * 1.6f)
         // Un filo claro por fuera, como en los tableros nuevos.
         val rim = Stroke((band * (0.06f + 0.07f * big)).coerceAtLeast(1.5f), cap = StrokeCap.Round)
@@ -705,7 +707,7 @@ private fun GradientGauge(number: String, unit: String, tag: String, p: GaugePar
         onDrawBehind {
             val f = p.fraction()
             // Resplandor suave detrás de lo encendido.
-            if (f > 0.002f) drawArc(colorAt(shades, f).copy(alpha = 0.10f), START_ANGLE, SWEEP * f, false, glowAt, glowBox, style = glowStroke)
+            if (f > 0.002f) drawArc(colorAt(shades, f).copy(alpha = 0.10f), START_ANGLE, SWEEP * f, false, trackAt, trackBox, style = glowStroke)
             if (big > 0f) drawArc(c.text.copy(alpha = 0.07f * big), START_ANGLE, SWEEP, false, trackAt, trackBox, style = track)
             for (k in 0..count) {
                 val pos = k.toFloat() / count

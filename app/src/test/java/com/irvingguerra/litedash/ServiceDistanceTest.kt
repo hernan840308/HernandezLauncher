@@ -54,6 +54,17 @@ class ServiceDistanceTest {
     }
 
     @Test
+    fun audit01A3_theWidgetIsDueByRealMeters_notByTheRoundedNumber() {
+        // A 499 m se ve 0 km, pero todavía no toca: igual que el aviso del inicio y Ajustes.
+        assertEquals(RoundedServiceLeft(0, due = false), roundedServiceLeft(4_999_501.0, 5_000, 1_000.0))
+        assertEquals(RoundedServiceLeft(1, due = false), roundedServiceLeft(4_999_400.0, 5_000, 1_000.0))
+        assertEquals(RoundedServiceLeft(0, due = true), roundedServiceLeft(5_000_000.0, 5_000, 1_000.0))
+        assertEquals(RoundedServiceLeft(0, due = true), roundedServiceLeft(6_000_000.0, 5_000, 1_000.0))
+        // En millas, a 800 m (media milla).
+        assertEquals(RoundedServiceLeft(0, due = false), roundedServiceLeft(4_999_200.0, 5_000, 1_000.0 * KM_PER_MILE))
+    }
+
+    @Test
     fun theTypedDistanceIsInTheUsersUnit() {
         assertEquals(3_200_000.0, parseDistanceM("3200", miles = false)!!, 0.0)
         assertEquals(1_609_344.0, parseDistanceM("1000", miles = true)!!, 1.0)
@@ -61,5 +72,42 @@ class ServiceDistanceTest {
         assertNull(parseDistanceM("12a", miles = false))
         // Las opciones para millas son millas redondas.
         assertEquals(listOf(3_000, 5_000, 7_500, 10_000), SERVICE_KM_FOR_MILES.drop(1).map { Math.round(it / KM_PER_MILE) })
+    }
+
+    /** Lo que suma una serie de lecturas seguidas ya conectado, empezando en [start]. */
+    private fun liveKm(start: Int, vararg reads: Int): Int {
+        var kept = start
+        return reads.sumOf { km -> carStepKm(kept, km, first = false).also { kept = keptCarKm(kept, km, first = false) } }
+    }
+
+    @Test
+    fun audit12A2_twoComputersTakingTurnsDoNotAddKm() {
+        assertEquals(1, liveKm(300, 301, 300, 301, 300, 301))
+        // Lo andado de verdad se sigue contando, una vez.
+        assertEquals(3, liveKm(300, 301, 300, 302, 301, 303, 302))
+        assertEquals(3, liveKm(300, 301, 302, 303))
+        // Al conectar, o con una bajada grande, manda lo leído.
+        assertEquals(299, keptCarKm(300, 299, first = true))
+        assertEquals(40, keptCarKm(300, 40, first = false))
+        assertEquals(1_234, keptCarKm(null, 1_234, first = true))
+    }
+
+    @Test
+    fun audit06A1_engineOffKeepsTheCarCounter() {
+        val wait = CarCounterWait(0)
+        // Motor apagado diez minutos: calla todo y no se olvida.
+        for (s in 1L..600L) assertFalse(wait.lost(s * 1_000, given = true, answers = false))
+        // Al encenderlo, otro dato puede contestar un poco antes que el contador.
+        assertFalse(wait.lost(601_000, given = true, answers = true))
+    }
+
+    @Test
+    fun aCarThatAnswersWithoutItsCounterLosesIt() {
+        val wait = CarCounterWait(0)
+        wait.seen(10_000)
+        assertFalse(wait.lost(40_000, given = true, answers = true))
+        assertTrue(wait.lost(40_001, given = true, answers = true))
+        // Otro auto que no da ese dato: se olvida aunque no se le pida nada más.
+        assertTrue(CarCounterWait(0).lost(30_001, given = false, answers = false))
     }
 }

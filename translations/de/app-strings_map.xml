@@ -9,6 +9,7 @@
     </plurals>
     <string name="map_location_off">Der Android-Standort ist aus: Schalte ihn ein, damit die Karte dich findet.</string>
     <string name="map_precise_missing">Genauer Standort fehlt: Mit dem ungefähren findet dich die Karte vielleicht nicht.</string>
+    <string name="map_no_signal">Kein GPS-Signal: Prüfe die Antenne oder fahr unter freien Himmel.</string>
     <string name="map_customize">Karte anpassen</string>
     <string name="map_orientation">Ausrichtung</string>
     <string name="map_north">Automatisch</string>
@@ -62,6 +63,14 @@
     <string name="map_tab_style">Kartenstil</string>
     <string name="map_look_help">Ändert alle deine Karten-Widgets und die Vollbildkarte (auch die, die du einzeln geändert hast).</string>
     <string name="map_pack_help">Dein ganzes Bundesland ohne Internet, in einem Download. Wird ein paar Mal im Jahr aktualisiert.</string>
+    <string name="map_place">Karten speichern in</string>
+    <string name="map_place_internal">Interner Speicher</string>
+    <string name="map_place_card">Externer Speicher</string>
+    <string name="map_place_free">%1$s · %2$s frei</string>
+    <string name="map_place_moving">Deine Karten werden verschoben… %1$d %%</string>
+    <string name="map_place_no_room">Deine Karten passen nicht auf diesen Speicher.</string>
+    <string name="map_place_failed">Verschieben fehlgeschlagen. Deine Karten sind noch da, wo sie waren.</string>
+    <string name="map_place_missing">Der Speicher mit deinen Karten ist nicht verbunden. Verbinde ihn oder tippe auf den internen, um sie dort zu laden.</string>
     <string name="map_pack_no_index">Verbinde dich mit dem Internet, um die verfügbaren Karten zu sehen.</string>
     <string name="map_list_loading">Kartenliste wird geladen…</string>
     <string name="map_list_failed">Die Kartenliste konnte nicht geladen werden. Prüfe deine Internetverbindung.</string>
@@ -150,7 +159,7 @@
     <string name="route_to_off">Dieser Ort ist weit von einer Straße entfernt.</string>
     <string name="route_no_path">Wir haben keinen Weg über Straßen dorthin gefunden.</string>
     <string name="route_too_big">Diese Fahrt ist zu lang für den Speicher dieses Bildschirms. Versuch ein näheres Ziel.</string>
-    <string name="route_two_states">Dieser Ort liegt in einem anderen Bundesland. Ohne Internet kommen Routen zwischen Bundesländern später; öffne ihn bis dahin in deiner Karten-App.</string>
+    <string name="route_two_states">Dieser Ort liegt in einem anderen Bundesland, und offline gibt es keine Autobahnen dorthin. Verbinde dich mit dem Internet oder öffne ihn in deiner Karten-App.</string>
     <string name="route_online_failed">Die Online-Route konnte nicht berechnet werden. Versuch es noch einmal oder öffne den Ort in deiner Karten-App.</string>
     <string name="route_online_failed_named">Die Online-Route konnte nicht berechnet werden. Versuch es noch einmal oder lade die Karte von %1$s herunter.</string>
     <string name="route_other_state_off">Dieser Ort liegt in %1$s. Die Route braucht auch diese Karte: Lade sie herunter oder öffne den Ort in deiner Karten-App.</string>
@@ -158,9 +167,11 @@
     <string name="route_no_state_off">Die Route braucht die Karte deines Bundeslands oder Landes. Lade sie einmal herunter (Zonen dienen nur zum Ansehen der Karte).</string>
     <string name="route_no_state_named_off">Für die Route brauchst du die Karte von %1$s. Lade sie einmal herunter (Zonen dienen nur zum Ansehen der Karte).</string>
     <string name="route_no_map_off">Die Route braucht eine heruntergeladene Karte, und für deine Gegend gibt es noch keine. Sieh dir die verfügbaren an und wünsch dir deine, oder öffne den Ort in deiner Karten-App.</string>
-    <string name="route_two_states_off">Dieser Ort liegt in einem anderen Bundesland. Routen zwischen Bundesländern kommen später; öffne ihn bis dahin in deiner Karten-App.</string>
+    <string name="route_two_states_off">Dieser Ort liegt in einem anderen Bundesland, und offline gibt es keine Autobahnen dorthin: Öffne ihn in deiner Karten-App.</string>
     <string name="guide_go">Los</string>
     <string name="guide_end">Beenden</string>
+    <string name="route_resume">Route fortsetzen?</string>
+    <string name="route_resume_go">Fortsetzen</string>
     <string name="guide_overview">Route ansehen</string>
     <string name="guide_follow">Mir folgen</string>
     <string name="guide_then">Dann</string>
@@ -236,6 +247,7 @@
     <string name="speed_beep">Piepen beim Überschreiten</string>
     <string name="speed_beep_help">Ein Piepton, wenn das Schild rot wird, und alle 5 Sekunden ein weiterer, wenn du noch %1$s schneller fährst.</string>
     <string name="speed_beep_test">Piepton testen</string>
+    <string name="speed_beep_test_help">Mach den Test, während das Radio läuft.</string>
     <string name="speed_beep_testing">Wird getestet…</string>
     <string name="speed_beep_failed">Wir haben keinen hörbaren Weg gefunden. Es wurde nichts geändert; schick uns einen Bericht.</string>
     <string name="speed_beep_path">Der Piepton kommt über</string>

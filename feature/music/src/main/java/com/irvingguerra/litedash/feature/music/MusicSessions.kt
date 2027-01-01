@@ -47,9 +47,11 @@ internal fun MusicRepository.startAvrcp() {
 internal fun MusicRepository.onAvrcpController(controller: MediaController?) {
     mainHandler.post {
         avrcpController?.unregisterCallback(avrcpWatch)
-        avrcpController = controller
-        avrcpLast = controller?.playbackState?.state
-        controller?.registerCallback(avrcpWatch, mainHandler)
+        // Llegó tarde, ya sin piezas a la vista ([stop]): no se escucha; al volver se conecta otra vez.
+        val current = controller.takeIf { users > 0 }
+        avrcpController = current
+        avrcpLast = current?.playbackState?.state
+        current?.registerCallback(avrcpWatch, mainHandler)
         if (users > 0) choose(sessions())
     }
 }
@@ -80,6 +82,7 @@ internal fun MusicRepository.start() {
     // FYT: la música del celular por el módulo Bluetooth de com.syu.ms y lo que sus apps le avisan al launcher. La
     // primera vez el módulo se arma y se conecta en [MusicRepository.warmUp] (consulta al instalador); ya armado, aquí.
     if (fytReady) fytBluetooth?.open()
+    askMicrontek()
     FytLauncherService.sink = ::hear
     NotificationService.media = notifications
     loadSourceNotes()
@@ -111,6 +114,7 @@ internal fun MusicRepository.stop() {
     avrcpController = null
     runCatching { context.unregisterReceiver(broadcasts) }
     if (fytReady) fytBluetooth?.close()
+    if (microntekReady) microntekBluetooth?.close()
     FytLauncherService.sink = null
     if (NotificationService.media === notifications) NotificationService.media = null
     if (listening) runCatching { sessionManager.removeOnActiveSessionsChangedListener(onSessionsChanged) }
@@ -174,8 +178,8 @@ internal fun MusicRepository.loadSourceNotes() {
 /** Título y texto del aviso de música de [pkg]; null si no tiene. */
 internal fun MusicRepository.notified(pkg: String): Pair<String, String>? {
     val extras = (sourceNotes[pkg] ?: liveNotes[pkg])?.notification?.extras ?: return null
-    val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-    return if (title.isEmpty()) null else title to extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+    fun text(key: String) = extras.getCharSequence(key)?.toString()?.trim().orEmpty()
+    return songTexts(pkg, text(Notification.EXTRA_TITLE), text(Notification.EXTRA_TEXT)).takeIf { it.first.isNotEmpty() }
 }
 
 internal fun MusicRepository.musicActive() = context.getSystemService(AudioManager::class.java).isMusicActive

@@ -5,9 +5,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.TimeZone
+import javax.net.ssl.SSLHandshakeException
 
 class WeatherTest {
     private val hour = 3_600_000L
@@ -29,6 +34,13 @@ class WeatherTest {
         assertEquals(0, w.code)
         assertEquals(WeatherDay("2026-11-16", 3, 25, 15), w.today)
         assertEquals(listOf("2026-11-17", "2026-11-18", "2026-11-19"), w.next.map { it.date })
+    }
+
+    @Test
+    fun aWeekShowsTheSixDaysAfterToday() {
+        val week = forecast.copy(days = (16..24).map { ForecastDay("2026-11-$it", 0, 20.0, 10.0) })
+        val w = week.at(fetchedAt + hour, Day(2026, 11, 16), fahrenheit = false)!!
+        assertEquals((17..22).map { "2026-11-$it" }, w.next.map { it.date })
     }
 
     @Test
@@ -138,6 +150,34 @@ class WeatherHoursTest {
         assertFalse(forecast.isNear(20.67, -103.35)) // Guadalajara
         // Guardado por una versión que no anotaba el lugar: se usa como antes.
         assertTrue(forecast.copy(lat = null, lon = null).isNear(20.67, -103.35))
+    }
+
+    @Test
+    fun issue141_farPointOfflineDoesNotLoseSavedForecast() {
+        val here = forecast.copy(lat = 19.43, lon = -99.13)
+        // Lejos y sin internet (no llega otro): se esconde, pero se conserva.
+        val far = WeatherMemory(here).movedTo(20.67, -103.35)
+        assertNull(far.shown)
+        assertEquals(here, far.saved)
+        // Al llegar el de allá, se ve ese.
+        val there = forecast.copy(lat = 20.67, lon = -103.35)
+        assertEquals(there, far.copy(saved = there).shown)
+    }
+
+    @Test
+    fun issue141_returningNearOfflineShowsTheSavedForecastAgain() {
+        val here = forecast.copy(lat = 19.43, lon = -99.13)
+        assertEquals(here, WeatherMemory(here).shown) // al arrancar aún no se sabe dónde está
+        assertEquals(here, WeatherMemory(here).movedTo(20.67, -103.35).movedTo(19.70, -99.13).shown)
+    }
+
+    @Test
+    fun issue141_onlyMissingInternetCountsAsOffline() {
+        assertTrue(isOffline(UnknownHostException("api.open-meteo.com")))
+        assertTrue(isOffline(ConnectException("Network is unreachable")))
+        assertTrue(isOffline(SocketTimeoutException()))
+        assertFalse(isOffline(IOException("HTTP 404")))
+        assertFalse(isOffline(SSLHandshakeException("reloj mal puesto")))
     }
 
     @Test

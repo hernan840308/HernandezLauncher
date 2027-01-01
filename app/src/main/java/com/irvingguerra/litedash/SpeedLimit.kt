@@ -1,6 +1,7 @@
 package com.irvingguerra.litedash
 
 import android.content.Context
+import android.location.Location
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -34,9 +35,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.irvingguerra.litedash.core.vehicle.Signal
+import com.irvingguerra.litedash.core.vehicle.Source
 import com.irvingguerra.litedash.core.vehicle.watch
 import com.irvingguerra.litedash.feature.map.MapPacks
 import com.irvingguerra.litedash.feature.map.RoadHere
+import com.irvingguerra.litedash.feature.map.besideTheRoad
 import com.irvingguerra.litedash.feature.music.NwdRadioSource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -68,9 +71,9 @@ internal object RoadLimit {
         kmh = limit.takeIf { it > 0 }
     }
 
-    /** Lo que se halló en las calles bajadas (null = ninguna calle ahí). */
-    fun heard(road: RoadHere?) {
-        kmh = filter.next(road?.edge, road?.limitKmh)
+    /** Lo que se halló en las calles bajadas (null = ninguna calle ahí) yendo a [speedKmh] (null = no se sabe). */
+    fun heard(road: RoadHere?, speedKmh: Float?) {
+        kmh = filter.heard(road, speedKmh)
     }
 
     fun clear() {
@@ -95,6 +98,10 @@ internal class LimitFilter {
         candidate = 0
         misses = 0
     }
+
+    /** La calle de ahora yendo a [speedKmh]; una lateral ([besideTheRoad]) no cuenta: se queda el límite de antes. */
+    fun heard(road: RoadHere?, speedKmh: Float?): Int? =
+        if (besideTheRoad(road?.roadClass, speedKmh)) shown.takeIf { it > 0 } else next(road?.edge, road?.limitKmh)
 
     /** La lectura de ahora: el tramo ([road], null = ninguno) y su límite; da el límite a enseñar (null = ninguno). */
     fun next(road: Int?, limit: Int?): Int? {
@@ -123,6 +130,7 @@ internal class LimitFilter {
  * Busca el límite de la calle por la que vas con cada lectura del GPS (no prende el GPS: solo escucha mientras alguien lo
  * usa). Guiando sobre la ruta, el de la ruta; si no, en tus mapas bajados (a lo más una vez por segundo). Detenido (sin
  * rumbo) se queda el último: en un cruce la calle más cercana puede ser la otra. Con «Mostrar el límite» apagado, nada.
+ * Sin velocidad del GPS no se sabe si estás detenido: si ya te alejaste [LOOK_AGAIN_M], se busca aunque no haya rumbo.
  */
 @Composable
 internal fun SpeedLimitEngine(d: Dependencies) {
@@ -130,6 +138,7 @@ internal fun SpeedLimitEngine(d: Dependencies) {
     val context = LocalContext.current
     val packs = remember(context) { MapPacks.get(context) }
     val last = remember { longArrayOf(0L) }
+    val lookedAt = remember { arrayOfNulls<Location>(1) }
     // Se sigue la lectura sin esperar a que el inicio se vuelva a dibujar: con «Apagar pantalla» el límite se sigue
     // buscando (y el pitido avisando), como la guía.
     LaunchedEffect(on) {
@@ -143,10 +152,12 @@ internal fun SpeedLimitEngine(d: Dependencies) {
             if (now - last[0] < LOOK_GAP_MS) return@collect
             last[0] = now
             val speed = if (p.hasSpeed()) p.speed else null
-            val heading = reliableHeading(d.trip.bearing, speed, (SystemClock.elapsedRealtimeNanos() - p.elapsedRealtimeNanos) / 1_000_000)
-            if (heading == null && RoadLimit.kmh != null) return@collect
-            if (packs.installed.none { it.contains(p.latitude, p.longitude) }) return@collect RoadLimit.heard(null)
-            RoadLimit.heard(withContext(Dispatchers.IO) { packs.roadAt(p.latitude, p.longitude, heading) })
+            val heading = d.trip.headingNow()
+            val left = speed == null && p === d.trip.lastGps && (lookedAt[0]?.distanceTo(p) ?: 0f) > LOOK_AGAIN_M
+            if (heading == null && RoadLimit.kmh != null && !left) return@collect
+            lookedAt[0] = p
+            if (packs.installed.none { it.contains(p.latitude, p.longitude) }) return@collect RoadLimit.heard(null, null)
+            RoadLimit.heard(withContext(Dispatchers.IO) { packs.roadAt(p.latitude, p.longitude, heading) }, speed?.let { it * 3.6f })
         }
     }
     SpeedBeep(d)
@@ -154,6 +165,9 @@ internal fun SpeedLimitEngine(d: Dependencies) {
 
 /** Cada cuánto se busca la calle (las lecturas del GPS llegan cada segundo o más seguido). */
 private const val LOOK_GAP_MS = 1_000L
+
+/** Sin velocidad ni rumbo: a más de esto de donde se buscó, el límite ya puede ser el de otra calle. */
+private const val LOOK_AGAIN_M = 100f
 
 /** Cuánto te pasas del límite antes de que el letrero se ponga rojo (o nunca). Se guarda su nombre. */
 internal enum class SpeedAlert(val kmh: Int, val mph: Int) {
@@ -205,6 +219,16 @@ internal class OverBeep {
         const val REARM_MS = 10_000L
     }
 }
+
+/**
+ * ¿Hay un punto reciente para pitar? Si la velocidad viene del GPS ([fromGps]) cuenta solo el último del GPS ([gpsAt]): con
+ * puntos de red esa velocidad ya está congelada. Con el escáner basta el de cualquiera ([fixAt]), que ubica la calle.
+ */
+internal fun placedToBeep(fromGps: Boolean, gpsAt: Long, fixAt: Long, now: Long): Boolean =
+    recentFix(if (fromGps) gpsAt else fixAt, now, FIX_RECENT_MS)
+
+/** Sin ubicación por más de esto, el límite puede ser el de otra calle: no se pita. */
+internal const val FIX_RECENT_MS = 15_000L
 
 /** Cuánto más arriba del rojo pita una y otra vez. */
 internal const val WAY_OVER_KMH = 5
@@ -259,8 +283,14 @@ private fun SpeedBeep(d: Dependencies) {
                     while (true) {
                         // Con otra app encima el letrero ya no se pone al día: no se pita con una lectura vieja.
                         val awake = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || ScreenOffActivity.holdingGps
+                        // Ni contra el límite de una calle que quizá ya dejaste (el GPS se apagó y la velocidad sigue por el OBD).
+                        val placed = placedToBeep(
+                            d.bus.source(Signal.SPEED) == Source.GPS, d.trip.lastGpsAt, d.trip.lastFixAt, SystemClock.elapsedRealtime(),
+                        )
                         val quiet = BeepQuiet.of(d.prefs.speedBeepQuiet).ms
-                        if (awake && beeper.next(over, wayOver, SystemClock.elapsedRealtime(), quiet)) tone.value?.beepKeepingRadio(context, d.prefs.speedBeepMargin.toLong())
+                        if (awake && placed && beeper.next(over, wayOver, SystemClock.elapsedRealtime(), quiet)) {
+                            tone.value?.beepKeepingRadio(context, d.prefs.speedBeepMargin.toLong()) ?: BeepTrace.missing(path)
+                        }
                         if (!over) break
                         delay(1_000)
                     }
@@ -280,7 +310,9 @@ private const val BEEP_MS = 250
 private interface BeepSound {
     /** Por dónde suena, para el reporte. */
     val path: BeepPath
-    suspend fun beep()
+
+    /** false = la pantalla no dio el tono (solo para el reporte). */
+    suspend fun beep(): Boolean
     fun release()
 }
 
@@ -292,9 +324,7 @@ private fun beepSound(context: Context, path: BeepPath): BeepSound? = when (path
 /** Por la salida de la música y sin pedir el foco (así se oye hoy en todas las pantallas). */
 private class MusicBeep(private val tone: ToneGenerator) : BeepSound {
     override val path get() = BeepPath.MUSIC
-    override suspend fun beep() {
-        tone.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_MS)
-    }
+    override suspend fun beep() = tone.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_MS)
 
     override fun release() = tone.release()
 }
@@ -310,18 +340,19 @@ private class NavigationBeep(context: Context) : BeepSound {
     override val path get() = BeepPath.NAVIGATION
 
     override suspend fun beep() = wholeBeep {
-        val t = withContext(Dispatchers.Default) { track ?: navigationTrack(focus.attributes)?.also { track = it } } ?: return@wholeBeep
+        val t = withContext(Dispatchers.Default) { track ?: navigationTrack(focus.attributes)?.also { track = it } } ?: return@wholeBeep false
         focus.grab()
         try {
             delay(CHANNEL_SWITCH_MS)
-            withContext(Dispatchers.Default) {
+            val played = withContext(Dispatchers.Default) {
                 runCatching {
                     if (t.playState != AudioTrack.PLAYSTATE_STOPPED) t.stop()
                     t.reloadStaticData()
                     t.play()
-                }
+                }.isSuccess
             }
             delay(BEEP_MS + 50L)
+            played
         } finally {
             focus.release()
         }
@@ -377,7 +408,7 @@ private fun navigationTrack(attributes: AudioAttributes): AudioTrack? = runCatch
  * navegación el pitido tarda ~0.6 s (foco + espera + tono); cortado, el foco se pedía sin sonar nada y [OverBeep] ya lo
  * había contado (auditoría 1.12.1, 07-A1). `collectLatest` espera a que termine antes de seguir: no se enciman.
  */
-internal suspend fun wholeBeep(block: suspend () -> Unit) = withContext(NonCancellable) { block() }
+internal suspend fun <T> wholeBeep(block: suspend () -> T): T = withContext(NonCancellable) { block() }
 
 /**
  * El pitido sin dejar callada la radio de fábrica de las NWD (#134, reporte 43BF29): su MCU le quita la fuente a la radio
@@ -392,7 +423,7 @@ internal suspend fun wholeBeep(block: suspend () -> Unit) = withContext(NonCance
  * Todo dentro de [wholeBeep]: la consulta de antes del pitido se podía cancelar con otra lectura y el pitido ya contado
  * por [OverBeep] no sonaba.
  */
-private suspend fun BeepSound.beepKeepingRadio(context: Context, marginMs: Long) = wholeBeep {
+private suspend fun BeepSound.beepKeepingRadio(context: Context, marginMs: Long) = wholeBeep<Unit> {
     val trace = BeepTrace(path, SystemClock.elapsedRealtime(), marginMs)
     BeepTrace.last = trace
     val radio = withContext(Dispatchers.IO) {
@@ -400,7 +431,7 @@ private suspend fun BeepSound.beepKeepingRadio(context: Context, marginMs: Long)
         trace.before = NwdRadioSource.source(context)
         trace.nwd && NwdRadioSource.heard(context)
     }
-    beep()
+    trace.noTone = !beep()
     if (!radio) return@wholeBeep
     // Que acabe el primer tono: si para entonces el MCU ya soltó la radio, se oyó (o casi) y no se repite.
     delay(BEEP_MS.toLong())
@@ -411,8 +442,14 @@ private suspend fun BeepSound.beepKeepingRadio(context: Context, marginMs: Long)
     trace.leftMs = waited ?: BeepTrace.NEVER
     if (waited != null && (waited > 0 || marginMs > 0)) {
         delay(marginMs)
-        beep()
+        // La fuente se lee aparte: preguntar antes de pitar atrasaría el pitido.
+        radioGuard.launch { trace.beforeSecond = NwdRadioSource.source(context) }
+        if (!beep()) trace.noTone = true
         trace.second = true
+        radioGuard.launch {
+            delay(BEEP_MS.toLong())
+            trace.afterSecond = NwdRadioSource.source(context)
+        }
     }
     radioGuard.launch {
         var sinceMs = 0L
@@ -431,7 +468,8 @@ private suspend fun BeepSound.beepKeepingRadio(context: Context, marginMs: Long)
 /**
  * Lo que pasó con el último pitido, para el reporte (#134, reporte C82622: en una NWD con la FM sonando el pitido sigue
  * sin oírse y el reporte no decía nada de él): por dónde sonó, qué fuente oía el MCU antes y después, cuánto tardó en
- * soltar la radio, si hubo segundo pitido y cuándo se le devolvió. Solo se anota; no cambia nada de cómo suena.
+ * soltar la radio, si hubo segundo pitido (y qué fuente oía antes y después de él), si la pantalla no dio el tono y
+ * cuándo se le devolvió la radio. Solo se anota; no cambia nada de cómo suena.
  */
 internal class BeepTrace(val path: BeepPath, val atMs: Long, val marginMs: Long = 0) {
     @Volatile var nwd = false
@@ -441,11 +479,16 @@ internal class BeepTrace(val path: BeepPath, val atMs: Long, val marginMs: Long 
     /** Lo que tardó el MCU en soltar la radio tras el primer tono; [NEVER] = no la soltó; null = no se esperó. */
     @Volatile var leftMs: Long? = null
     @Volatile var second = false
+    @Volatile var beforeSecond: Int? = null
+    @Volatile var afterSecond: Int? = null
+    /** La pantalla no dejó crear o tocar el tono: no sonó nada. */
+    @Volatile var noTone = false
     @Volatile var gaveBackMs: Long? = null
     val checks = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     fun describe(nowMs: Long): String = buildString {
         append("Pitido: último hace ${(nowMs - atMs) / 1000} s, como ${if (path == BeepPath.MUSIC) "música" else "navegación"}")
+        if (noTone) append("; la pantalla no dio el tono")
         if (!nwd) return@buildString
         append("; NWD, fuente antes=${before ?: "?"}")
         val left = leftMs ?: return@buildString
@@ -459,6 +502,7 @@ internal class BeepTrace(val path: BeepPath, val atMs: Long, val marginMs: Long 
         )
         append("; segundo pitido=${if (second) "sí" else "no"}")
         if (marginMs > 0) append(" (espera aprendida: $marginMs ms)")
+        if (second && (beforeSecond != null || afterSecond != null)) append(", fuente antes=${beforeSecond ?: "?"} y al acabar=${afterSecond ?: "?"}")
         if (checks.isNotEmpty()) append("; después: ${checks.joinToString(", ")}")
         append("; radio devuelta=${gaveBackMs?.let { "a los $it ms" } ?: "no"}")
     }
@@ -466,6 +510,11 @@ internal class BeepTrace(val path: BeepPath, val atMs: Long, val marginMs: Long 
     companion object {
         const val NEVER = -1L
         @Volatile var last: BeepTrace? = null
+
+        /** Tocaba pitar por [path] y ni siquiera se pudo crear el tono. */
+        fun missing(path: BeepPath) {
+            last = BeepTrace(path, SystemClock.elapsedRealtime()).apply { noTone = true }
+        }
 
         /** El renglón del reporte; null si no ha pitado en esta sesión. */
         fun describe(): String? = last?.describe(SystemClock.elapsedRealtime())
@@ -490,15 +539,15 @@ internal suspend fun leftWithin(capMs: Long, pollMs: Long, heard: () -> Boolean)
 private const val RADIO_LEAVE_MS = 1_500L
 private const val RADIO_POLL_MS = 100L
 
-/** Donde corre la revisión de la fuente tras el pitido (unos segundos, en otro hilo). */
-private val radioGuard = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+/** Donde corre la revisión de la fuente tras el pitido o la voz (unos segundos, en otro hilo). */
+internal val radioGuard = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-/** Cuándo revisar si el MCU le devolvió la fuente a la radio tras el pitido (uno tras otro). */
-private val RADIO_CHECKS_MS = longArrayOf(1_000, 1_500)
+/** Cuándo revisar si el MCU le devolvió la fuente a la radio tras el pitido o la voz (uno tras otro). */
+internal val RADIO_CHECKS_MS = longArrayOf(1_000, 1_500)
 
 /** «Probar el pitido» de Ajustes ([BeepTest]): un pitido igual al de verdad, de la forma [way]; se suelta al terminar. */
 internal suspend fun testBeep(context: Context, way: BeepWay) {
-    val sound = beepSound(context, way.path) ?: return
+    val sound = beepSound(context, way.path) ?: return BeepTrace.missing(way.path)
     try {
         sound.beepKeepingRadio(context, way.marginMs)
         delay(BEEP_MS + 150L)
@@ -604,6 +653,7 @@ internal fun GuideSettings(d: Dependencies) {
                     )
                     com.irvingguerra.litedash.core.ui.Segmented(quiets, BeepQuiet.of(d.prefs.speedBeepQuiet), { d.prefs.speedBeepQuiet = it.name }, Modifier.fillMaxWidth(), check = true)
                     BeepTest(d)
+                    com.irvingguerra.litedash.core.ui.Label(stringResource(R.string.speed_beep_test_help), com.irvingguerra.litedash.core.ui.Typography.small, muted)
                 }
             }
         }

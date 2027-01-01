@@ -239,6 +239,54 @@ class LongRouterTest {
         assertTrue(again.distanceM < r.distanceM)
     }
 
+    /**
+     * Vas por la calle W–E (210 m), más cerca de W, y las carreteras salen de W y de E ([east] = false: solo de W). Hay
+     * otro camino de E a W por F, a [far] millonésimas de grado al sur.
+     */
+    private fun driving(far: Int, east: Boolean): Route {
+        val w = intArrayOf(LAT, LON)
+        val e = intArrayOf(LAT, LON + 2_000)
+        val f = intArrayOf(LAT - far, LON + 1_000)
+        val n = intArrayOf(LAT + 20_000, LON + 1_000)
+        val d = intArrayOf(LAT + 40_000, LON + 1_000)
+        val end = intArrayOf(LAT + 42_000, LON + 1_000)
+        val region = router(listOf(w, e, f), listOf(Edge(0, 1, name = "Tu calle"), Edge(1, 2, name = "Rodeo"), Edge(2, 0, name = "Rodeo")))
+        val roads = router(
+            listOf(w, e, n, d),
+            listOfNotNull(Edge(0, 2, cls = 2, name = "Carretera"), if (east) Edge(1, 2, cls = 2, name = "Carretera") else null, Edge(2, 3, cls = 2, name = "Carretera")),
+        )
+        val last = router(listOf(n, d, end), listOf(Edge(0, 1, cls = 2, name = "Carretera"), Edge(1, 2, name = "Calle D")))
+        val from = deg(w, dLon = 900)
+        val to = deg(d, dLat = 1_000)
+        return LongRouter(region, roads, last).route(from[0], from[1], to[0], to[1], headingDeg = 90f).getOrThrow().also { it.checkWhole() }
+    }
+
+    private fun crossing(dLat: Int, dLon: Int) = intArrayOf(LAT + dLat, LON + dLon)
+
+    @Test
+    fun yourHeadingCountsWhenChoosingWhereToLeave() {
+        // W queda unos metros más cerca, pero atrás: se sale por E, a donde ya vas.
+        val r = driving(far = 100_000, east = true)
+        assertTrue("sale por E", r.passes(crossing(0, 2_000)))
+        assertTrue("no regresa a W", !r.passes(crossing(0, 0)))
+    }
+
+    @Test
+    fun aGateBehindYouOnYourOwnStreetIsAUturnNotAnEndlessDetour() {
+        // Solo se sale por W, atrás de ti; el único rodeo mide ~22 km.
+        val r = driving(far = 100_000, east = false)
+        assertTrue(r.passes(crossing(0, 0)))
+        assertTrue("sin el rodeo", !r.passes(crossing(-100_000, 1_000)))
+        assertTrue("${r.distanceM}", r.distanceM < 5_000)
+    }
+
+    @Test
+    fun aShortDetourStillBeatsTheUturn() {
+        // Dar la vuelta a la manzana tarda menos que la vuelta en U: se rodea, como siempre.
+        val r = driving(far = 300, east = false)
+        assertTrue("rodea por F", r.passes(crossing(-300, 1_000)))
+    }
+
     @Test
     fun theSameRouterAnswersAgain() {
         val long = LongRouter(regionA(), roads(), regionC())
@@ -259,6 +307,55 @@ class LongRouterTest {
         assertEquals(listOf(40, 0), listOf(10.0, 700.0).map { SpeedLimits.of(doubleArrayOf(0.0), intArrayOf(40)).then(SpeedLimits.NONE, 500.0).at(it) })
         val lanes = RouteLanes.of(doubleArrayOf(0.0), intArrayOf(3)).then(RouteLanes.NONE, 200.0)
         assertEquals(listOf(3, 1), listOf(100.0, 250.0).map { lanes.at(it) })
+    }
+
+    /** Como se cosía antes de 11-A6: con listas que crecen. */
+    private fun joinedWithLists(legs: List<Route>): Triple<List<Int>, List<Double>, List<Double>> {
+        val points = ArrayList<Int>()
+        val atM = ArrayList<Double>()
+        val atS = ArrayList<Double>()
+        var meters = 0.0
+        var seconds = 0.0
+        for ((k, leg) in legs.withIndex()) {
+            for (i in (if (k == 0) 0 else 1) until leg.pointCount) {
+                points += leg.points[2 * i]
+                points += leg.points[2 * i + 1]
+                atM += meters + leg.atM[i]
+                atS += seconds + leg.atS[i]
+            }
+            meters += leg.distanceM
+            seconds += leg.seconds
+        }
+        return Triple(points, atM, atS)
+    }
+
+    @Test
+    fun audit11A6_joiningInFixedArraysGivesTheSameRoute() {
+        val random = java.util.Random(11)
+        fun leg(count: Int): Route {
+            val atM = DoubleArray(count)
+            val atS = DoubleArray(count)
+            for (i in 1 until count) {
+                atM[i] = atM[i - 1] + random.nextDouble() * 900
+                atS[i] = atS[i - 1] + random.nextDouble() * 60
+            }
+            val points = IntArray(2 * count) { random.nextInt() }
+            return Route(points, atM.lastOrNull() ?: 0.0, atS.lastOrNull() ?: 0.0, "", emptyList(), atM, atS)
+        }
+        for (sizes in listOf(listOf(40, 25_000, 60), listOf(3, 2), listOf(2, 1, 2), listOf(1, 5), listOf(7), listOf(4, 0, 3))) {
+            val legs = sizes.map(::leg)
+            val (points, atM, atS) = joinedWithLists(legs)
+            val line = JoinedLine(legs)
+            // Exactamente iguales, sin tolerancia.
+            assertEquals("$sizes", points, line.points.toList())
+            assertEquals("$sizes", atM, line.atM.toList())
+            assertEquals("$sizes", atS, line.atS.toList())
+            assertEquals(legs.fold(0.0) { sum, l -> sum + l.seconds }, line.seconds, 0.0)
+            // Cada punto de un tramo queda en su índice más el corrimiento del tramo (de ahí salen las vueltas).
+            for ((k, leg) in legs.withIndex()) for (i in (if (k == 0) 0 else 1) until leg.pointCount) {
+                assertEquals(leg.points[2 * i], line.points[2 * (i + line.shifts[k])])
+            }
+        }
     }
 
     private companion object {

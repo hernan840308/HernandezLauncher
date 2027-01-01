@@ -97,7 +97,7 @@ internal fun SystemSettings(d: Dependencies, openMaps: (String) -> Unit) {
 }
 
 /**
- * La pantalla en unas líneas, «Código de desarrollador» ([ProCard]) y "Enviar un reporte" ([SendReport]). Si se
+ * La pantalla en unas líneas, «Código de desarrollador» ([CodeCard]) y "Enviar un reporte" ([SendReport]). Si se
  * pidió un reporte ya elegido (sonido o mapa), la tarjeta del reporte va primero (abajo no se vería en pantallas bajitas).
  */
 @Composable
@@ -109,20 +109,21 @@ private fun ScreenInfo(d: Dependencies, openMaps: (String) -> Unit) {
         val lines = remember { screenLines(context) }
         for (line in lines) Label(line, Typography.body, maxLines = 2)
     }
-    ProCard(d.pro)
+    // Con el Pro de la cuenta (Ajustes → Celular) el código sobra.
+    if (!d.pro.byAccount) CodeCard(d.pro)
     if (!reportFirst) SendReport(d, openMaps)
 }
 
 /** «Código de desarrollador»: activarlo con un código o, si ya está, quitarlo de esta pantalla (solo lo local). */
 @Composable
-private fun ProCard(pro: ProAccess) {
+private fun CodeCard(pro: ProAccess) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     SettingsCard(stringResource(R.string.pro_title)) {
-        if (pro.isPro) {
+        if (pro.byCode) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.done, c.accent, 24.dp)
                 Label(stringResource(R.string.pro_active), Typography.body)
@@ -193,7 +194,7 @@ private fun About(d: Dependencies) {
  */
 @Composable
 internal fun Modules(d: Dependencies, revision: Int, open: (SettingsSection) -> Unit) {
-    val permissions = tabs(listOf(R.string.modules, R.string.tab_permissions), MODULES_TABS) == 1
+    val permissions = tabs(MODULES_TAB_TITLES, MODULES_TABS) == 1
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (permissions) return@Column Permissions(d, revision)
         ModuleRow(Icons.engine, stringResource(R.string.module_obd), d.obdModule, { d.obdModule = it }) { open(SettingsSection.WORKSHOP) }
@@ -204,6 +205,11 @@ internal fun Modules(d: Dependencies, revision: Int, open: (SettingsSection) -> 
             if (!on) tpms.source = null
             else tpms.lastSource?.let { tpms.source = it } ?: open(SettingsSection.TIRES)
         }) { open(SettingsSection.TIRES) }
+        // Cámaras: prenderlo solo enseña su sección; el permiso se pide allá, al tocar.
+        ModuleRow(Icons.camera, stringResource(R.string.cameras), d.prefs.cameraModule, { on ->
+            d.prefs.cameraModule = on
+            if (on) open(SettingsSection.CAMERAS)
+        }) { open(SettingsSection.CAMERAS) }
         // Clima: al prenderlo pide la ubicación, precisa y aproximada como el mapa (y lo trae al momento); apagado no usa ni red ni ubicación.
         val enableWeather = rememberEnableWeather(d.weather)
         ModuleRow(Icons.sun, stringResource(R.string.weather_switch), d.weather.enabled, { on -> if (on) enableWeather() else d.weather.disable() })
@@ -211,7 +217,8 @@ internal fun Modules(d: Dependencies, revision: Int, open: (SettingsSection) -> 
 }
 
 /** Las pestañas de Módulos (Módulos 0, Permisos 1). */
-private const val MODULES_TABS = "modules"
+internal const val MODULES_TABS = "modules"
+internal val MODULES_TAB_TITLES = listOf(R.string.modules, R.string.tab_permissions)
 
 /**
  * Módulos → Permisos: prender los pide; apagar solo se puede en Ajustes de Android. [revision]

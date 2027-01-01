@@ -11,6 +11,7 @@
     </plurals>
     <string name="map_location_off">Lokalizacja Androida jest wyłączona: włącz ją, żeby mapa mogła Cię znaleźć.</string>
     <string name="map_precise_missing">Brak dokładnej lokalizacji: z przybliżoną mapa może Cię nie znaleźć.</string>
+    <string name="map_no_signal">Brak sygnału GPS: sprawdź antenę lub wyjedź pod otwarte niebo.</string>
     <string name="map_customize">Dostosuj mapę</string>
     <string name="map_orientation">Orientacja</string>
     <string name="map_north">Automatycznie</string>
@@ -64,6 +65,14 @@
     <string name="map_tab_style">Wygląd mapy</string>
     <string name="map_look_help">Zmienia wszystkie Twoje widżety Mapa i mapę na pełnym ekranie (także te zmienione osobno).</string>
     <string name="map_pack_help">Całe twoje województwo bez internetu, jednym pobraniem. Aktualizowana kilka razy w roku.</string>
+    <string name="map_place">Zapisuj mapy w</string>
+    <string name="map_place_internal">Pamięć wewnętrzna</string>
+    <string name="map_place_card">Pamięć zewnętrzna</string>
+    <string name="map_place_free">%1$s · wolne %2$s</string>
+    <string name="map_place_moving">Przenoszenie map… %1$d%%</string>
+    <string name="map_place_no_room">Twoje mapy nie mieszczą się w tej pamięci.</string>
+    <string name="map_place_failed">Nie udało się przenieść map. Nadal są tam, gdzie były.</string>
+    <string name="map_place_missing">Pamięć z twoimi mapami nie jest podłączona. Podłącz ją albo dotknij wewnętrznej, aby pobrać je tam.</string>
     <string name="map_pack_no_index">Połącz się z internetem, aby zobaczyć dostępne mapy.</string>
     <string name="map_list_loading">Pobieranie listy map…</string>
     <string name="map_list_failed">Nie udało się pobrać listy map. Sprawdź internet.</string>
@@ -152,7 +161,7 @@
     <string name="route_to_off">To miejsce jest daleko od drogi.</string>
     <string name="route_no_path">Nie znaleźliśmy tam drogi.</string>
     <string name="route_too_big">Ta trasa jest za długa dla pamięci tego ekranu. Spróbuj bliższego celu.</string>
-    <string name="route_two_states">To miejsce jest w innym województwie. Bez internetu trasy między województwami pojawią się później; do tego czasu otwórz je w aplikacji z mapami.</string>
+    <string name="route_two_states">To miejsce jest w innym województwie i nie ma głównych dróg offline, którymi można tam dojechać. Połącz się z internetem lub otwórz je w aplikacji z mapami.</string>
     <string name="route_online_failed">Nie udało się wyznaczyć trasy online. Spróbuj ponownie albo otwórz miejsce w aplikacji z mapami.</string>
     <string name="route_online_failed_named">Nie udało się wyznaczyć trasy online. Spróbuj ponownie albo pobierz mapę: %1$s.</string>
     <string name="route_other_state_off">To miejsce jest w: %1$s. Trasa potrzebuje też tej mapy: pobierz ją albo otwórz miejsce w aplikacji z mapami.</string>
@@ -160,9 +169,11 @@
     <string name="route_no_state_off">Trasa potrzebuje mapy Twojego województwa lub kraju. Pobierz ją raz (strefy służą tylko do oglądania mapy).</string>
     <string name="route_no_state_named_off">Do trasy potrzebujesz mapy: %1$s. Pobierz ją raz (strefy służą tylko do oglądania mapy).</string>
     <string name="route_no_map_off">Trasa potrzebuje pobranej mapy, a dla Twojej okolicy jeszcze jej nie ma. Zobacz dostępne i poproś o swoją albo otwórz miejsce w aplikacji z mapami.</string>
-    <string name="route_two_states_off">To miejsce jest w innym województwie. Trasy między województwami pojawią się później; do tego czasu otwórz je w aplikacji z mapami.</string>
+    <string name="route_two_states_off">To miejsce jest w innym województwie i nie ma głównych dróg offline, którymi można tam dojechać: otwórz je w aplikacji z mapami.</string>
     <string name="guide_go">Start</string>
     <string name="guide_end">Zakończ</string>
+    <string name="route_resume">Kontynuować trasę?</string>
+    <string name="route_resume_go">Kontynuuj</string>
     <string name="guide_overview">Pokaż trasę</string>
     <string name="guide_follow">Śledź mnie</string>
     <string name="guide_then">Potem</string>
@@ -240,6 +251,7 @@
     <string name="speed_beep">Sygnał po przekroczeniu</string>
     <string name="speed_beep_help">Jeden sygnał, gdy znak zmieni kolor na czerwony, i kolejny co 5 sekund, jeśli jedziesz jeszcze o %1$s szybciej.</string>
     <string name="speed_beep_test">Sprawdź sygnał</string>
+    <string name="speed_beep_test_help">Zrób test przy włączonym radiu.</string>
     <string name="speed_beep_testing">Sprawdzanie…</string>
     <string name="speed_beep_failed">Nie znaleźliśmy sposobu, który słychać. Nic nie zmieniono; wyślij nam zgłoszenie z ekranu informacji o aplikacji.</string>
     <string name="speed_beep_path">Sygnał odtwarzany przez</string>

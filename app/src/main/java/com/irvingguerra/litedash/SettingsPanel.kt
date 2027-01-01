@@ -1,6 +1,7 @@
 // Ajustes: secciones, menú, pestañas y la tarjeta compartida.
 package com.irvingguerra.litedash
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,18 +53,19 @@ import com.irvingguerra.litedash.core.ui.blockTouches
 enum class SettingsSection(val title: Int) {
     CAR(R.string.your_car), APPEARANCE(R.string.appearance), APPS(R.string.apps_section), NAVIGATION(R.string.tab_navigation),
     WORKSHOP(R.string.workshop),
-    TIRES(R.string.tires), WHEEL(R.string.wheel), MODULES(R.string.modules), PHONE(R.string.phone_section), SYSTEM(R.string.about_help),
+    TIRES(R.string.tires), CAMERAS(R.string.cameras), WHEEL(R.string.wheel), MODULES(R.string.modules), PHONE(R.string.phone_section), SYSTEM(R.string.about_help),
 }
 
-/**
- * Las secciones de un módulo apagado no salen en el menú (Taller sin OBD, Llantas sin fuente);
- * la que ya está abierta sí (al prender Llantas se entra a elegir su fuente).
- */
-private fun SettingsSection.shown(d: Dependencies, current: SettingsSection) = this == current || when (this) {
+/** Las secciones de un módulo apagado (Taller sin OBD, Llantas sin fuente, Cámaras) no salen en el menú ni en el buscador. */
+internal fun SettingsSection.moduleOn(d: Dependencies) = when (this) {
     SettingsSection.WORKSHOP -> d.obdModule
     SettingsSection.TIRES -> d.hasTpmsSource
+    SettingsSection.CAMERAS -> d.prefs.cameraModule
     else -> true
 }
+
+/** Las que salen en el menú; la que ya está abierta siempre (al prender Llantas se entra a elegir su fuente). */
+private fun SettingsSection.shown(d: Dependencies, current: SettingsSection) = this == current || moduleOn(d)
 
 private fun SettingsSection.icon() = when (this) {
     SettingsSection.APPEARANCE -> Icons.dashboard
@@ -73,6 +75,7 @@ private fun SettingsSection.icon() = when (this) {
     SettingsSection.WHEEL -> Icons.wheel
     SettingsSection.WORKSHOP -> Icons.engine
     SettingsSection.TIRES -> Icons.tire
+    SettingsSection.CAMERAS -> Icons.camera
     SettingsSection.PHONE -> Icons.phone
     SettingsSection.MODULES -> Icons.settings
     SettingsSection.SYSTEM -> Icons.info
@@ -105,6 +108,13 @@ fun SettingsPanel(
     var section by rememberSaveable(start) { mutableStateOf(start) }
     // Con la sección de llave se lee aquí mismo: así se avisa cada vez que cambia (no solo al abrir).
     LaunchedEffect(section) { onSection(section) }
+    // El buscador tapa la sección abierta; Atrás (o elegir en el menú) lo cierra.
+    var searching by rememberSaveable(start) { mutableStateOf(false) }
+    BackHandler(searching) { searching = false }
+    fun open(to: SettingsSection) {
+        section = to
+        searching = false
+    }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -118,28 +128,30 @@ fun SettingsPanel(
         // Con Navegación el menú creció: sus renglones se encogen lo justo para verse todos sin deslizar
         // (hasta MENU_ENTRY_MIN; en pantallas más bajas se desliza, como antes).
         val sections = SettingsSection.entries.filter { it.shown(d, section) }
-        val entry = ((maxHeight - MENU_FIXED) / (sections.size + 1) - MENU_GAP).coerceIn(MENU_ENTRY_MIN, MENU_ENTRY)
+        val entry = ((maxHeight - MENU_FIXED) / (sections.size + 2) - MENU_GAP).coerceIn(MENU_ENTRY_MIN, MENU_ENTRY)
         Row(Modifier.fillMaxSize()) {
             Column(
                 Modifier.width(if (narrow) 88.dp else WIDE_MENU).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(MENU_GAP),
             ) {
                 MenuEntry(Icons.back, stringResource(R.string.back_home), selected = false, narrow, entry, close)
+                MenuEntry(Icons.search, stringResource(R.string.settings_search), searching, narrow, entry) { searching = true }
                 Spacer(Modifier.height(10.dp))
-                for (s in sections) MenuEntry(s.icon(), stringResource(s.title), s == section, narrow, entry) { section = s }
+                for (s in sections) MenuEntry(s.icon(), stringResource(s.title), s == section && !searching, narrow, entry) { open(s) }
             }
             // Cada sección con su propio scroll: al cambiar de sección se empieza arriba.
-            key(section) {
+            key(section, searching) {
                 Column(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Label(stringResource(section.title), Typography.title.copy(fontSize = 30.sp), maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                        Label(stringResource(if (searching) R.string.settings_search else section.title), Typography.title.copy(fontSize = 30.sp), maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                         // Navegando: la pastilla de la guía (lleva a ella).
                         LocalGuidePill.current?.invoke()
                     }
-                    when (section) {
+                    if (searching) SettingsSearch(d, ::open)
+                    else when (section) {
                         SettingsSection.APPEARANCE -> Appearance(d, revision, onEdit, onTemplates, onDesigns, onAddTile)
                         SettingsSection.CAR -> CarSettings(d)
                         SettingsSection.APPS -> AppsSettings(d)
@@ -154,6 +166,8 @@ fun SettingsPanel(
                         // Con el OBD apagado el escáner ni se crea.
                         SettingsSection.WORKSHOP -> if (d.obdModule) Workshop(d, onTires)
                         SettingsSection.TIRES -> TiresSettings(d)
+                        // Con el módulo apagado no se abre ninguna cámara.
+                        SettingsSection.CAMERAS -> if (d.prefs.cameraModule) CameraSettings(d, revision)
                         SettingsSection.MODULES -> Modules(d, revision, open = { section = it })
                         SettingsSection.PHONE -> PhoneSettings(d)
                         SettingsSection.SYSTEM -> SystemSettings(d, openMaps = { query ->

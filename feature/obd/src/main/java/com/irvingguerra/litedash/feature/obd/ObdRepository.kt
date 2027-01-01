@@ -95,7 +95,12 @@ data class EngineReport(
     val permanent: List<String>,
     val vin: String?,
     val voltage: Float?,
-)
+    /** ¿Se sabe de los códigos guardados? false = el auto no contestó: no se dice que no hay. */
+    val answered: Boolean = true,
+) {
+    /** Todos los códigos distintos; null si no se sabe (nadie contestó y no hay ninguno). */
+    val codes: List<String>? get() = (stored + pending + permanent).distinct().takeIf { answered || it.isNotEmpty() }
+}
 
 /** Nombres comunes de adaptadores ELM327 (para ponerlos primero en la lista), VLinker MC+/FD incluidos. */
 private val OBD_NAMES = Regex("obd|elm|vlinker|vlink|vgate|icar|obdlink|konnwei|v-link", RegexOption.IGNORE_CASE)
@@ -165,6 +170,9 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
             MAF_PID !in supported && FUEL_RATE_PID !in supported && MAP_PID in supported && RPM_PID in supported
         }
 
+    /** El auto no da su voltaje: el del bus lo mide el adaptador, y uno barato se equivoca hasta medio volt. Se enseña, pero no avisa. */
+    val voltageFromAdapter: Boolean get() = VOLTAGE_PID !in supported
+
     /** El flujo de aire no lo da el auto: se estima con el tamaño del motor. */
     val airEstimated: Boolean get() = engineLiters > 0f && airNeedsEngineSize
     /**
@@ -216,8 +224,10 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         private set(t) {
             val changed = t != savedTarget
             savedTarget = t
+            // Los datos propios los escribió el usuario: no se van con el adaptador.
+            val own = prefs.getString(KEY_OWN_PIDS, null)
             prefs.edit().apply {
-                if (t == null) clear() else putString(KEY_TYPE, t.key)
+                if (t == null) clear().putString(KEY_OWN_PIDS, own) else putString(KEY_TYPE, t.key)
                 // Otro adaptador: el cable que contestó antes ya no cuenta.
                 if (changed) remove(KEY_USB_DEVICE)
                 when (t) {
@@ -689,11 +699,27 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     /** Olvida el adaptador guardado (para elegir otro). */
     fun forget() {
         disconnect()
-        // Sin adaptador guardado (se borra su archivo con la receta de llantas y el socket recordado): otro auto empieza de cero.
+        // Sin adaptador guardado (se borran la receta de llantas y el socket recordado; los datos propios se quedan): otro auto empieza de cero.
         target = null
         attempting = null
         tireProfile = null
+        tireLog.clear()
         needsLocalNetwork = false
+    }
+
+    /** Los datos propios guardados (ver [OwnPid]); lo que ya no pase la revisión se descarta al leer. */
+    var ownPids by mutableStateOf(decodeOwnPids(prefs.getString(KEY_OWN_PIDS, null)))
+        private set
+
+    fun saveOwnPids(list: List<OwnPid>) {
+        ownPids = list.filter { ownProblem(it) == null }.take(OWN_PIDS_MAX)
+        prefs.edit().putString(KEY_OWN_PIDS, encodeOwnPids(ownPids)).apply()
+    }
+
+    /** Una sola pregunta al auto con [p], revisada otra vez justo antes de mandarla. No guarda nada. */
+    suspend fun testOwn(p: OwnPid): OwnResult {
+        val command = ownReady(p) ?: return OwnResult.Unavailable
+        return withElm("dato propio $command") { e -> e.own(p, command, OWN_TIMEOUT_MS) } ?: OwnResult.Unavailable
     }
 
     /** El último reporte del motor que se leyó (la pieza Taller y Salud lo muestran sin volver a leer). */
@@ -721,17 +747,23 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
                 permanent = emptyList(),
                 vin = null,
                 voltage = live.battery,
+                // En modo Renault no se leen códigos: no se puede afirmar que no haya.
+                answered = false,
             )
         }
         return withElm("reporte") { e ->
+            val readiness = e.readiness()
+            val stored = e.storedCodes()
             EngineReport(
-                readiness = e.pid(0x01)?.let(::parseReadiness),
-                stored = e.troubleCodes("03"),
+                readiness = readiness,
+                stored = stored.orEmpty(),
                 pending = e.troubleCodes("07"),
                 // Lo que no todos los autos contestan: si no, se sigue sin eso.
                 permanent = optional("0A", e) { e.troubleCodes("0A") } ?: emptyList(),
                 vin = optional("VIN", e) { e.vin() },
                 voltage = optional("ATRV", e) { e.voltage() },
+                // Los autos viejos pueden callar si no hay códigos: vale lo que dijo el motor de cuántos tiene.
+                answered = stored != null || readiness?.codeCount == 0,
             )
         }
     }
@@ -811,6 +843,15 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         null
     }
 
+    /** Qué contestó cada receta de llantas en la última búsqueda (para el reporte; sigue ahí al desconectar). */
+    private val tireLog = TireSearchLog()
+
+    private fun describeTires(): String {
+        val s = tires
+        val next = s?.let { nextTireSearchMs(it.searches, SystemClock.elapsedRealtime() - it.lastSearch, answered = it.candidate != null) }
+        return tireLog.describe(s?.vin ?: lastReport?.vin, next)
+    }
+
     /** La receta de llantas que dio presiones con este auto (se guarda: la próxima vez se pregunta directo). */
     private var tireProfile = prefs.getString(KEY_TIRE_PROFILE, null)
 
@@ -853,7 +894,10 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         val s = tires?.takeIf { state == ObdState.ON } ?: return FactoryTires.NotConnected
         val can = s.can ?: (withElm("ATDPN", s.elm) { canEngine(it.command("ATDPN").firstOrNull().also { d -> s.dpn = d }) } ?: return FactoryTires.NotConnected)
             .also { s.can = it }
-        if (!can) return FactoryTires.Unsupported
+        if (!can) {
+            tireLog.skipAll("non-CAN, ATDPN=${s.dpn ?: "-"}")
+            return FactoryTires.Unsupported
+        }
         // Con el motor en 29 bits (D#93, Renegade) solo valen las recetas de otra red.
         val wide = wideEngine(s.dpn)
         // La receta guardada solo si se puede en este auto (las de otra red, con su VIN; sin VIN aún, a la búsqueda).
@@ -866,6 +910,8 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         s.lastSearch = now
         val vin = (s.vin ?: lastReport?.vin ?: withElm("VIN", s.elm) { optional("VIN", it) { it.vin() } })?.also { s.vin = it; noteVin(it) }
         val recipes = ordered(vin, bodyNetwork, wide)
+        tireLog.begin(s.searches, vin, keep = known?.id)
+        for (p in TireProfiles) p.skipReason(vin, bodyNetwork, wide)?.let { tireLog.note(p.id, it) }
         // En 29 bits y sin receta para este auto: no la da, y ya no se busca más en esta conexión (prender la red
         // de carrocería reinicia la cuenta). Sin VIN todavía no se sabe qué auto es: cuenta como búsqueda fallida.
         if (wide && recipes.isEmpty()) return wideWithoutRecipe(vin != null, s.searches).also { if (vin != null) s.searches = ObdTiming.TIRE_SEARCHES }
@@ -898,7 +944,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
      * encendido regresan 0 o FF).
      */
     private suspend fun readTires(s: TireSession, p: TireProfile): FactoryTires.Values? {
-        val replies = withElm(p.id, s.elm) { it.module(p.setup, p.requests, restoreFor(p, s.dpn), strict = p.otherBus) } ?: return null
+        val replies = withElm(p.id, s.elm) { askRecipe(it, p, s.dpn, tireLog) } ?: return null
         if (replies.size < p.requests.size || replies.any { it == null }) return null
         return p.decode(replies.filterNotNull()).copy(profile = p.id)
     }
@@ -906,7 +952,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
     /** Borra los códigos (el Taller pide confirmar antes con una alerta). */
     suspend fun clearCodes(): Boolean = withElm("borrar códigos") { it.clearCodes() } ?: false
 
-    /** Para los reportes: estado, adaptador, protocolo, qué datos da el auto, su primera respuesta y los últimos fallos. */
+    /** Para los reportes: estado, adaptador, protocolo, qué datos da el auto, su primera respuesta, las recetas de llantas y los últimos fallos. */
     suspend fun describe(): String {
         val protocol = withElm("ATDPN") { it.command("ATDPN").firstOrNull() } ?: "-"
         val pids = supported.sorted().joinToString(" ") { "%02X".format(it) }
@@ -918,7 +964,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
             "error=$error, conectó en el intento=$connectedOnAttempt, reintentos=$retries, se mantiene=${if (kept) "sí" else "no"}, " +
             "bluetooth de Android=${context.getSystemService(BluetoothManager::class.java)?.adapter?.state ?: "no hay"} (12 = encendido), " +
             "socket=${(target as? ObdTarget.Bluetooth)?.let(::rememberedSocket)?.key ?: "-"}, " +
-            "apagones del bluetooth (10 min)=${synchronized(bluetoothOffs) { bluetoothOffs.count { SystemClock.elapsedRealtime() - it < ObdTiming.FLAKY_WINDOW_MS } }}, eventos=$log"
+            "apagones del bluetooth (10 min)=${synchronized(bluetoothOffs) { bluetoothOffs.count { SystemClock.elapsedRealtime() - it < ObdTiming.FLAKY_WINDOW_MS } }}, llantas de fábrica: ${describeTires()}, eventos=$log"
     }
 
     /**
@@ -966,8 +1012,11 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
      */
     private suspend fun poll(e: Elm327) {
         val reader = Reader(e)
-        // También al escribir el tamaño del motor: cambia lo que se pide.
-        snapshotFlow { bus.wanted to engineLiters }.distinctUntilChanged().collectLatest { (shown, _) -> reader.read(shown) }
+        // También al escribir el tamaño del motor o cambiar un dato propio que se ve: cambia lo que se pide.
+        snapshotFlow {
+            val shown = bus.wanted
+            Triple(shown, ownPids.filter { ownSignal(it.name) in shown }, engineLiters)
+        }.distinctUntilChanged().collectLatest { (shown, own, _) -> reader.read(shown, own) }
     }
 
     private inner class Reader(private val e: Elm327) {
@@ -1032,6 +1081,20 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
             }
         }
 
+        /** A qué dato propio le toca; sigue al cambiar de página, así uno que no contesta no se repite de inmediato. */
+        private val ownTurns = OwnTurns()
+
+        /** En la última vuelta el adaptador se quedó buscando al auto: los datos propios esperan a que vuelva. */
+        private var searching = false
+
+        /**
+         * El adaptador sigue buscando al auto (motor recién apagado): [signals] se vacían ya. Con varios datos la vuelta
+         * puede tardar un minuto en acabar y los medidores se quedaban con la última velocidad y rpm.
+         */
+        private fun blank(signals: List<String>) {
+            scope.launch(Dispatchers.Main) { for (signal in signals) bus.publish(signal, null, Source.OBD) }
+        }
+
         /** ATRV que no contesta: sin valor y sin contar falla (ni anotarlo cada 2 s); si se perdió el adaptador, sí corta. */
         private fun optionalVoltage(e: Elm327): Float? {
             if (voltageSilent >= 2) return null
@@ -1046,7 +1109,26 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
             }
         }
 
-        suspend fun read(shown: Set<String>) {
+        /**
+         * Lee el dato propio [p]; null = no hay valor. Su silencio no cuenta como falla del enlace (de eso avisan los
+         * PIDs), salvo que sea lo [only] que se lee: ahí es lo único que nota si se perdió el adaptador.
+         */
+        private suspend fun readOwn(p: OwnPid, own: List<OwnPid>, only: Boolean): Float? {
+            val command = ownReady(p)
+            val result = if (command == null) null else lock.withLock {
+                val ask = { e.own(p, command, OWN_GAUGE_TIMEOUT_MS) { blank(own.map { ownSignal(it.name) }) } }
+                if (only) guard.ask { ask().also { if (it === OwnResult.Unavailable) throw ObdException(ObdError.ADAPTER_SILENT, "sin respuesta a $command") } }
+                else try {
+                    ask()
+                } catch (_: IOException) {
+                    null
+                }
+            }
+            ownTurns.done(p, SystemClock.elapsedRealtime(), answered = result is OwnResult.Value || result is OwnResult.NoValue)
+            return (result as? OwnResult.Value)?.value
+        }
+
+        suspend fun read(shown: Set<String>, own: List<OwnPid>) {
             val derived = DerivedSignals.filter { it.signal in shown }
             // De anyOf solo el primero que dé el auto: compute ignora los demás si está ese.
             val wanted = shown + derived.flatMap { d -> d.needs + listOfNotNull(d.anyOf.firstOrNull(::canRead)) + d.extras }
@@ -1069,7 +1151,8 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
                 silence.unknown()
                 withContext(Dispatchers.Main) { carSilent = false }
             }
-            if (pids.isEmpty() && !adapterVoltage) return
+            if (pids.isEmpty() && !adapterVoltage && own.isEmpty()) return
+            searching = false
             silence.restart(SystemClock.elapsedRealtime())
             while (true) {
                 currentCoroutineContext().ensureActive()
@@ -1078,9 +1161,32 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
                 if (slow) lastSlow = now
                 // Se leen todos y se publican juntos: un solo salto al hilo principal por vuelta.
                 val values = mutableListOf<Pair<String, Float?>>()
-                for (p in pids) if (p.fast || slow) values += p.signal to lock.withLock { guard.ask { e.pid(p.code) } }?.let(p.decode)
+                var lostInLap = false
+                for (p in pids) if (p.fast || slow) {
+                    var lost = false
+                    val value = lock.withLock {
+                        guard.ask {
+                            e.pid(p.code) {
+                                lost = true
+                                blank(pids.map { it.signal } + derived.map { it.signal } + (if (estimateAir) listOf(Signal.MAF) else emptyList()) + own.map { ownSignal(it.name) })
+                            }
+                        }
+                    }?.let(p.decode)
+                    // Lo leído antes de perder al auto ya es viejo: no se publica al acabar la vuelta ni sirve para calcular.
+                    if (lost) {
+                        lostInLap = true
+                        for (i in values.indices) values[i] = values[i].first to null
+                        last.clear()
+                        smoothed.clear()
+                    }
+                    values += p.signal to value
+                }
                 // Solo cuenta lo que contesta el auto (no el voltaje del adaptador, que da aunque el contacto esté apagado).
                 if (values.isNotEmpty() && silence.lap(now, values.any { it.second != null })) note("sin datos del auto")
+                if (values.isNotEmpty()) {
+                    searching = lostInLap
+                    ownTurns.car(answers = values.any { it.second != null })
+                }
                 // Si el voltaje es lo único que se lee, su falla cuenta (así se nota la caída). Con PIDs, no: hay clones que
                 // no contestan ATRV y sumaban fallas hasta tirar la conexión; si el adaptador se perdió, los PIDs lo dicen.
                 if (adapterVoltage && slow) {
@@ -1104,7 +1210,15 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
                     for ((signal, value) in values) bus.publish(signal, value, Source.OBD)
                     if (carSilent != quiet) carSilent = quiet
                 }
-                delay(ObdTiming.POLL_GAP_MS)
+                // Los datos propios, uno por vuelta y ya publicado lo demás: los medidores normales no los esperan. No
+                // pasan por [silence]: que uno no conteste no dice nada del motor.
+                val turn = if (searching) null else ownTurns.next(own, SystemClock.elapsedRealtime())
+                if (turn != null) {
+                    val value = readOwn(turn, own, only = pids.isEmpty() && !adapterVoltage)
+                    withContext(Dispatchers.Main) { bus.publish(ownSignal(turn.name), value, Source.OBD) }
+                }
+                val ownWaiting = !searching && ownTurns.next(own, SystemClock.elapsedRealtime()) != null
+                delay(pollGap(ownWaiting || pids.any { it.fast }, SystemClock.elapsedRealtime() - (lastSlow ?: now)))
             }
         }
     }
@@ -1122,7 +1236,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
             is ObdTarget.Usb -> return openUsb(t)
         }
         return try {
-            prepare(l) { it.open() }
+            prepare(t, l) { it.open() }
         } catch (c: CancellationException) {
             throw c
         } catch (x: ObdException) {
@@ -1142,14 +1256,21 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
      * [l] queda como el pendiente (así [drop] lo corta aunque esté bloqueado), se abre con [open] y
      * se prepara el ELM327; si algo falla, se cierra.
      */
-    private suspend fun prepare(l: ElmLink, open: (ElmLink) -> Unit): Triple<ElmLink, Elm327, String> {
+    private suspend fun prepare(t: ObdTarget, l: ElmLink, open: (ElmLink) -> Unit): Triple<ElmLink, Elm327, String> {
         pending = l
         try {
             // Si [disconnect] llegó antes de guardarlo, ya no lo vio: se corta aquí.
             currentCoroutineContext().ensureActive()
             open(l)
             val e = Elm327(l, ::note)
-            return Triple(l, e, lock.withLock { e.init() })
+            val scanner = "${t.key} ${t.name}"
+            val version = try {
+                lock.withLock { e.init(reset = resetCuts.reset(scanner)) }
+            } finally {
+                // Un corte nuestro ([drop]) no es del escáner.
+                if (currentCoroutineContext().isActive && resetCuts.tried(scanner, e.cutAtHello)) note("se corta con ATZ: ya no se reinicia")
+            }
+            return Triple(l, e, version)
         } catch (x: Throwable) {
             closeQuietly(l)
             throw x
@@ -1170,9 +1291,7 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
             if (i > 0 && !manager.hasPermission(device)) continue
             for (baud in USB_BAUDS) {
                 try {
-                    return prepare(UsbLink(manager, device, baud)) {}
-                } catch (c: CancellationException) {
-                    throw c
+                    return prepare(t, UsbLink(manager, device, baud)) {}
                 } catch (x: ObdException) {
                     if (x.kind == ObdError.CAR_SILENT) rememberCable(device.deviceName)
                     // Sin permiso o sin ser puerto serie, otra velocidad no lo arregla; y si el ELM ya contestó
@@ -1210,6 +1329,8 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         val saved = prefs.getString(KEY_BT_SOCKET, null) ?: return null
         return BtSocket.of(saved.substringAfter(' ')).takeIf { saved.substringBefore(' ') == t.address }
     }
+
+    private val resetCuts = ResetCuts({ prefs.getString(KEY_NO_RESET, null) }) { prefs.edit().putString(KEY_NO_RESET, it).apply() }
 
     private fun rememberSocket(t: ObdTarget.Bluetooth, used: BtSocket) {
         prefs.edit().putString(KEY_BT_SOCKET, "${t.address} ${used.key}").apply()
@@ -1258,7 +1379,16 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         /** Archivo de ajustes (la app lo escucha para ofrecer LiteDash al conectar el cable). */
         const val PREFS = "obd"
         private const val KEY_TYPE = "type"
+        private const val KEY_OWN_PIDS = "own_pids"
+
+        /** Lo que se espera a un dato propio: una respuesta larga o de otro módulo tarda más que las del motor. */
+        private const val OWN_TIMEOUT_MS = 5_000L
+
+        /** Lo mismo en un medidor: menos, porque los demás esperan mientras. */
+        private const val OWN_GAUGE_TIMEOUT_MS = 2_000L
         private const val KEY_BT_SOCKET = "bt_socket"
+        /** El escáner que corta la conexión con "ATZ" ([ResetCuts]). */
+        private const val KEY_NO_RESET = "no_reset"
         /** El `deviceName` del último cable que contestó como ELM327 (Llantas no lo toma). */
         private const val KEY_USB_DEVICE = "usb_device"
         private const val ACTION_USB_PERMISSION = "com.irvingguerra.litedash.USB_PERMISSION"
@@ -1280,6 +1410,10 @@ class ObdRepository(private val context: Context, private val bus: VehicleBus) {
         /** Hay un adaptador guardado (sin crear el escáner ni tocar Bluetooth). */
         fun hasSavedTarget(context: Context) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(KEY_TYPE)
+
+        /** Los datos propios guardados, sin crear el escáner (para ofrecerlos en un medidor). */
+        fun savedOwnPids(context: Context): List<OwnPid> =
+            decodeOwnPids(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_OWN_PIDS, null))
 
         /** El adaptador guardado es un cable USB. */
         fun hasUsbTarget(context: Context) =

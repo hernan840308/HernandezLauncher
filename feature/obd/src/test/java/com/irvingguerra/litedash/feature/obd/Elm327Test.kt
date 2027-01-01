@@ -125,6 +125,41 @@ class Elm327Test {
         assertNull(supportBits("4100", listOf("NODATA")))
     }
 
+    @Test fun silenceToTheCodesIsNotNoCodes() {
+        for (reply in listOf("NO DATA\r\r>", "7F 03 11\r\r>", "?\r\r>")) assertNull(reply, Scripted { reply }.elm().storedCodes())
+        for (reply in listOf("43 00\r\r>", "4300\r4300\r\r>", "7E8 02 43 00\r\r>", "43 00 00 00 00 00 00\r\r>")) {
+            assertEquals(reply, emptyList<String>(), Scripted { reply }.elm().storedCodes())
+        }
+        assertEquals(listOf("P0420"), Scripted { "43010420\r\r>" }.elm().storedCodes())
+        // Cuántos dice tener el motor: los de todas las computadoras.
+        assertEquals(1, readinessOf(listOf("410100040000", "410181076504"))!!.codeCount)
+        assertEquals(0, readinessOf(listOf("410100040000", "410100076504"))!!.codeCount)
+    }
+
+    @Test fun audit12A1_theFaultLightCountsFromAnyComputer() {
+        // Como el RAV4 del E48743: la caja (luz apagada, un monitor) contesta antes que el motor (luz prendida).
+        val both = readinessOf(listOf("410100040000", "410181076504"))!!
+        assertTrue(both.mil)
+        assertEquals(parseReadiness(intArrayOf(0x81, 0x07, 0x65, 0x04)), both)
+        // La luz solo en la caja: también se avisa, con los monitores del motor.
+        val gearbox = Scripted { "7EA06410181040000\r7E806410100076504\r>" }.elm().readiness()!!
+        assertTrue(gearbox.mil)
+        assertEquals(parseReadiness(intArrayOf(0x00, 0x07, 0x65, 0x04))!!.monitors, gearbox.monitors)
+        // Ninguna: apagada.
+        assertFalse(readinessOf(listOf("410100040000", "410100076504"))!!.mil)
+    }
+
+    @Test fun audit12A1_oneComputerReadsTheSame() {
+        for (reply in listOf("410181076504\r>", "410100076504\r>", "4101810765\r>", "NO DATA\r>", "7E806410181076504\r>")) {
+            assertEquals(reply, elm(reply).pid(0x01)?.let(::parseReadiness), elm(reply).readiness())
+        }
+        // La respuesta de otro PID (un ">" tardío) se tira y se resincroniza, como en los demás datos.
+        val late = timedElm { if (it == "0101") listOf(10L to "410C1AF8\r>") else null }
+        val e = late.elm()
+        assertNull(e.readiness())
+        assertEquals(1, e.resyncs)
+    }
+
     @Test fun atz_lento_no_da_un_falso_el_auto_no_contesta() {
         // Clon que tarda 5 s en mandar su versión: su ">" tardío ya no desfasa la preparación.
         val link = timedElm { if (it == "ATZ") listOf(5_000L to "\r\rELM327 v1.5\r\r>") else null }
@@ -137,6 +172,39 @@ class Elm327Test {
     @Test fun clon_que_no_contesta_atz_sigue_conectando() {
         val link = timedElm { if (it == "ATZ") emptyList() else null }
         assertEquals("", link.elm().init())
+    }
+
+    @Test fun aScannerThatHangsUpOnResetIsGreetedWithoutIt() {
+        // Wi-Fi barato: cierra la conexión con "ATZ". Dos veces y ya no se le reinicia; los demás siguen con ATZ.
+        var saved: String? = null
+        val cuts = ResetCuts({ saved }) { saved = it }
+        fun connect(scanner: String, hangsUpOn: String?): List<String> {
+            val link = timedElm { null }
+            val closing = object : ElmLink by link {
+                override fun next(waitMs: Long) = if (link.sent.lastOrNull() == hangsUpOn) -1 else link.next(waitMs)
+            }
+            val e = Elm327(closing, now = { link.clock })
+            try {
+                e.init(reset = cuts.reset(scanner))
+            } catch (x: ObdException) {
+                assertEquals(ObdError.CONNECTION_LOST, x.kind)
+            }
+            cuts.tried(scanner, e.cutAtHello)
+            return link.sent
+        }
+        assertEquals(listOf("ATZ"), connect("wifi a", "ATZ"))
+        // Uno que sí conecta entre medio borra la cuenta: un corte suelto no dice nada del escáner.
+        assertEquals("ATZ", connect("wifi a", null).first())
+        assertEquals(listOf("ATZ"), connect("wifi a", "ATZ"))
+        assertEquals(listOf("ATZ"), connect("wifi a", "ATZ"))
+        assertEquals(listOf("ATI", "ATD", "ATE0"), connect("wifi a", "ATZ").take(3))
+        assertEquals("ATZ", connect("wifi b", null).first())
+        // Si tampoco aguanta sin reiniciar, no era eso: se vuelve a lo de siempre.
+        assertEquals(listOf("ATI"), connect("wifi a", "ATI"))
+        assertEquals("ATZ", connect("wifi a", null).first())
+        // Un corte más adelante (el auto se apagó a media preparación) no cuenta.
+        repeat(3) { connect("wifi a", "ATE0") }
+        assertEquals("ATZ", connect("wifi a", null).first())
     }
 
     @Test fun primer_0100_desfasado_se_pregunta_otra_vez() {
@@ -155,6 +223,33 @@ class Elm327Test {
         val quiet = timedElm { if (it == "010D") listOf(5_000L to "41 0D 3C\r>") else null }
         try {
             quiet.elm().pid(0x0D)
+            fail()
+        } catch (x: ObdException) {
+            assertEquals(ObdError.ADAPTER_SILENT, x.kind)
+        }
+    }
+
+    @Test fun aLongSearchIsNoticedOnceWithoutCuttingIt() {
+        // Motor recién apagado: "SEARCHING..." y a los 6 s no conecta. A los 3 s se avisa (los medidores se vacían) y se
+        // sigue esperando: cortarlo interrumpe a un auto K-line que sí va a contestar.
+        val off = timedElm { if (it == "010D") listOf(0L to "SEARCHING...", 6_000L to "\rUNABLE TO CONNECT\r>") else null }
+        val at = mutableListOf<Long>()
+        assertNull(off.elm().pid(0x0D) { at += off.clock })
+        assertEquals(listOf(3_000L), at)
+        assertEquals(listOf("010D"), off.sent)
+        val slow = timedElm { if (it == "010D") listOf(0L to "BUS INIT: ...", 4_000L to "OK\r41 0D 3C\r>") else null }
+        var notices = 0
+        assertArrayEquals(intArrayOf(0x3C), slow.elm().pid(0x0D) { notices++ })
+        assertEquals(1, notices)
+    }
+
+    @Test fun quickSearchesAndSilentAdaptersAreNotNoticed() {
+        // Buscar poco no vacía nada; un clon que no manda su ">" tampoco (ese dato falta solo, como siempre).
+        val quick = timedElm { if (it == "010D") listOf(0L to "SEARCHING...\r", 2_500L to "41 0D 3C\r>") else null }
+        assertArrayEquals(intArrayOf(0x3C), quick.elm().pid(0x0D) { fail() })
+        val mute = timedElm { if (it == "010D") listOf(10L to "41 0D 3C\r") else null }
+        try {
+            mute.elm().pid(0x0D) { throw AssertionError("aviso de más") }
             fail()
         } catch (x: ObdException) {
             assertEquals(ObdError.ADAPTER_SILENT, x.kind)
@@ -258,6 +353,35 @@ class Elm327Test {
         link.sent.clear()
         elm.pid(0x0D)
         assertEquals(listOf("010D"), link.sent)
+    }
+
+    private val gearbox = OwnPid("Transmisión", "22F40D", "A-40", "°C")
+
+    @Test fun audit03A3_anUnansweredOwnQuestionIsTheCarsSilence() {
+        val link = Scripted { cmd -> if (cmd == "ATI") "ELM327 v1.5\r>" else null }
+        val result = link.elm().own(gearbox, "22F40D", 5_000)
+        assertTrue(result is OwnResult.Silent)
+        assertEquals(listOf("22F40D", "ATI"), link.sent)
+        // Si el adaptador tampoco contesta, sí es la conexión.
+        assertTrue(Scripted { null }.elm().own(gearbox, "22F40D", 5_000) is OwnResult.Unavailable)
+    }
+
+    @Test fun audit03A8_anOwnQuestionRepeatsThePendingRestoreFirst() {
+        var takes = false
+        val link = Scripted { cmd ->
+            when (cmd) {
+                "ATSP7" -> if (takes) "OK\r>" else "?\r>"
+                "22F40D" -> "62F40D5A\r>"
+                "ATI" -> "ELM327 v1.5\r>"
+                else -> "OK\r>"
+            }
+        }
+        val elm = link.elm()
+        elm.module(listOf("ATSH750"), emptyList(), listOf("ATSP7"), strict = true)
+        takes = true
+        link.sent.clear()
+        assertEquals(50f, (elm.own(gearbox, "22F40D", 5_000) as OwnResult.Value).value)
+        assertEquals(listOf("ATSP7", "22F40D"), link.sent)
     }
 
     @Test fun voltaje_del_adaptador_perdido_no_se_traga() {

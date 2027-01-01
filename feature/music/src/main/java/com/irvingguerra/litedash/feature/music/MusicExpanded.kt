@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,8 @@ fun MusicExpanded(
     modifier: Modifier = Modifier,
     /** Abre ya en la biblioteca (se llegó aquí por play sin nada que sonar). */
     startBrowsing: Boolean = false,
+    /** La letra de lo que toca el reproductor propio (un `.lrc` junto a la canción); null = no hay. */
+    lyrics: Lyrics? = null,
     browser: @Composable (onPicked: () -> Unit) -> Unit,
 ) {
     val song = repo.song
@@ -68,6 +71,15 @@ fun MusicExpanded(
     var browsing by remember { mutableStateOf(startBrowsing && files) }
     // La lista de la app que suena (cola o biblioteca), a pantalla completa.
     var appBrowsing by remember { mutableStateOf(false) }
+    // Al salir de Archivos se cierra: lo que se eligiera ahí sonaría con otro método y play iría a la otra app.
+    LaunchedEffect(files) { if (!files) browsing = false }
+    val library = libraryShown(repo.mode, browsing)
+    // Solo de lo que toca el reproductor propio: la letra es del archivo, no de lo que suene en otra app.
+    val words = lyrics?.takeIf { files && song != null && repo.isOwn(song.pkg) && !library }
+    // Quien puso el archivo quiere verla: sale sola y el botón regresa a la carátula.
+    var showLyrics by remember { mutableStateOf(true) }
+    // Con la carátula chica no hay letra que enseñar: sin botón.
+    var largeCover by remember { mutableStateOf(true) }
     // Con Archivos, play sin nada que tocar abre la biblioteca.
     OnFilesEmpty(repo, files, remember { { browsing = true } })
     PhoneOnlySound(repo)
@@ -77,13 +89,18 @@ fun MusicExpanded(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Lo que sobra es del selector; los botones, siempre a la derecha.
             Box(Modifier.weight(1f)) { ModePicker(repo) }
+            if (words != null) {
+                if (largeCover) HeaderButton(if (showLyrics) Icons.image else Icons.lyrics) { showLyrics = !showLyrics }
+                // Su lugar se queda: si el selector cambiara de renglones, el alto cambiaría y el botón iría y vendría.
+                else Spacer(Modifier.size(48.dp))
+            }
             if (files) HeaderButton(if (browsing) Icons.music else Icons.list) { browsing = !browsing }
             if (!files && external != null) HeaderButton(if (appBrowsing) Icons.music else Icons.list) { appBrowsing = !appBrowsing }
             if (external != null) HeaderButton(Icons.openExternal) { repo.openApp() }
         }
         Spacer(Modifier.height(16.dp))
         repo.soundCheckFor(SoundPiece.MUSIC)?.let { SoundCheckPrompt(repo, it, Modifier.fillMaxWidth().padding(bottom = 16.dp)) }
-        if (browsing) {
+        if (library) {
             browser { browsing = false }
             return@ExpandedCard
         }
@@ -109,6 +126,8 @@ fun MusicExpanded(
                 // Deslizar solo sobre la carátula: la barra de avance ya se arrastra.
                 onNext = { repo.next() }.takeIf { repo.soundCheckFor(SoundPiece.MUSIC) == null },
                 onPrevious = { repo.previous() },
+                lyrics = words.takeIf { showLyrics },
+                onLargeCover = { largeCover = it },
             ) { PlayerControls(repo, song, it) }
         }
         // Al abrir, si la app comparte su lista, se ve junto a lo que suena: canciones, álbumes o la cola.
@@ -128,6 +147,9 @@ fun MusicExpanded(
         }
     }
 }
+
+/** La biblioteca es solo del método Archivos: abierta ([browsing]) y con otro método no se ve. */
+internal fun libraryShown(mode: MusicMode, browsing: Boolean): Boolean = mode == MusicMode.FILES && browsing
 
 /** La barra para adelantar (si la canción tiene duración), los controles y los botones propios de la app. */
 @Composable

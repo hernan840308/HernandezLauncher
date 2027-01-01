@@ -119,8 +119,7 @@ fun Volume(buttonSize: Dp, vertical: Boolean = false) {
     val volume = rememberVolumeLevel()
     val level = volume.shown
     val max = volume.shownMax
-    val fixed = volume.fixed
-    // Por tecla no hay nivel que leer, salvo en NWD con el volumen de su MCU (solo se ve, no se arrastra).
+    // Por tecla no hay nivel que leer, salvo en NWD con el volumen de su MCU (se arrastra cuando ya obedeció).
     val known = volume.known
     var open by remember { mutableStateOf(false) }
     // Cada cambio reinicia la cuenta para cerrarse.
@@ -202,15 +201,15 @@ fun Volume(buttonSize: Dp, vertical: Boolean = false) {
                     .padding(vertical = 8.dp, horizontal = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                IconButton(Icons.plus, { adjust(AudioManager.ADJUST_RAISE) }, size = 48.dp)
+                IconButton(Icons.plus, { adjust(AudioManager.ADJUST_RAISE) }, size = 48.dp, label = stringResource(R.string.wheel_volume_up))
                 if (known) {
                     VolumeBar(
                         level.toFloat() / max, ::set, horizontal = false, thickness = 14.dp, label = label,
-                        modifier = Modifier.width(48.dp).height(VOLUME_BAR_LENGTH), enabled = !fixed,
+                        modifier = Modifier.width(48.dp).height(VOLUME_BAR_LENGTH), enabled = volume.draggable,
                     )
                     OnSolid { Label(level.toString(), Typography.subtitle, maxLines = 1, modifier = Modifier.padding(vertical = 4.dp)) }
                 }
-                IconButton(Icons.minus, { adjust(AudioManager.ADJUST_LOWER) }, size = 48.dp)
+                IconButton(Icons.minus, { adjust(AudioManager.ADJUST_LOWER) }, size = 48.dp, label = stringResource(R.string.wheel_volume_down))
                 // Con «Tecla de volumen» no se puede arrastrar a cero: el silencio va con su tecla (#136).
                 if (volume.chosenKey) IconButton(Icons.mute, { adjust(AudioManager.ADJUST_TOGGLE_MUTE) }, size = 48.dp, label = stringResource(R.string.wheel_mute))
             }
@@ -234,9 +233,10 @@ private class VolumeLevel(context: Context) {
     var nwd by mutableStateOf(SystemVolume.nwdNow())
     private var mcu by mutableStateOf<McuVolume?>(null)
 
-    /** Lo que se enseña: el del MCU si se sabe, si no el de Android. */
-    val shown: Int get() = mcu?.level ?: level
-    val shownMax: Int get() = mcu?.max ?: max
+    /** Lo que se enseña: el del MCU si se sabe (TopWay por su enlace, NWD por sus ajustes), si no el de Android. */
+    private val chip: McuVolume? get() = TopWayVolume.chip ?: mcu
+    val shown: Int get() = chip?.level ?: level
+    val shownMax: Int get() = chip?.max ?: max
     /** Por tecla porque el usuario lo eligió y Android sí lleva un nivel: se enseña (solo se ve) ([showsAndroidLevel]). */
     var androidLevel by mutableStateOf(false)
         private set
@@ -249,28 +249,67 @@ private class VolumeLevel(context: Context) {
         val choice = VolumeKeys.chosen(app)
         fixed = byKey
         nwd = SystemVolume.nwdNow()
+        if (nwd) NwdVolume.load(app)
         chosenKey = choice == VolumeKeys.KEY
         androidLevel = showsAndroidLevel(choice, audio.isVolumeFixed, nwd)
         refresh()
     }
     /** Hay un nivel que enseñar (por tecla solo si el MCU lo dice o si el de Android sigue a la tecla). */
-    val known: Boolean get() = !fixed || mcu != null || androidLevel
+    val known: Boolean get() = !fixed || chip != null || androidLevel
 
     private val main = Handler(Looper.getMainLooper())
     private val reread = Runnable { refresh() }
 
     fun refresh() {
         level = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-        if (nwd) mcu = McuVolume.read(app)
+        // Con un nivel pedido al MCU sin comprobar, lo que anote mientras no regresa la barra.
+        if (nwd && !NwdVolume.pending) mcu = McuVolume.read(app)
     }
 
-    fun adjust(direction: Int) {
+    /** Se arrastra: el nivel es de Android, o el MCU de la NWD ya obedeció ([NwdVolume]). */
+    val draggable: Boolean get() = !fixed || (nwd && mcu != null && NwdVolume.obeys)
+
+    /** NWD: [target] al MCU; si no lo confirma, [otherwise] (el toque no se pierde). False = no se le puede pedir. */
+    private fun askNwd(target: Int, otherwise: (() -> Unit)?): Boolean {
+        val now = mcu?.takeIf { nwd } ?: return false
+        if (!NwdVolume.set(app, now, target) { confirmed ->
+                refresh()
+                if (!confirmed) otherwise?.invoke()
+            }) return false
+        mcu = now.copy(level = target.coerceIn(0, now.max))
+        return true
+    }
+
+    /** Como antes: Android o la tecla, y en NWD se vuelve a leer lo que anota su MCU (tarda). */
+    private fun adjustBySystem(direction: Int) {
         SystemVolume.adjust(app, direction)
-        // La tecla va en otro hilo y el MCU tarda en anotar el nivel: se vuelve a leer.
         if (nwd) for (ms in MCU_REREAD_MS) main.postDelayed(reread, ms)
     }
 
+    fun adjust(direction: Int) {
+        // TopWay: + y − van a su chip, que es el que se oye; si no lo confirma, el toque va por Android como antes.
+        val step = when (direction) {
+            AudioManager.ADJUST_RAISE -> 1
+            AudioManager.ADJUST_LOWER -> -1
+            else -> 0
+        }
+        val topWay = TopWayVolume.chip
+        if (step != 0 && topWay != null && TopWayVolume.set(topWay.level + step) { SystemVolume.adjust(app, direction) }) return
+        // NWD: igual, a su MCU por su servicio de ajustes; si no lo confirma, la tecla de siempre.
+        val nwdLevel = mcu?.level
+        if (step != 0 && fixed && nwdLevel != null && askNwd(nwdLevel + step) { adjustBySystem(direction) }) return
+        adjustBySystem(direction)
+    }
+
     fun set(fraction: Float) {
+        val topWay = TopWayVolume.chip
+        if (topWay != null && TopWayVolume.set((fraction * topWay.max + 0.5f).toInt())) return
+        val nwdMax = mcu?.max
+        if (fixed) {
+            // Por tecla solo se arrastra con el MCU de una NWD que ya obedeció.
+            if (draggable && nwdMax != null) askNwd((fraction * nwdMax + 0.5f).toInt(), null)
+            return
+        }
         val target = (fraction * max + 0.5f).toInt().coerceIn(0, max)
         if (target == level) return
         SystemVolume.set(app, target)
@@ -286,6 +325,8 @@ private fun rememberVolumeLevel(): VolumeLevel {
     LifecycleStartEffect(volume, covered, volume.nwd) {
         if (covered) return@LifecycleStartEffect onStopOrDispose {}
         volume.refresh()
+        // TopWay: el volumen que se oye es el de su chip; se sigue (y se anota para el reporte) mientras esto se vea.
+        TopWayVolume.acquire(context)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) = volume.refresh()
         }
@@ -305,6 +346,7 @@ private fun rememberVolumeLevel(): VolumeLevel {
             )
         }
         onStopOrDispose {
+            TopWayVolume.release()
             context.unregisterReceiver(receiver)
             if (observer != null) context.contentResolver.unregisterContentObserver(observer)
         }
@@ -357,7 +399,7 @@ fun VolumeTile(data: String, editing: Boolean) {
             val showNumber = numberFit && (if (!volume.known) false else if (volume.fixed && !showButtons) true else number != WidgetFlags.NUMBER_OFF)
             val showBar = volume.known
             // El del MCU solo se ve: no se arrastra.
-            val drag = !editing && !volume.fixed
+            val drag = !editing && volume.draggable
             val buttonSize = minOf(44.dp, if (horizontal) innerH else innerW)
             // Con «Tecla de volumen» no se puede arrastrar a cero: el silencio va con su tecla, si cabe junto a + y − (#136).
             val showMute = volume.chosenKey && showButtons && (if (horizontal) innerW else innerH) >= MUTE_FITS
@@ -535,6 +577,9 @@ object SystemVolume {
     /** ¿Pantalla NWD? Se busca una vez (varias consultas al sistema): no en el hilo principal. */
     fun nwd(context: Context): Boolean = family(context) == NWD_FAMILY
 
+    /** ¿Pantalla FYT/SYU? Como [nwd]: no en el hilo principal. */
+    fun fyt(context: Context): Boolean = family(context) == FYT_FAMILY
+
     /** La familia de la pantalla; se busca una vez (varias consultas al sistema): no en el hilo principal. */
     private fun family(context: Context): String = family ?: FactoryAudio.family(context).also { family = it }
 
@@ -625,9 +670,10 @@ object SystemVolume {
     }
 
     /** Para el reporte: modo, último toque y si se mandó la tecla. */
-    fun describe(): String = "Volumen: modo=$mode; último=$last"
+    fun describe(): String = "Volumen: modo=$mode; último=$last" + if (nwdNow()) "\n" + NwdVolume.describe() else ""
 
     private const val NWD_FAMILY = "nwd"
+    private const val FYT_FAMILY = "fyt"
     /** Cuándo revisar si la tecla llegó y leer otra vez el volumen del MCU (el kernel lo anota con retraso). */
     private const val MCU_CHECK_MS = 700L
     private const val NO_LEVEL = -1
@@ -746,11 +792,6 @@ internal data class McuVolume(val level: Int, val max: Int) {
 }
 
 /**
- * Wi-Fi o datos, Bluetooth con un aparato conectado y ubicación encendida, en la barra de arriba.
- * Escucha al sistema solo mientras se ve (nada de revisar cada rato) y sin pedir permisos: el Bluetooth se nota
- * por el audio conectado o porque el Bluetooth de Android tiene un celular enlazado ([bluetoothLinked]).
- */
-/**
  * Los perfiles que cuentan como «hay un aparato conectado»: música y llamadas, de los dos lados. 11 (recibir la música
  * del celular) y 16 (llamadas del celular) son los del estéreo y no están en el SDK público.
  */
@@ -782,6 +823,11 @@ private fun bluetoothLinked(adapter: BluetoothAdapter?): Boolean {
     }.getOrDefault(false)
 }
 
+/**
+ * Wi-Fi o datos, Bluetooth con un aparato conectado y ubicación encendida, en la barra de arriba.
+ * Escucha al sistema solo mientras se ve (nada de revisar cada rato) y sin pedir permisos: el Bluetooth se nota
+ * por el audio conectado o porque el Bluetooth de Android tiene un celular enlazado ([bluetoothLinked]).
+ */
 @Composable
 fun StatusIcons() {
     val c = LocalColors.current
@@ -830,7 +876,11 @@ fun StatusIcons() {
         val linkReceiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) = checkAudio()
         }
-        if (adapter != null) BT_LINK_ACTIONS.forEach { context.listen(linkReceiver, it) }
+        // Exportado: estos avisos los manda la app de Bluetooth, no el sistema, y a uno sin exportar no le llegan (D#143).
+        // Solo vuelve a leer el estado: no usa nada del aviso.
+        if (adapter != null) BT_LINK_ACTIONS.forEach {
+            ContextCompat.registerReceiver(context, linkReceiver, IntentFilter(it), ContextCompat.RECEIVER_EXPORTED)
+        }
         val audioCallback = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = checkAudio()
             override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = checkAudio()

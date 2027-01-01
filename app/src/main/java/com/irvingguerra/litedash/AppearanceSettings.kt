@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
@@ -70,13 +73,13 @@ internal val ThemeOptions = listOf(
  * Pestañas de Inicio y apariencia, en el orden en que se busca: el inicio (acomodo, fondo, entrada, tu nombre, modo
  * estacionado y hacerlo tu inicio), idioma y unidades, las barras, la interfaz (tarjetas y tamaño) y tema y brillo.
  */
-private enum class AppearanceTab(val title: Int) {
+internal enum class AppearanceTab(val title: Int) {
     HOME(R.string.tab_home), LANGUAGE_UNITS(R.string.tab_language_units), BAR(R.string.tab_bar_drawer), INTERFACE(R.string.tab_interface),
     THEME_BRIGHTNESS(R.string.tab_theme_brightness),
 }
 
 /** Las pestañas de Inicio y apariencia ([AppearanceTab]). */
-private const val APPEARANCE_TABS = "appearance"
+internal const val APPEARANCE_TABS = "appearance"
 
 /** Ajustes → Inicio y apariencia abre en Idioma y unidades (al volver tras cambiar de idioma). */
 internal fun openLanguageSettings() = selectTab(APPEARANCE_TABS, AppearanceTab.LANGUAGE_UNITS.ordinal)
@@ -319,6 +322,25 @@ private fun NightSourceCard(prefs: Preferences) {
     }
 }
 
+/** Un renglón: para qué sirve, −, el por ciento que se suma a la velocidad que se enseña y +. */
+@Composable
+private fun SpeedCorrection(prefs: Preferences) {
+    val name = stringResource(R.string.speed_correction)
+    val value = prefs.speedCorrection
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Label(name, Typography.body)
+            Label(stringResource(R.string.speed_correction_help), Typography.small, LocalColors.current.textMuted)
+        }
+        IconButton(Icons.minus, { prefs.speedCorrection = (value - 1).coerceAtLeast(SPEED_CORRECTION_MIN) }, size = 44.dp, label = "$name −")
+        Label(
+            stringResource(R.string.speed_correction_value, if (value > 0) "+$value" else value.toString()),
+            Typography.subtitle.copy(textAlign = TextAlign.Center), maxLines = 1, modifier = Modifier.width(72.dp),
+        )
+        IconButton(Icons.plus, { prefs.speedCorrection = (value + 1).coerceAtMost(SPEED_CORRECTION_MAX) }, size = 44.dp, label = "$name +")
+    }
+}
+
 /** Unidades: velocidad y distancia, temperatura y consumo (la presión va en Llantas). Automático = según idioma y región. */
 @Composable
 private fun UnitsSettings(prefs: Preferences) {
@@ -334,6 +356,7 @@ private fun UnitsSettings(prefs: Preferences) {
         prefs.speedUnits,
         { prefs.speedUnits = it },
     )
+    SpeedCorrection(prefs)
     Label(stringResource(R.string.units_temp), Typography.label, c.textMuted)
     Segmented(
         listOf(

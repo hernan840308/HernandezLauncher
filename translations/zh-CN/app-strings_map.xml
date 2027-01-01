@@ -8,6 +8,7 @@
     </plurals>
     <string name="map_location_off">Android 位置信息已关闭：请开启，地图才能找到你。</string>
     <string name="map_precise_missing">缺少精确位置：使用大致位置时，地图可能找不到你。</string>
+    <string name="map_no_signal">没有 GPS 信号：请检查天线，或移到开阔的地方。</string>
     <string name="map_customize">自定义地图</string>
     <string name="map_orientation">方向</string>
     <string name="map_north">自动</string>
@@ -61,6 +62,14 @@
     <string name="map_tab_style">地图外观</string>
     <string name="map_look_help">更改你所有的地图小组件和全屏地图（包括单独更改过的）。</string>
     <string name="map_pack_help">整个省份离线可用，一次下载即可。每年更新几次。</string>
+    <string name="map_place">地图保存位置</string>
+    <string name="map_place_internal">内部存储</string>
+    <string name="map_place_card">外部存储</string>
+    <string name="map_place_free">%1$s · 可用 %2$s</string>
+    <string name="map_place_moving">正在移动地图… %1$d%%</string>
+    <string name="map_place_no_room">该存储空间放不下你的地图。</string>
+    <string name="map_place_failed">移动失败。你的地图仍在原来的位置。</string>
+    <string name="map_place_missing">存放地图的存储设备未连接。请连接它，或点按内部存储，将地图下载到那里。</string>
     <string name="map_pack_no_index">连接互联网以查看可用地图。</string>
     <string name="map_list_loading">正在下载地图列表…</string>
     <string name="map_list_failed">无法下载地图列表，请检查网络。</string>
@@ -149,7 +158,7 @@
     <string name="route_to_off">该地点离道路太远。</string>
     <string name="route_no_path">找不到通往那里的道路。</string>
     <string name="route_too_big">这段行程对这块屏幕的内存来说太长了。请换一个更近的目的地。</string>
-    <string name="route_two_states">该地点在另一个省份。没有网络时，跨省路线以后会支持；在此之前，请在你的地图应用中打开。</string>
+    <string name="route_two_states">该地点在另一个省份，没有可到达那里的离线高速公路。请连接网络，或在你的地图应用中打开。</string>
     <string name="route_online_failed">无法在线规划路线。请重试，或在你的地图应用中打开。</string>
     <string name="route_online_failed_named">无法在线规划路线。请重试，或下载 %1$s 的地图。</string>
     <string name="route_other_state_off">该地点在 %1$s。路线也需要那里的地图：请下载，或在你的地图应用中打开。</string>
@@ -157,9 +166,11 @@
     <string name="route_no_state_off">路线需要你所在省份或国家的地图。下载一次即可（区域仅用于查看地图）。</string>
     <string name="route_no_state_named_off">规划路线需要 %1$s 的地图。下载一次即可（区域仅用于查看地图）。</string>
     <string name="route_no_map_off">路线需要已下载的地图，而你所在地区还没有。查看可用的地图并申请你的，或在你的地图应用中打开该地点。</string>
-    <string name="route_two_states_off">该地点在另一个省份。跨省路线以后会支持；在此之前，请在你的地图应用中打开。</string>
+    <string name="route_two_states_off">该地点在另一个省份，没有可到达那里的离线高速公路：请在你的地图应用中打开。</string>
     <string name="guide_go">出发</string>
     <string name="guide_end">结束</string>
+    <string name="route_resume">继续您的路线？</string>
+    <string name="route_resume_go">继续</string>
     <string name="guide_overview">查看路线</string>
     <string name="guide_follow">跟随我</string>
     <string name="guide_then">然后</string>
@@ -234,6 +245,7 @@
     <string name="speed_beep">超速时提示音</string>
     <string name="speed_beep_help">标志变红时响一次；如果再超出%1$s，每5秒响一次。</string>
     <string name="speed_beep_test">测试提示音</string>
+    <string name="speed_beep_test_help">请在收音机播放时测试。</string>
     <string name="speed_beep_testing">正在测试…</string>
     <string name="speed_beep_failed">没有找到能听到的方式。设置未更改；请给我们发送报告。</string>
     <string name="speed_beep_path">提示音播放途径</string>

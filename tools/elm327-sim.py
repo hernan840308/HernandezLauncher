@@ -10,17 +10,21 @@ pendiente y datos en vivo que cambian (velocidad, rpm, temperatura, gasolina, tu
 Para probar las alertas: --caliente (motor a 112 °C) y --sin-carga (alternador sin cargar,
 12.2 V con el motor andando). También contesta la presión de llantas de fábrica (Llantas →
 Auto (OBD)) como el módulo de su marca: ver MODULES; con --sin-tpms no la da.
+--reset-drops: como los escáneres Wi-Fi baratos que cortan la conexión al recibir ATZ.
+A 22F40D contesta 5A fijo (para «Datos propios»: con A-40 son 50).
 --encabezados: como los clones que ignoran ATH0, el modo 01 llega con "7E8" y el largo.
 
 Para reproducir clones malos (solo en las consultas del modo 01, así la preparación sale siempre):
   --drop-prompt 0.05   omite el ">" en esa fracción de respuestas (LiteDash espera 3 s y resincroniza con ATI)
   --late-prompt 0.05   manda el ">" 3.5 s tarde en esa fracción (pasado el plazo: desfasa la siguiente)
+  --engine-off FILE    mientras exista FILE el auto no contesta: "SEARCHING..." y a los 6 s "UNABLE TO CONNECT"
   --no-data 0D,0C      esos PIDs contestan "NO DATA" aunque el auto diga que los tiene
 
     python3 tools/elm327-sim.py --drop-prompt 0.05 --no-data 0F
 """
 import argparse
 import math
+import os
 import random
 import socketserver
 import time
@@ -34,13 +38,20 @@ parser.add_argument("--sin-carga", action="store_true", help="alternador sin car
 parser.add_argument("--sin-tpms", action="store_true", help="sin presión de llantas de fábrica")
 parser.add_argument("--jeep", choices=["wrangler", "gc", "renegade"],
                     help="un Jeep (VIN 1C4…) con su módulo de llantas (740; el Renegade en la red B, 18DAC7F1) en vez del Lancer")
+parser.add_argument("--reset-drops", action="store_true", help="corta la conexión al recibir ATZ")
 parser.add_argument("--sin-maf", action="store_true", help="sin flujo de aire (10) ni gasto de gasolina (5E)")
 parser.add_argument("--dos-computadoras", action="store_true",
                     help="la caja contesta las páginas de PIDs antes que el motor (solo rpm, velocidad y temperatura)")
+parser.add_argument("--mixed-codes", action="store_true",
+                    help="motor (4 códigos) y caja (4 códigos) contestan a la vez y sus tramas llegan revueltas")
+parser.add_argument("--silent-codes", action="store_true",
+                    help='a los códigos (03, 07, 0A) contesta "NO DATA", aunque el motor dice tener')
+parser.add_argument("--no-voltage", action="store_true", help="sin el PID 42: el voltaje lo mide el adaptador (ATRV, 11.5 V)")
 parser.add_argument("--encabezados", action="store_true", help='modo 01 con "7E8" y el largo (ignora ATH0)')
 parser.add_argument("--drop-prompt", type=float, default=0.0, metavar="F", help='fracción de respuestas sin ">"')
 parser.add_argument("--late-prompt", type=float, default=0.0, metavar="F", help='fracción de respuestas con el ">" 3.5 s tarde')
 parser.add_argument("--no-data", default="", metavar="PID,…", help='PIDs (hex) que contestan "NO DATA"')
+parser.add_argument("--engine-off", metavar="FILE", help="mientras exista FILE, el auto está apagado (busca 6 s y no conecta)")
 ARGS = parser.parse_args()
 
 HOT = ARGS.caliente
@@ -51,6 +62,8 @@ HEADERS = ARGS.encabezados
 NO_DATA = {int(p, 16) for p in ARGS.no_data.split(",") if p.strip()}
 # Lo que tarda el ">" tardío: más que el plazo de LiteDash (3 s).
 LATE_PROMPT_S = 3.5
+# Lo que busca el adaptador a un auto apagado antes de rendirse.
+SEARCH_S = 6
 # El protocolo elegido (ATSP): "0"/"6" = el motor ("7" en el Renegade: 29 bits, encabezado DB33F1); "B" = la red de
 # carrocería del Renegade (ahí el motor no contesta).
 ENGINE_PROTO = "7" if ARGS.jeep == "renegade" else "6"
@@ -67,6 +80,7 @@ class Session:
     def reset(self):
         self.header = ENGINE_HEADER
         self.proto = "0"
+        self.headers = False
 
 
 def multi(data):
@@ -77,6 +91,13 @@ def multi(data):
         lines.append("%X:" % (n % 16) + rest[:14])
         rest, n = rest[14:], n + 1
     return "\r".join(lines)
+
+
+def mixed_codes(headers):
+    """Motor P0133 P0420 P0171 P0300 y caja P0700 P0715 P0720 P0730, con sus tramas intercaladas."""
+    if headers:
+        return "7E8100A430401330420\r7E9100A430407000715\r7E92107200730AAAAAA\r7E82101710300AAAAAA"
+    return "00A\r0:430401330420\r00A\r0:430407000715\r1:07200730AAAAAA\r1:01710300AAAAAA"
 
 
 def tpms(module_header, request):
@@ -134,6 +155,8 @@ VIN = {"wrangler": "1C4HJXDG5JW000123", "gc": "1C4RJFBG0LC000123", "renegade": "
 PIDS = {0x01, 0x04, 0x05, 0x06, 0x07, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x1F, 0x21, 0x2F, 0x31, 0x33, 0x42, 0x46, 0x5C, 0x5E}
 if ARGS.sin_maf:
     PIDS -= {0x10, 0x5E}
+if ARGS.no_voltage:
+    PIDS -= {0x42}
 # Cuándo "arrancó el motor" (para el PID 1F, tiempo con el motor encendido).
 START = time.time()
 codes = {"03": ["P0420", "P0133"], "07": ["P0171"], "0A": []}
@@ -206,6 +229,9 @@ def reply(cmd, session):
         session.proto = cmd[4:].lstrip("A") or "0"
         return "OK"
     header, proto = session.header, session.proto
+    if cmd in ("ATH0", "ATH1"):
+        session.headers = cmd == "ATH1"
+        return "OK"
     if cmd == "ATDPN":
         return "AB" if proto == "B" else "A" + ENGINE_PROTO
     # Por la red B solo contesta el RFHUB; un 29 bits fuera de ella, nadie.
@@ -223,11 +249,15 @@ def reply(cmd, session):
     if cmd == "ATI":
         return "ELM327 v1.5"
     if cmd == "ATRV":
-        return "12.6V"
+        return "11.5V" if ARGS.no_voltage else "12.6V"
     if cmd.startswith("AT"):
         return "OK"
     if cmd in ("03", "07", "0A"):
+        if ARGS.silent_codes:
+            return "NO DATA"
         cs = codes[cmd]
+        if ARGS.mixed_codes and cmd == "03" and cs:
+            return mixed_codes(session.headers)
         if not cs:
             return "%02X00" % (int(cmd, 16) + 0x40)
         return "%02X%02X%s" % (int(cmd, 16) + 0x40, len(cs), "".join(code_bytes(c) for c in cs))
@@ -239,6 +269,9 @@ def reply(cmd, session):
         vin = VIN.encode().hex().upper()
         data = "490201" + vin
         return "014\r0:" + data[0:12] + "\r1:" + data[12:26] + "\r2:" + data[26:40]
+    if cmd == "22F40D":
+        # Un dato de fabricante para probar «Datos propios»: con la fórmula A-40 da 50.
+        return "62F40D5A"
     if len(cmd) == 4 and cmd.startswith("01"):
         out = mode01(cmd)
         return "7E8%02X%s" % (len(out) // 2, out) if HEADERS and out.startswith("41") else out
@@ -275,6 +308,15 @@ class Handler(socketserver.BaseRequestHandler):
                 cmd = line.decode(errors="ignore").strip()
                 if not cmd:
                     continue
+                if ARGS.engine_off and os.path.exists(ARGS.engine_off) and not cmd.upper().startswith("AT"):
+                    print(cmd, "-> apagado")
+                    self.request.sendall(b"SEARCHING...")
+                    time.sleep(SEARCH_S)
+                    self.request.sendall(b"\rUNABLE TO CONNECT\r\r>")
+                    continue
+                if ARGS.reset_drops and cmd.upper() == "ATZ":
+                    print("ATZ -> corte")
+                    return
                 out = reply(cmd, session)
                 prompt = prompt_fate(cmd)
                 print(cmd, "->", out.replace("\r", " | "), "" if prompt == "ok" else "[" + prompt + "]")

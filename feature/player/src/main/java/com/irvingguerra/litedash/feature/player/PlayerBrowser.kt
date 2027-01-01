@@ -86,7 +86,7 @@ fun PlayerBrowser(
 
 // --- Memoria USB ---
 
-private enum class Group(val title: Int) { FOLDERS(R.string.library_folders), ARTISTS(R.string.library_artists), ALBUMS(R.string.library_albums), ALL(R.string.library_all) }
+private enum class Group(val title: Int) { FOLDERS(R.string.library_folders), ARTISTS(R.string.library_artists), ALBUMS(R.string.library_albums), ALL(R.string.library_all), FAVORITES(R.string.radio_favorites) }
 
 /** Dónde se quedó la biblioteca USB: sobrevive a cerrarla y abrirla. */
 private object LibraryBrowserMemory {
@@ -170,12 +170,21 @@ private fun LibraryBrowser(onPicked: () -> Unit, modifier: Modifier) {
 
     val memory = LibraryBrowserMemory
     val group = memory.group
-    val groups = remember(tracks, group) {
+    // Las canciones con estrella; se guardan todas (también las de otra memoria) y aquí salen las que están.
+    val store = remember { PlayerStore(context) }
+    var favorites by remember { mutableStateOf(store.songFavorites()) }
+    fun toggleFavorite(t: Track) {
+        favorites = if (t.key in favorites) favorites - t.key else favorites + t.key
+        store.setSongFavorites(favorites)
+    }
+    // Las estrellas solo cambian el grupo de favoritas: en los demás, marcar una no vuelve a agrupar toda la música.
+    val groups = remember(tracks, group, favorites.takeIf { group == Group.FAVORITES }) {
         when (group) {
             Group.FOLDERS -> Library.groups(tracks) { it.folder }
             Group.ARTISTS -> Library.groups(tracks) { it.artist }
             Group.ALBUMS -> Library.groups(tracks) { it.album }
             Group.ALL -> mapOf("" to tracks)
+            Group.FAVORITES -> mapOf("" to tracks.filter { it.key in favorites })
         }
     }
     val playing = Player.state.current?.key
@@ -194,8 +203,12 @@ private fun LibraryBrowser(onPicked: () -> Unit, modifier: Modifier) {
             Spacer(Modifier.height(10.dp))
             // Si la memoria cambió y el grupo recordado ya no está, a la lista.
             val shown = memory.inside?.takeIf { it in groups }
-            if (group == Group.ALL || shown != null) {
-                val list = if (group == Group.ALL) tracks else groups[shown].orEmpty()
+            // Todas y Favoritas no tienen grupos: van directo a sus canciones.
+            val flat = group == Group.ALL || group == Group.FAVORITES
+            if (flat && groups[""].isNullOrEmpty()) {
+                Label(stringResource(R.string.library_no_favorites), Typography.body, c.textMuted)
+            } else if (flat || shown != null) {
+                val list = groups[if (flat) "" else shown].orEmpty()
                 LazyColumn(Modifier.fillMaxSize()) {
                     item {
                         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -209,6 +222,10 @@ private fun LibraryBrowser(onPicked: () -> Unit, modifier: Modifier) {
                         BrowserRow(
                             Icons.music, t.title, listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "),
                             selected = t.key == playing,
+                            trailing = {
+                                val fav = t.key in favorites
+                                IconButton(if (fav) Icons.starFilled else Icons.star, { toggleFavorite(t) }, size = 44.dp, color = if (fav) c.accent else c.textMuted, label = stringResource(R.string.radio_favorites))
+                            },
                         ) { Player.play(PlayerSource.USB, list, list.indexOf(t)); onPicked() }
                     }
                 }
@@ -261,6 +278,7 @@ private fun TabsWithFolder(tabs: @Composable () -> Unit, name: @Composable () ->
 @Composable
 private fun groupName(group: Group, name: String): String = when {
     group == Group.ALL -> stringResource(R.string.library_all)
+    group == Group.FAVORITES -> stringResource(R.string.radio_favorites)
     name.isNotBlank() -> name
     group == Group.FOLDERS -> stringResource(R.string.library_root)
     else -> stringResource(R.string.library_unknown)
@@ -308,7 +326,6 @@ private fun RadioBrowser(onPicked: () -> Unit, modifier: Modifier, distance: @Co
         store.setFavorites(favorites)
     }
     fun play(list: List<Station>, s: Station) {
-        store.rememberStation(s)
         Player.play(PlayerSource.RADIO, list, list.indexOf(s))
         Radio.countClick(context, s)
         onPicked()
@@ -336,7 +353,7 @@ private fun RadioBrowser(onPicked: () -> Unit, modifier: Modifier, distance: @Co
                 val detail = listOfNotNull(s.subtitle.ifBlank { null }, km?.let { distance(it) }).joinToString(" · ")
                 BrowserRow(Icons.radio, s.name, detail, selected = s.key == playing, trailing = {
                     val fav = favorites.any { it.id == s.id }
-                    IconButton(if (fav) Icons.starFilled else Icons.star, { toggleFavorite(s) }, size = 44.dp, color = if (fav) c.accent else c.textMuted)
+                    IconButton(if (fav) Icons.starFilled else Icons.star, { toggleFavorite(s) }, size = 44.dp, color = if (fav) c.accent else c.textMuted, label = stringResource(R.string.radio_favorites))
                 }) { play(list, s) }
             }
         }

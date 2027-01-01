@@ -7,13 +7,16 @@ import android.os.Build
 import android.os.Environment
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.EOFException
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.zip.ZipEntry
+import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
@@ -31,7 +34,7 @@ import java.util.zip.ZipOutputStream
  *
  * Lo que había antes se guarda aparte unos segundos: si LiteDash no llega a [settled] (un respaldo dañado que la
  * cierra al abrir), el siguiente arranque regresa todo a como estaba. Un inicio que se cierra siempre no tendría otra
- * salida que borrar los datos.
+ * salida que borrar los datos. Y si algo falla al ponerlo (sin espacio), se regresa ahí mismo: nunca queda a medias.
  */
 internal object Backup {
     /** Sube si el archivo cambia de forma que una versión vieja no lo sabría leer. */
@@ -43,14 +46,20 @@ internal object Backup {
     /** Estos solo se restauran en la misma pantalla: son de su radio, su Bluetooth y su sonido de fábrica. */
     val SAME_SCREEN_ONLY = setOf("music")
 
-    /** Ajustes de [PrefKeys.FILE] que son de la pantalla (sus faros, su brillo, lo que le falló): en otra se quedan los de ella. */
+    /**
+     * Ajustes de [PrefKeys.FILE] que son de la pantalla (sus faros, su brillo, lo que le falló, cómo suena su pitido y cómo
+     * se mueve su volumen): en otra se quedan los de ella. Los botones del volante sí viajan.
+     */
     val SCREEN_KEYS = setOf(
         PrefKeys.LIGHTS_KEY, PrefKeys.LIGHTS_ON, PrefKeys.BRIGHTNESS_ORIGINAL, PrefKeys.SPLIT_PENDING, PrefKeys.SPLIT_FAILS,
-        PrefKeys.SPLIT_OFF_BY_FAILURE, PrefKeys.DONT_ASK_HOME,
+        PrefKeys.SPLIT_OFF_BY_FAILURE, PrefKeys.DONT_ASK_HOME, PrefKeys.SPEED_BEEP_PATH, PrefKeys.SPEED_BEEP_MARGIN, PrefKeys.VOLUME_KEYS,
     )
 
-    /** Lo que no viaja de un almacén: el último clima leído (con su lugar) se vuelve a pedir. */
-    val LEFT_OUT = mapOf("weather" to setOf("last"))
+    /**
+     * Lo que no viaja de un almacén (al restaurar se queda lo de aquí): el último clima leído (con su lugar) se vuelve a
+     * pedir, y la novedad ya vista es de esta instalación (un respaldo viejo la volvería a mostrar).
+     */
+    val LEFT_OUT = mapOf("weather" to setOf("last"), PrefKeys.FILE to setOf(PrefKeys.WHATS_NEW_SEEN))
 
     /** Carpetas propias que van enteras; además, los archivos sueltos que pasan [ownFile]. */
     val FOLDERS = listOf("images", "designs", "pages")
@@ -63,16 +72,27 @@ internal object Backup {
     private const val STAGED = "restore-staged"
     private const val PENDING = "restore-pending"
     private const val UNDO = "restore-undo"
+    /** Lo de [UNDO] ya dado por bueno, camino a borrarse (o una copia que no se terminó): nunca se regresa de aquí. */
+    private const val UNDO_TMP = "$UNDO.tmp"
     private const val UNDO_FILES_DONE = "files.done"
+    private const val UNDO_WIDGETS_READY = "widgets.ready"
+    private const val UNDO_TRIES = "tries"
+    /** El último respaldo que se deshizo: cuándo y por qué, para el reporte ([describe]). */
+    private const val UNDONE = "restore-undone.json"
+
+    /** Cuántos arranques intentan regresar lo de antes si algo no se deja mover. */
+    private const val MAX_TRIES = 3
 
     /** Tras restaurar, lo que LiteDash debe durar abierta para dar el respaldo por bueno. */
     const val SETTLE_MS = 10_000L
 
-    // Topes al leer: un archivo ajeno (o roto) no llena la memoria de la pantalla.
-    private const val MAX_ENTRIES = 3_000
-    private const val MAX_FILE_BYTES = 24L * 1024 * 1024
-    private const val MAX_TOTAL_BYTES = 96L * 1024 * 1024
-    private const val MAX_JSON_BYTES = 8 * 1024 * 1024
+    /**
+     * Topes al leer: un archivo ajeno (o roto) no llena la memoria de la pantalla. Los mismos al guardar: es mejor que
+     * falle ahí que descubrir al restaurar que el respaldo no se acepta.
+     */
+    class Limits(val entries: Int, val file: Long, val total: Long, val json: Long)
+
+    private val LIMITS = Limits(entries = 3_000, file = 24L * 1024 * 1024, total = 96L * 1024 * 1024, json = 8L * 1024 * 1024)
 
     /** De qué versión y pantalla salió un respaldo. */
     class Info(val format: Int, val app: Int, val version: String, val madeMs: Long, val screen: String, val install: Long = 0)
@@ -83,6 +103,8 @@ internal object Backup {
         data object NotValid : Staged
         /** Lo hizo una versión más nueva que esta. */
         data object Newer : Staged
+        /** No se pudo leer (USB desconectada, sin permiso) o no hubo espacio para desarmarlo: el archivo puede estar bien. */
+        data object Unreadable : Staged
     }
 
     /** Fondo, animación de entrada e imagen del modo estacionado: los archivos sueltos que son del usuario. */
@@ -134,25 +156,36 @@ internal object Backup {
         writeZip(out, info, prefs, context.filesDir)
     }.isSuccess
 
-    /** El .zip: [prefs] por almacén y, de [filesDir], lo que es del usuario. */
-    fun writeZip(out: OutputStream, info: Info, prefs: Map<String, Map<String, *>>, filesDir: File) {
+    /** El .zip: [prefs] por almacén y, de [filesDir], lo que es del usuario. Lanza si pasa de [limits]. */
+    fun writeZip(out: OutputStream, info: Info, prefs: Map<String, Map<String, *>>, filesDir: File, limits: Limits = LIMITS) {
+        val files = userFiles(filesDir)
+        // Los ajustes y los archivos, más la portada y el final.
+        if (prefs.size + files.size + 2 > limits.entries) throw IOException("too many entries")
+        var total = 0L
+        fun count(bytes: Long) {
+            total += bytes
+            if (total > limits.total) throw IOException("backup too big")
+        }
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
             zip.write(encodeInfo(info).toString().toByteArray())
             zip.closeEntry()
             for ((store, values) in prefs) {
                 zip.putNextEntry(ZipEntry("$PREFS$store.json"))
-                zip.write(encodePrefs(values).toString().toByteArray())
+                val text = encodePrefs(values).toString().toByteArray()
+                if (text.size > limits.json) throw IOException("$store too big")
+                count(text.size.toLong())
+                zip.write(text)
                 zip.closeEntry()
             }
             // La fecha de cada archivo va aparte (la del .zip redondea a 2 s): de ella sale la huella con que se sabe qué
             // fondo puso un Diseño.
             val times = JSONObject()
-            for (file in userFiles(filesDir)) {
+            for (file in files) {
                 val path = file.relativeTo(filesDir).invariantSeparatorsPath
                 times.put(path, file.lastModified())
                 zip.putNextEntry(ZipEntry(FILES + path))
-                file.inputStream().use { it.copyTo(zip) }
+                count(file.inputStream().use { it.copyCapped(zip, limits.file) } ?: throw IOException("$path too big"))
                 zip.closeEntry()
             }
             zip.putNextEntry(ZipEntry(END))
@@ -225,9 +258,16 @@ internal object Backup {
     fun stage(context: Context, input: InputStream): Staged {
         val staged = File(context.filesDir, STAGED)
         staged.deleteRecursively()
-        val result = runCatching { unpack(input, staged, BuildConfig.VERSION_CODE) }.getOrDefault(Staged.NotValid)
+        val result = runCatching { unpack(input, staged, BuildConfig.VERSION_CODE) }.getOrElse(::failure)
         if (result !is Staged.Ready) staged.deleteRecursively()
         return result
+    }
+
+    /** Por qué no se pudo abrir un respaldo: el archivo está roto (o cortado), o falló leerlo o escribir lo desarmado. */
+    fun failure(e: Throwable): Staged = when (e) {
+        is ZipException, is EOFException -> Staged.NotValid
+        is IOException, is SecurityException -> Staged.Unreadable
+        else -> Staged.NotValid
     }
 
     /**
@@ -242,20 +282,20 @@ internal object Backup {
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                if (++entries > MAX_ENTRIES) return Staged.NotValid
+                if (++entries > LIMITS.entries) return Staged.NotValid
                 val name = entry.name
                 if (entry.isDirectory) continue
                 when {
                     name == MANIFEST -> {
-                        val text = zip.readCapped(MAX_JSON_BYTES.toLong()) ?: return Staged.NotValid
+                        val text = zip.readCapped(LIMITS.json) ?: return Staged.NotValid
                         info = decodeInfo(JSONObject(String(text)))
                         File(into, MANIFEST).apply { parentFile?.mkdirs() }.writeBytes(text)
                     }
-                    name == END -> times = JSONObject(String(zip.readCapped(MAX_JSON_BYTES.toLong()) ?: return Staged.NotValid))
+                    name == END -> times = JSONObject(String(zip.readCapped(LIMITS.json) ?: return Staged.NotValid))
                     name.startsWith(PREFS) -> {
                         val store = name.removePrefix(PREFS).removeSuffix(".json")
                         if (store !in STORES || !name.endsWith(".json")) continue
-                        val text = zip.readCapped(MAX_JSON_BYTES.toLong()) ?: return Staged.NotValid
+                        val text = zip.readCapped(LIMITS.json) ?: return Staged.NotValid
                         // Se lee aquí para tirar el respaldo entero si viene roto, no a medio restaurar.
                         JSONObject(String(text))
                         File(into, name).apply { parentFile?.mkdirs() }.writeBytes(text)
@@ -265,11 +305,11 @@ internal object Backup {
                         val path = name.removePrefix(FILES)
                         if (!wanted(path)) continue
                         val target = File(into, name).apply { parentFile?.mkdirs() }
-                        val copied = target.outputStream().use { zip.copyCapped(it, MAX_FILE_BYTES) } ?: return Staged.NotValid
+                        val copied = target.outputStream().use { zip.copyCapped(it, LIMITS.file) } ?: return Staged.NotValid
                         total += copied
                     }
                 }
-                if (total > MAX_TOTAL_BYTES) return Staged.NotValid
+                if (total > LIMITS.total) return Staged.NotValid
             }
         }
         val read = info ?: return Staged.NotValid
@@ -313,6 +353,7 @@ internal object Backup {
     }
 
     /** Lo que [stage] dejó desarmado se pondrá en el siguiente arranque. false si ya no estaba. */
+    @Synchronized
     fun arm(context: Context): Boolean {
         val pending = File(context.filesDir, PENDING)
         pending.deleteRecursively()
@@ -320,6 +361,7 @@ internal object Backup {
     }
 
     /** Suelta lo que [stage] dejó (se canceló). */
+    @Synchronized
     fun discard(context: Context) {
         File(context.filesDir, STAGED).deleteRecursively()
     }
@@ -329,79 +371,155 @@ internal object Backup {
      * uno que falla no se reintenta en cada arranque). Si el arranque anterior puso uno y LiteDash no llegó a [settled],
      * regresa lo de antes. true = acaba de poner uno: quien llama avisa con [settled] cuando la app ya duró abierta.
      */
-    fun applyPending(context: Context): Boolean {
-        val files = context.filesDir
+    fun applyPending(context: Context): Boolean =
+        applyPending(context.filesDir, { install(context) }) { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
+
+    /** Lo de [applyPending] sin Android, para probarlo: la carpeta de la app, cuándo se instaló y sus almacenes. */
+    internal fun applyPending(files: File, install: () -> Long, prefsOf: (String) -> SharedPreferences): Boolean {
         val pending = File(files, PENDING)
         val undo = File(files, UNDO)
         // Uno que se quedó a medias (se cerró la app antes de confirmar) no se usa.
         File(files, STAGED).let { if (it.exists()) it.deleteRecursively() }
+        val building = File(files, UNDO_TMP)
+        if (building.exists()) building.deleteRecursively()
         if (undo.isDirectory) {
-            runCatching { rollBack(context, undo) }
-            undo.deleteRecursively()
+            // Se anota antes de intentarlo: si el auto se apaga a la mitad, también cuenta.
+            val tries = File(undo, UNDO_TRIES)
+            val attempt = (runCatching { tries.readText().toInt() }.getOrNull() ?: 0) + 1
+            runCatching { tries.writeText("$attempt") }
+            val done = attempt <= MAX_TRIES && runCatching { rollBack(files, undo, prefsOf) }.getOrDefault(false)
+            noteUndone(files, "LiteDash no duró ${SETTLE_MS / 1000} s abierta", done)
+            // Lo que no se dejó regresar se queda para el siguiente arranque, hasta [MAX_TRIES].
+            if (done || attempt >= MAX_TRIES) undo.deleteRecursively()
             pending.deleteRecursively()
             return false
         }
         if (!pending.isDirectory) return false
         try {
-            val info = runCatching { decodeInfo(JSONObject(File(pending, MANIFEST).readText())) }.getOrNull() ?: return false
+            // Uno nuevo: lo que se anotó del anterior ya no cuenta.
+            File(files, UNDONE).delete()
+            val info = decodeInfo(JSONObject(File(pending, MANIFEST).readText()))
             val sameScreen = info.screen == screen()
+            val sameInstall = info.install != 0L && info.install == install()
             val stores = restorable(File(pending, PREFS).list().orEmpty().toList(), sameScreen)
-            val read = stores.mapNotNull { store ->
-                runCatching { store to decodePrefs(JSONObject(File(pending, "$PREFS$store.json").readText())) }.getOrNull()
-            }
+            val read = stores.map { store -> store to decodePrefs(JSONObject(File(pending, "$PREFS$store.json").readText())) }
             // Primero la copia de lo de ahora; hasta que está completa no se toca nada.
-            val building = File(files, "$UNDO.tmp").apply { deleteRecursively() }
             for ((store, _) in read) {
-                val now = context.getSharedPreferences(store, Context.MODE_PRIVATE).all
+                val now = prefsOf(store).all
                 File(building, "$PREFS$store.json").apply { parentFile?.mkdirs() }.writeText(encodePrefs(now).toString())
             }
             building.mkdirs()
-            if (!building.renameTo(undo)) return false
+            if (!building.renameTo(undo)) throw IOException("rename $UNDO")
             moveFiles(userFiles(files), files, File(undo, FILES))
             File(undo, UNDO_FILES_DONE).createNewFile()
 
             for ((store, values) in read) {
-                val prefs = context.getSharedPreferences(store, Context.MODE_PRIVATE)
-                val keep = if (store == PrefKeys.FILE && !sameScreen) SCREEN_KEYS else emptySet()
-                put(prefs, merged(values, prefs.all, keep + LEFT_OUT[store].orEmpty()))
+                val prefs = prefsOf(store)
+                val now = prefs.all
+                if (!put(prefs, merged(values, now, kept(store, now, sameScreen, sameInstall)))) throw IOException("commit $store")
             }
             val from = File(pending, FILES)
             moveFiles(from.walkTopDown().filter { it.isFile && wanted(it.relativeTo(from).invariantSeparatorsPath) }.toList(), from, files)
             // En otra instalación los números de los widgets de otras apps no valen: sin esta marca pasan todos a «toca para ponerlo».
-            if (info.install == 0L || info.install != install(context)) {
-                context.getSharedPreferences(HostWidgets.PREFS, Context.MODE_PRIVATE).edit().remove(HostWidgets.KEY_READY).commit()
+            if (!sameInstall) {
+                val widgets = prefsOf(HostWidgets.PREFS)
+                // Se anota que estaba: si el respaldo se deshace, los números de aquí siguen valiendo.
+                if (widgets.getBoolean(HostWidgets.KEY_READY, false)) File(undo, UNDO_WIDGETS_READY).createNewFile()
+                if (!widgets.edit().remove(HostWidgets.KEY_READY).commit()) throw IOException("commit ${HostWidgets.PREFS}")
             }
             return true
-        } catch (_: Exception) {
-            // Lo que alcanzó a ponerse se queda; si con eso LiteDash no abre, el siguiente arranque regresa lo de antes.
-            return undo.isDirectory
+        } catch (e: Exception) {
+            // Algo no se pudo poner: todo regresa a como estaba ahora mismo. Antes se suelta el respaldo, que deja libre su espacio.
+            pending.deleteRecursively()
+            building.deleteRecursively()
+            val done = !undo.isDirectory || runCatching { rollBack(files, undo, prefsOf, used = false) }.getOrDefault(false)
+            // Si algo no se dejó regresar, su copia se queda y el siguiente arranque lo intenta otra vez.
+            if (done) undo.deleteRecursively()
+            noteUndone(files, "no se pudo poner: ${e.javaClass.simpleName} ${e.message.orEmpty().take(120)}".trim(), done)
+            return false
         } finally {
             pending.deleteRecursively()
         }
     }
 
     /** LiteDash ya duró abierta con el respaldo puesto: la copia de lo de antes se suelta. En otro hilo. */
-    fun settled(context: Context) {
-        File(context.filesDir, UNDO).deleteRecursively()
+    fun settled(context: Context) = settled(context.filesDir)
+
+    internal fun settled(files: File) {
+        // Primero otro nombre: si el auto se apaga mientras se borra, el siguiente arranque no regresa una copia incompleta.
+        val undo = File(files, UNDO)
+        val trash = File(files, UNDO_TMP)
+        (if (undo.renameTo(trash)) trash else undo).deleteRecursively()
     }
 
-    /** Regresa lo que [applyPending] guardó antes de poner el respaldo. */
-    private fun rollBack(context: Context, undo: File) {
+    /**
+     * Anota que un respaldo se deshizo. [whole] = ya regresó todo; si no, el siguiente arranque termina de regresarlo y
+     * se conservan la hora y el motivo del primero.
+     */
+    private fun noteUndone(files: File, why: String, whole: Boolean) {
+        val file = File(files, UNDONE)
+        runCatching {
+            val note = runCatching { JSONObject(file.readText()) }.getOrNull()?.takeIf { !it.getBoolean("whole") }
+                ?: JSONObject().put("at", System.currentTimeMillis()).put("why", why)
+            file.writeText(note.put("whole", whole).toString())
+        }
+    }
+
+    /** Renglón del reporte: si el último respaldo que se restauró se deshizo, cuándo y por qué; null si no. */
+    fun describe(context: Context): String? = undoneLine(context.filesDir)
+
+    internal fun undoneLine(files: File): String? = runCatching {
+        val note = JSONObject(File(files, UNDONE).readText())
+        val at = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(note.getLong("at")))
+        "Respaldo: se deshizo el $at (${note.getString("why")})" + if (note.getBoolean("whole")) "" else "; faltó regresar algo"
+    }.getOrNull()
+
+    /**
+     * Regresa lo que [applyPending] guardó antes de poner el respaldo. Cada paso suelta su parte al terminar: si se corta,
+     * repetirlo solo hace lo que faltaba y no toca lo ya regresado. false = algo no se dejó regresar (su copia sigue en
+     * [undo]). [used] = LiteDash ya se abrió con el respaldo puesto.
+     */
+    private fun rollBack(files: File, undo: File, prefsOf: (String) -> SharedPreferences, used: Boolean = true): Boolean {
+        var whole = true
         for (name in File(undo, PREFS).list().orEmpty()) {
+            val copy = File(undo, PREFS + name)
             val store = name.removeSuffix(".json")
             if (store !in STORES) continue
-            val values = runCatching { decodePrefs(JSONObject(File(undo, PREFS + name).readText())) }.getOrNull() ?: continue
-            put(context.getSharedPreferences(store, Context.MODE_PRIVATE), values)
+            val values = runCatching { decodePrefs(JSONObject(copy.readText())) }.getOrNull()
+            if (values == null) {
+                whole = false
+                continue
+            }
+            val prefs = prefsOf(store)
+            // El brillo del usuario que se guardó mientras el respaldo estuvo puesto es el que hay que regresarle a la pantalla.
+            val brightness = if (used && store == PrefKeys.FILE) prefs.all[PrefKeys.BRIGHTNESS_ORIGINAL] else null
+            val back = if (brightness == null) values else values + (PrefKeys.BRIGHTNESS_ORIGINAL to brightness)
+            // Sin guardarse en disco, la copia no se suelta.
+            if (put(prefs, back)) copy.delete() else whole = false
         }
-        val files = context.filesDir
-        // Solo si lo de antes se alcanzó a guardar entero se quita lo que el respaldo trajo.
-        if (File(undo, UNDO_FILES_DONE).exists()) for (file in userFiles(files)) file.delete()
+        val ready = File(undo, UNDO_WIDGETS_READY)
+        if (ready.exists()) {
+            if (prefsOf(HostWidgets.PREFS).edit().putBoolean(HostWidgets.KEY_READY, true).commit()) ready.delete() else whole = false
+        }
+        // Solo si lo de antes se alcanzó a guardar entero se quita lo que el respaldo trajo, y una sola vez: la marca se
+        // suelta antes de regresar nada.
+        val mark = File(undo, UNDO_FILES_DONE)
+        val clear = mark.exists()
+        if (clear) {
+            for (file in userFiles(files)) file.delete()
+            if (!mark.delete()) return false
+        }
         val from = File(undo, FILES)
-        moveFiles(from.walkTopDown().filter { it.isFile }.toList(), from, files)
+        for (file in from.walkTopDown().filter { it.isFile }.toList()) {
+            // Sin la marca, lo que ya está en su lugar es del usuario: no se pisa.
+            if (!clear && File(files, file.relativeTo(from).invariantSeparatorsPath).isFile) continue
+            if (runCatching { moveFiles(listOf(file), from, files) }.isFailure) whole = false
+        }
+        return whole
     }
 
-    /** Deja [prefs] con [values] y nada más. */
-    private fun put(prefs: SharedPreferences, values: Map<String, Any>) {
+    /** Deja [prefs] con [values] y nada más. false = no se pudo guardar en disco. */
+    private fun put(prefs: SharedPreferences, values: Map<String, Any>): Boolean {
         val edit = prefs.edit().clear()
         for ((key, value) in values) {
             when (value) {
@@ -413,7 +531,21 @@ internal object Backup {
                 is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
             }
         }
-        edit.commit()
+        return edit.commit()
+    }
+
+    /**
+     * Las claves de [store] que al restaurar conservan lo de aquí ([current]): en otra pantalla, las de la pantalla; y el
+     * brillo que tenía el usuario antes de LiteDash, que es el estado de este equipo (sin él, la pantalla se quedaba en el
+     * de noche). Si aquí no hay y LiteDash se reinstaló, vale el del respaldo: es lo único que lo recuerda.
+     */
+    fun kept(store: String, current: Map<String, *>, sameScreen: Boolean, sameInstall: Boolean): Set<String> {
+        var keep = LEFT_OUT[store].orEmpty()
+        if (store == PrefKeys.FILE) {
+            if (!sameScreen) keep = keep + SCREEN_KEYS
+            if (sameInstall || PrefKeys.BRIGHTNESS_ORIGINAL in current) keep = keep + PrefKeys.BRIGHTNESS_ORIGINAL
+        }
+        return keep
     }
 
     /**
@@ -442,19 +574,15 @@ internal object Backup {
         for (file in files) {
             val target = File(to, file.relativeTo(from).invariantSeparatorsPath).apply { parentFile?.mkdirs() }
             val time = file.lastModified()
-            target.delete()
             if (!file.renameTo(target)) {
-                file.copyTo(target, overwrite = true)
-                target.setLastModified(time)
+                // Por un temporal: una copia cortada nunca queda como la buena.
+                replaceFile(target) { temp ->
+                    file.copyTo(temp, overwrite = true)
+                    temp.setLastModified(time)
+                }
                 file.delete()
             }
         }
-    }
-
-    /** Lo del usuario en [filesDir] se cambia por lo de [from] (lo que el respaldo no trae, deja de estar). */
-    fun replaceFiles(from: File, filesDir: File) {
-        for (file in userFiles(filesDir)) file.delete()
-        moveFiles(from.walkTopDown().filter { it.isFile && wanted(it.relativeTo(from).invariantSeparatorsPath) }.toList(), from, filesDir)
     }
 
     /** Cierra LiteDash y la abre de nuevo (los ajustes ya en memoria no deben escribirse encima del respaldo). */

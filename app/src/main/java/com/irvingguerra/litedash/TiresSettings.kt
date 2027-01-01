@@ -98,7 +98,7 @@ fun TiresSettings(d: Dependencies) {
     // Rotar sigue aunque se cambie de pestaña (el auto y las tarjetas viven aquí).
     val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf<Wheel?>(null) }
-    when (tabs(listOf(R.string.tab_sensors, R.string.tires_pressure, R.string.tires_calibrate, R.string.tires_on_home, R.string.tires_diagnostics), TIRES_TABS)) {
+    when (tabs(TIRES_TAB_TITLES, TIRES_TABS)) {
         // La fuente y el auto en una sola pestaña (el auto sale una vez).
         0 -> {
             SourceCard(d)
@@ -119,7 +119,9 @@ fun TiresSettings(d: Dependencies) {
 }
 
 /** Las pestañas de Ajustes → Llantas (Sensores 0, Presión y avisos 1…). */
-private const val TIRES_TABS = "tires"
+internal const val TIRES_TABS = "tires"
+internal val TIRES_TAB_TITLES =
+    listOf(R.string.tab_sensors, R.string.tires_pressure, R.string.tires_calibrate, R.string.tires_on_home, R.string.tires_diagnostics)
 
 /** La vista desde arriba en su tarjeta. */
 @Composable
@@ -590,15 +592,6 @@ private fun HomeTiresCard(d: Dependencies) {
         val car = d.cars.pkg(d.prefs.carModel)
         if (d.prefs.tiresOnCar == TiresOnCar.WHEELS && car != null && car.wheels == null && car.id !in d.cars.withoutWheels) {
             Label(stringResource(R.string.tires_on_car_waiting), Typography.small, c.textMuted)
-        }
-        // Tocar el auto 3D: la cámara sube a ver las llantas, o solo crece como siempre.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label(stringResource(R.string.tires_car_tap), Typography.body, modifier = Modifier.weight(1f).padding(end = 12.dp))
-            Segmented(
-                listOf(CarTap.BIG to stringResource(R.string.tires_car_tap_big), CarTap.TIRES to stringResource(R.string.tires_car_tap_tires)),
-                d.prefs.carTap,
-                { d.prefs.carTap = it },
-            )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 16.dp)) {

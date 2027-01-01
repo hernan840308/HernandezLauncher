@@ -10,6 +10,7 @@
     </plurals>
     <string name="map_location_off">La posizione di Android è disattivata: attivala perché la mappa ti trovi.</string>
     <string name="map_precise_missing">Manca la posizione precisa: con quella approssimativa la mappa potrebbe non trovarti.</string>
+    <string name="map_no_signal">Nessun segnale GPS: controlla l\'antenna o spostati a cielo aperto.</string>
     <string name="map_customize">Personalizza mappa</string>
     <string name="map_orientation">Orientamento</string>
     <string name="map_north">Automatico</string>
@@ -63,6 +64,14 @@
     <string name="map_tab_style">Aspetto della mappa</string>
     <string name="map_look_help">Cambia tutti i tuoi widget Mappa e la mappa a schermo intero (anche quelli cambiati a parte).</string>
     <string name="map_pack_help">Tutta la tua regione senza internet, con un solo download. Si aggiorna qualche volta all\'anno.</string>
+    <string name="map_place">Salva le mappe in</string>
+    <string name="map_place_internal">Memoria interna</string>
+    <string name="map_place_card">Memoria esterna</string>
+    <string name="map_place_free">%1$s · %2$s liberi</string>
+    <string name="map_place_moving">Spostamento delle mappe… %1$d%%</string>
+    <string name="map_place_no_room">Le tue mappe non entrano in quella memoria.</string>
+    <string name="map_place_failed">Spostamento non riuscito. Le tue mappe sono ancora dov\'erano.</string>
+    <string name="map_place_missing">La memoria con le tue mappe non è collegata. Collegala, o tocca quella interna per scaricarle lì.</string>
     <string name="map_pack_no_index">Connettiti a internet per vedere le mappe disponibili.</string>
     <string name="map_list_loading">Download dell\'elenco delle mappe…</string>
     <string name="map_list_failed">Impossibile scaricare l\'elenco delle mappe. Controlla la connessione.</string>
@@ -151,7 +160,7 @@
     <string name="route_to_off">Quel luogo è lontano da una strada.</string>
     <string name="route_no_path">Non abbiamo trovato una strada per arrivarci.</string>
     <string name="route_too_big">Questo viaggio è troppo lungo per la memoria di questo schermo. Prova una destinazione più vicina.</string>
-    <string name="route_two_states">Quel luogo è in un\'altra regione. Senza internet, i percorsi tra regioni arriveranno più avanti; nel frattempo, aprilo nella tua app di mappe.</string>
+    <string name="route_two_states">Quel luogo è in un\'altra regione e non ci sono autostrade offline per arrivarci. Connettiti a internet o aprilo nella tua app di mappe.</string>
     <string name="route_online_failed">Non è stato possibile calcolare il percorso online. Riprova o aprilo nella tua app di mappe.</string>
     <string name="route_online_failed_named">Non è stato possibile calcolare il percorso online. Riprova o scarica la mappa di %1$s.</string>
     <string name="route_other_state_off">Quel luogo è in %1$s. Il percorso ha bisogno anche di quella mappa: scaricala o apri il luogo nella tua app di mappe.</string>
@@ -159,9 +168,11 @@
     <string name="route_no_state_off">Il percorso ha bisogno della mappa della tua regione o del tuo paese. Scaricala una volta (le zone servono solo a vedere la mappa).</string>
     <string name="route_no_state_named_off">Per il percorso ti serve la mappa di %1$s. Scaricala una volta (le zone servono solo a vedere la mappa).</string>
     <string name="route_no_map_off">Il percorso ha bisogno di una mappa scaricata e per la tua zona non ce n\'è ancora una. Guarda quelle disponibili e chiedi la tua, o apri il luogo nella tua app di mappe.</string>
-    <string name="route_two_states_off">Quel luogo è in un\'altra regione. I percorsi tra regioni arriveranno più avanti; nel frattempo, aprilo nella tua app di mappe.</string>
+    <string name="route_two_states_off">Quel luogo è in un\'altra regione e non ci sono autostrade offline per arrivarci: aprilo nella tua app di mappe.</string>
     <string name="guide_go">Vai</string>
     <string name="guide_end">Termina</string>
+    <string name="route_resume">Continuare il percorso?</string>
+    <string name="route_resume_go">Continua</string>
     <string name="guide_overview">Vedi percorso</string>
     <string name="guide_follow">Seguimi</string>
     <string name="guide_then">Poi</string>
@@ -237,6 +248,7 @@
     <string name="speed_beep">Bip al superamento</string>
     <string name="speed_beep_help">Un bip quando il cartello diventa rosso e un altro ogni 5 secondi se vai ancora %1$s più veloce.</string>
     <string name="speed_beep_test">Prova il bip</string>
+    <string name="speed_beep_test_help">Fai la prova con la radio accesa.</string>
     <string name="speed_beep_testing">Prova in corso…</string>
     <string name="speed_beep_failed">Non abbiamo trovato un modo che si senta. Nulla è cambiato; inviaci una segnalazione.</string>
     <string name="speed_beep_path">Il bip suona tramite</string>

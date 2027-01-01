@@ -32,6 +32,7 @@ import com.irvingguerra.litedash.feature.music.NotificationService
 import com.irvingguerra.litedash.feature.navigation.NavigationRepository
 import com.irvingguerra.litedash.feature.dashboard.DashboardStore
 import com.irvingguerra.litedash.feature.dashboard.DashboardState
+import kotlinx.coroutines.launch
 
 /** Más rápido que esto (GPS u OBD), el auto se mueve. */
 private const val MOVING_KMH = 10f
@@ -54,11 +55,14 @@ class LiteDashApp : Application() {
             val edit = PhoneCarEdit(link, d.prefs, d.cars) { getString(it) }
             wirePhoneCar(link, d.prefs, d.cars, edit, carName)
             wirePhoneState(link) { dependencies }
+            wirePhoneSpot(link, this) { dependencies }
             wirePhoneReport(link, this) { dependencies }
             wirePhoneHistory(link) { dependencies }
             wirePhoneLook(link, this) { dependencies }
             wirePhoneWall(link, this) { dependencies }
             wirePhoneNavigation(link, this) { dependencies }
+            link.accountPass = BuildConfig.PASS_KEY.isNotEmpty()
+            link.onAccountPass = { pass, account -> phoneScope.launch { d.pro.accept(pass, account) } }
             // Si ya hay una ventana a la vista (lo normal: lo crea onResume), el enlace lo sabe desde el principio.
             if (MainActivity.anyVisible) link.visible(true)
         }
@@ -86,6 +90,7 @@ class LiteDashApp : Application() {
         music.isProjection = { pkg -> isProjection(pkg, prefs.projectionApp) }
         prefs.addBluetoothToBar()
         prefs.addHomeToBar()
+        prefs.addPagesToBar()
         prefs.addProjectionToBar()
         // Abrir una app de fábrica encima (una receta de sonido) espera a que el auto vaya a 10 km/h o menos. Sin dato
         // de velocidad (ningún widget usa el GPS ni hay OBD) no se sabe: se toma como en movimiento.
@@ -115,7 +120,7 @@ class LiteDashApp : Application() {
             wheel = WheelKeys(this, prefs),
             stats = Stats(this) { prefs.stats },
             // Lo de paga del auto (si su módulo viene en esta APK) se prende solo con Pro.
-            pro = ProAccess(this).also { pro -> CarExtras.hasPro = { pro.isPro } },
+            pro = ProAccess(this).also { pro -> CarExtras.hasPro = { pro.isPro }; CarExtras.pass = pro::pass },
             bus = bus,
             taller = taller,
             obdLazy = lazy { ObdRepository(this, bus).also { it.engineLiters = prefs.engineLiters } },
@@ -142,7 +147,10 @@ class LiteDashApp : Application() {
         // Primero: guarda el último cierre por error para el reporte.
         AppHealth.install(this)
         // Un respaldo que se pidió restaurar se pone aquí, antes de que nadie lea un ajuste.
-        if (Backup.applyPending(this)) {
+        val restored = Backup.applyPending(this)
+        // Puesto o deshecho, el idioma guardado pudo cambiar.
+        Language.forget()
+        if (restored) {
             // Duró abierta con el respaldo puesto: se da por bueno (si se cierra antes, el siguiente arranque lo deshace).
             Handler(Looper.getMainLooper()).postDelayed({ thread(name = "backup-settled") { Backup.settled(this) } }, Backup.SETTLE_MS)
         }

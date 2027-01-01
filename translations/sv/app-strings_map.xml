@@ -9,6 +9,7 @@
     </plurals>
     <string name="map_location_off">Androids plats är avstängd: slå på den så att kartan hittar dig.</string>
     <string name="map_precise_missing">Exakt plats saknas: med ungefärlig plats kanske kartan inte hittar dig.</string>
+    <string name="map_no_signal">Ingen GPS-signal: kontrollera antennen eller ta dig ut under öppen himmel.</string>
     <string name="map_customize">Anpassa kartan</string>
     <string name="map_orientation">Orientering</string>
     <string name="map_north">Automatiskt</string>
@@ -62,6 +63,14 @@
     <string name="map_tab_style">Kartans utseende</string>
     <string name="map_look_help">Ändrar alla dina Karta-widgetar och kartan i helskärm (även dem du ändrat separat).</string>
     <string name="map_pack_help">Hela ditt län utan internet, i en enda nedladdning. Uppdateras några gånger om året.</string>
+    <string name="map_place">Spara kartor i</string>
+    <string name="map_place_internal">Intern lagring</string>
+    <string name="map_place_card">Extern lagring</string>
+    <string name="map_place_free">%1$s · %2$s ledigt</string>
+    <string name="map_place_moving">Flyttar dina kartor… %1$d %%</string>
+    <string name="map_place_no_room">Dina kartor får inte plats på den lagringen.</string>
+    <string name="map_place_failed">Kunde inte flytta dem. Dina kartor finns kvar där de var.</string>
+    <string name="map_place_missing">Lagringen med dina kartor är inte ansluten. Anslut den, eller tryck på intern för att ladda ner dem dit.</string>
     <string name="map_pack_no_index">Anslut till internet för att se tillgängliga kartor.</string>
     <string name="map_list_loading">Laddar ner kartlistan…</string>
     <string name="map_list_failed">Kunde inte ladda ner kartlistan. Kolla internet.</string>
@@ -150,7 +159,7 @@
     <string name="route_to_off">Platsen ligger långt från en gata.</string>
     <string name="route_no_path">Vi hittade ingen väg dit.</string>
     <string name="route_too_big">Den här resan är för lång för skärmens minne. Prova ett närmare mål.</string>
-    <string name="route_two_states">Platsen ligger i ett annat län. Utan internet kommer rutter mellan län senare; öppna den så länge i din kartapp.</string>
+    <string name="route_two_states">Platsen ligger i ett annat län och det finns inga motorvägar offline dit. Anslut till internet eller öppna den i din kartapp.</string>
     <string name="route_online_failed">Det gick inte att beräkna rutten online. Försök igen eller öppna platsen i din kartapp.</string>
     <string name="route_online_failed_named">Det gick inte att beräkna rutten online. Försök igen eller ladda ner kartan för %1$s.</string>
     <string name="route_other_state_off">Platsen ligger i %1$s. Rutten behöver också den kartan: ladda ner den eller öppna platsen i din kartapp.</string>
@@ -158,9 +167,11 @@
     <string name="route_no_state_off">Rutten behöver kartan för ditt län eller land. Ladda ner den en gång (zoner är bara för att visa kartan).</string>
     <string name="route_no_state_named_off">Du behöver kartan för %1$s för rutten. Ladda ner den en gång (zoner är bara för att visa kartan).</string>
     <string name="route_no_map_off">Rutten behöver en nedladdad karta, och det finns ingen för ditt område än. Se de tillgängliga och önska din, eller öppna platsen i din kartapp.</string>
-    <string name="route_two_states_off">Platsen ligger i ett annat län. Rutter mellan län kommer senare; öppna den så länge i din kartapp.</string>
+    <string name="route_two_states_off">Platsen ligger i ett annat län och det finns inga motorvägar offline dit: öppna den i din kartapp.</string>
     <string name="guide_go">Kör</string>
     <string name="guide_end">Avsluta</string>
+    <string name="route_resume">Fortsätta rutten?</string>
+    <string name="route_resume_go">Fortsätt</string>
     <string name="guide_overview">Visa rutt</string>
     <string name="guide_follow">Följ mig</string>
     <string name="guide_then">Sedan</string>
@@ -236,6 +247,7 @@
     <string name="speed_beep">Pip vid överskridande</string>
     <string name="speed_beep_help">Ett pip när skylten blir röd och ett till var 5:e sekund om du kör ytterligare %1$s fortare.</string>
     <string name="speed_beep_test">Testa pipet</string>
+    <string name="speed_beep_test_help">Gör testet med radion på.</string>
     <string name="speed_beep_testing">Testar…</string>
     <string name="speed_beep_failed">Vi hittade inget sätt som hörs. Inget har ändrats; skicka gärna en rapport till oss.</string>
     <string name="speed_beep_path">Pipet spelas via</string>

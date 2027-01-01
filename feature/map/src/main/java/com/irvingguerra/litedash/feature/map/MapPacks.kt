@@ -38,10 +38,16 @@ interface NamedRegion {
 
     /** El nombre en [language] (o en inglés, o el id). */
     fun name(language: String): String
+
+    /** Sus ciudades principales, si la lista las trae: quien busca «Villahermosa» encuentra Tabasco. */
+    val cities: List<String> get() = emptyList()
 }
 
 /** Un estado del índice por país del que solo se sabe el nombre (sus archivos vienen en el archivo de su país). */
-class RegionName(override val id: String, override val country: String, private val names: Map<String, String>) : NamedRegion {
+class RegionName(
+    override val id: String, override val country: String, private val names: Map<String, String>,
+    override val cities: List<String> = emptyList(),
+) : NamedRegion {
     override fun name(language: String): String = names[language] ?: names["en"] ?: id
 }
 
@@ -177,7 +183,22 @@ class PackJob(val id: String, val progress: Float, val error: PackError? = null)
  * puede bajar ni leer, se usa `regions.json` como en la 1.5.2–1.5.15 (todas las regiones de una vez).
  */
 class MapPacks private constructor(private val app: Context) {
-    private val dir = File(app.filesDir, FOLDER)
+    /** La carpeta interna de siempre: ahí se quedan la lista de mapas (el índice) y la nota de dónde viven ([staysHome]). */
+    private val home = File(app.filesDir, FOLDER)
+    /** La memoria anotada (carpeta de la app en una tarjeta o USB); null = la interna. Se use o no: puede no estar puesta. */
+    var placeRoot by mutableStateOf(runCatching { File(home, PLACE_NOTE).readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let(::File))
+        private set
+    /** La memoria elegida no está puesta (se sacó la tarjeta): sin mapas hasta que vuelva, y nada se baja mientras. */
+    var placeMissing by mutableStateOf(false)
+        private set
+    /** Moviendo los mapas a otra memoria ([moveTo]); null si no. */
+    var move by mutableStateOf<PlaceMove?>(null)
+        private set
+    /** Donde están los mapas ahora. Con la tarjeta fuera apunta a su carpeta, que no existe: nada se lee ni se escribe. */
+    @Volatile private var dir = placeRoot?.let { File(it, FOLDER) } ?: home
+    /** Mientras se mudan o falta su memoria, nada baja ni borra mapas. */
+    private val frozen: Boolean get() = placeMissing || move?.error == null && move != null
+    private var cardWatch: android.content.BroadcastReceiver? = null
     // Un error inesperado (disco lleno al guardar la lista) no tumba la app: se queda como estaba.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> })
     /** La descarga en curso y la lista (se toman poco tiempo). */
@@ -233,7 +254,7 @@ class MapPacks private constructor(private val app: Context) {
     private var batchJob: Job? = null
 
     /** ¿Se está bajando algo (un estado o un país completo)? Mientras, no se empieza otra descarga. */
-    val busy: Boolean get() = job?.failed == false || batch?.let { it.error == null } == true
+    val busy: Boolean get() = job?.failed == false || batch?.let { it.error == null } == true || frozen
     /** El mapa a medias que se puede seguir (de qué región, archivo y cuánto lleva); null si no hay. Sin leer disco. */
     var paused by mutableStateOf<PausedPack?>(null)
         private set
@@ -279,12 +300,16 @@ class MapPacks private constructor(private val app: Context) {
 
     init {
         scope.launch {
+            checkPlace()
             // Lo que quedó a medias si la app se cerró bajando; el mapa que se puede seguir se queda (uno, unos días).
-            val pending = resumable()
-            val keep = pending?.let { p -> partFiles(p.id).map { it.name } }.orEmpty()
-            if (pending == null) File(dir, PENDING).delete()
-            synchronized(stateLock) { if (running == null) paused = pending?.let { pausedOf(it) } }
-            dir.listFiles { f -> f.name.endsWith(PART) && f.name !in keep }?.forEach { it.delete() }
+            // Con la tarjeta fuera (o saliendo) su carpeta no se toca.
+            if (!placeMissing) {
+                val pending = resumable()
+                val keep = pending?.let { p -> partFiles(p.id).map { it.name } }.orEmpty()
+                if (pending == null) File(dir, PENDING).delete()
+                synchronized(stateLock) { if (running == null) paused = pending?.let { pausedOf(it) } }
+                dir.listFiles { f -> f.name.endsWith(PART) && f.name !in keep }?.forEach { it.delete() }
+            }
             readInstalled()
             readRoads()
             // El índice de la caché: los nombres para la lista y el contorno de los adoptados (si no se lee, se volverá
@@ -366,7 +391,7 @@ class MapPacks private constructor(private val app: Context) {
      */
     private fun loadCountry(c: PackCountry, network: Boolean): Boolean {
         if (synchronized(countryLock) { loadedSha[c.code] == c.sha256 }) return true
-        val cached = File(dir, c.file)
+        val cached = File(home, c.file)
         val bytes = cached.takeIf { it.isFile }?.readBytes()?.takeIf { sha256Of(it).equals(c.sha256, ignoreCase = true) }
             ?: if (!network) return false else {
                 setCountryState(c.code, IndexState.LOADING)
@@ -434,7 +459,7 @@ class MapPacks private constructor(private val app: Context) {
     private fun loadIndex(force: Boolean, maxAgeMs: Long) {
         // Primero el índice por país; si no existe o no se puede (y no hay uno guardado), `regions.json` como antes.
         if (loadCountryIndex(force, maxAgeMs)) return
-        val cached = File(dir, INDEX)
+        val cached = File(home, INDEX)
         // Una caché que no se pudo leer (dañada o sin memoria) no cuenta como al día: se vuelve a pedir.
         val readable = synchronized(indexLock) { regions.isNotEmpty() || readCachedIndex() }
         // Al día y de esta versión de la app (tras actualizarla se vuelve a pedir).
@@ -449,7 +474,7 @@ class MapPacks private constructor(private val app: Context) {
             val index = readIndex(text) // dañado o de otra versión: no se guarda
             if (index.regions.isEmpty()) throw IOException("index")
             dir.mkdirs()
-            File(dir, "$INDEX.tmp").apply { writeText(text) }.renameTo(cached)
+            File(home, "$INDEX.tmp").apply { writeText(text) }.renameTo(cached)
             useIndex(index)
             IndexState.IDLE
         } catch (e: CancellationException) {
@@ -465,7 +490,7 @@ class MapPacks private constructor(private val app: Context) {
      * guardado ni en la red): que se use `regions.json`.
      */
     private fun loadCountryIndex(force: Boolean, maxAgeMs: Long): Boolean {
-        val cached = File(dir, COUNTRIES)
+        val cached = File(home, COUNTRIES)
         val readable = synchronized(indexLock) { countries != null || readCachedCountries() }
         val updated = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime }.getOrDefault(0L)
         if (!force && readable && indexFresh(cached.isFile, cached.lastModified(), updated, System.currentTimeMillis(), maxAgeMs)) {
@@ -486,7 +511,7 @@ class MapPacks private constructor(private val app: Context) {
             val index = readCountries(text) // dañado o de otra versión: no se guarda
             if (index.countries.isEmpty()) throw IOException("countries")
             dir.mkdirs()
-            File(dir, "$COUNTRIES.tmp").apply { writeText(text) }.renameTo(cached)
+            File(home, "$COUNTRIES.tmp").apply { writeText(text) }.renameTo(cached)
             useCountries(index, network = true)
             indexState = IndexState.IDLE
             true
@@ -505,7 +530,7 @@ class MapPacks private constructor(private val app: Context) {
 
     /** Lee el índice por país guardado (y los países de la caché que hagan falta); false si no hay o no se pudo leer. */
     private fun readCachedCountries(): Boolean {
-        val f = File(dir, COUNTRIES)
+        val f = File(home, COUNTRIES)
         if (!f.isFile) return false
         val index = try {
             readCountries(f.readText())
@@ -535,7 +560,7 @@ class MapPacks private constructor(private val app: Context) {
         catalog = index.countries.flatMap { it.regions }
         // Con el índice por país, la copia del índice completo (`regions.json`, ~1.5 MB) sobra; si algún día falta el
         // índice por país, se vuelve a bajar como respaldo.
-        File(dir, INDEX).delete()
+        File(home, INDEX).delete()
         fetchCountries(wantedCountries(index.countries), network)
         publishCountries()
     }
@@ -562,7 +587,7 @@ class MapPacks private constructor(private val app: Context) {
 
     /** Lee la lista guardada (una vez); false si no hay o no se pudo leer (dañada, de otra versión o sin memoria). */
     private fun readCachedIndex(): Boolean {
-        val f = File(dir, INDEX)
+        val f = File(home, INDEX)
         if (!f.isFile) return false
         val index = try {
             readIndex(f.readText())
@@ -650,7 +675,7 @@ class MapPacks private constructor(private val app: Context) {
      * sigue donde iba); [cancel] la detiene. Vive en este objeto: sigue aunque se cierre Ajustes.
      */
     fun downloadCountry(code: String) = synchronized(stateLock) {
-        if (running?.isActive == true || batchJob?.isActive == true) return@synchronized
+        if (running?.isActive == true || batchJob?.isActive == true || frozen) return@synchronized
         batch = null
         batchJob = scope.launch {
             val me = coroutineContext.job
@@ -692,7 +717,7 @@ class MapPacks private constructor(private val app: Context) {
      * si el mapa es el mismo y solo cambiaron su búsqueda o sus calles, se bajan esas ([updateExtras]).
      */
     private fun start(region: MapRegion, auto: Boolean): Job? = synchronized(stateLock) {
-        if (running?.isActive == true) return@synchronized null
+        if (running?.isActive == true || frozen) return@synchronized null
         // Seguirla a mano (o el reintento mismo) suelta la espera de la red.
         unwatchNetwork()
         if (!auto) mayWait = true
@@ -990,6 +1015,7 @@ class MapPacks private constructor(private val app: Context) {
 
     /** Borra el mapa bajado de [id] y su búsqueda (lo pidió el usuario); si se estaba bajando, se detiene. */
     fun delete(id: String) {
+        if (frozen) return
         synchronized(stateLock) {
             if (job?.id == id) {
                 running?.cancel()
@@ -1018,6 +1044,191 @@ class MapPacks private constructor(private val app: Context) {
             changed(gone?.bbox)
         }
     }
+
+    /**
+     * Pasa los mapas a otra memoria ([root] = la carpeta de la app en una tarjeta o USB de [mapPlaces]; null = la interna)
+     * y desde ahí se usan y se bajan (D#139). Primero se copia todo; solo con la copia completa se cambia de carpeta y se
+     * borra lo de la anterior: si algo falla, los mapas siguen donde estaban. Con la memoria anterior fuera no hay qué
+     * copiar: solo se cambia. Lo que ya hubiera en la memoria nueva se conserva (se adopta al leerla).
+     */
+    fun moveTo(root: File?) {
+        synchronized(stateLock) {
+            if (root?.path == placeRoot?.path || move?.error == null && move != null) return
+            if (running?.isActive == true || batchJob?.isActive == true || roadsJob?.failed == false || routesJob?.failed == false) return
+            move = PlaceMove(0f)
+        }
+        scope.launch {
+            val from = dir
+            val to = root?.let { File(it, FOLDER) } ?: home
+            // Las dos listas (mapas y carreteras) no se copian como archivos: pisarían las de la memoria nueva y sus mapas
+            // perderían búsqueda y calles. Se escriben al final, juntando lo que llega con lo que allá ya había.
+            val mine = if (placeMissing) emptyList() else installed
+            val myRoads = if (placeMissing) emptyMap() else savedRoads
+            val files = if (placeMissing) emptyList() else
+                from.listFiles { f -> f.isFile && f.length() > 0 && travels(f.name) && f.name != INSTALLED && f.name != ROADS }.orEmpty().toList()
+            val total = files.sumOf { it.length() }
+            val error = try {
+                if (!to.isDirectory && !to.mkdirs()) throw IOException("mkdirs")
+                // Lo que allá ya existe con el mismo nombre y tamaño (una mudanza que se cortó) no se vuelve a copiar.
+                val todo = files.filter { File(to, it.name).length() != it.length() }
+                if (to.usableSpace < todo.sumOf { it.length() } + SPACE_MARGIN) PlaceError.SPACE else {
+                    var done = total - todo.sumOf { it.length() }
+                    val buffer = ByteArray(1 shl 16)
+                    for (f in todo) {
+                        val temp = File(to, f.name + MOVING)
+                        f.inputStream().use { input ->
+                            FileOutputStream(temp).use { out ->
+                                while (true) {
+                                    val n = input.read(buffer)
+                                    if (n < 0) break
+                                    out.write(buffer, 0, n)
+                                    done += n
+                                    val p = if (total > 0) done.toFloat() / total else 1f
+                                    if (p - (move?.progress ?: 0f) >= 0.01f) move = PlaceMove(p)
+                                }
+                                out.fd.sync()
+                            }
+                        }
+                        if (temp.length() != f.length() || !temp.renameTo(File(to, f.name))) throw IOException("copy ${f.name}")
+                    }
+                    if (mine.isNotEmpty()) {
+                        val there = runCatching {
+                            val a = JSONArray(File(to, INSTALLED).readText())
+                            List(a.length()) { i -> packFromJson(a.getJSONObject(i)) }
+                        }.getOrDefault(emptyList())
+                        val all = JSONArray()
+                        mergedPacks(mine, there).forEach { all.put(packToJson(it)) }
+                        writeWhole(File(to, INSTALLED), all.toString())
+                    }
+                    if (myRoads.isNotEmpty()) {
+                        val there = runCatching {
+                            val o = JSONObject(File(to, ROADS).readText())
+                            o.keys().asSequence().associateWith { o.getString(it) }
+                        }.getOrDefault(emptyMap())
+                        writeWhole(File(to, ROADS), JSONObject(there + myRoads).toString())
+                    }
+                    null
+                }
+            } catch (_: IOException) {
+                PlaceError.FAILED
+            } catch (_: SecurityException) {
+                PlaceError.FAILED
+            }
+            if (error != null) {
+                to.listFiles { f -> f.name.endsWith(MOVING) }?.forEach { it.delete() }
+                move = PlaceMove(0f, error)
+                return@launch
+            }
+            // La nota primero: si se corta aquí, al abrir se leen los de la memoria nueva (ya completos).
+            if (!notePlace(root)) {
+                move = PlaceMove(0f, PlaceError.FAILED)
+                return@launch
+            }
+            val gone = placeMissing
+            reopen(root)
+            // Ya nadie los lee: se quita todo de la memoria anterior, también lo que quedó a medias (allá ya no sirve).
+            // Solo se quedan la nota de dónde viven y la lista de mapas ([staysHome]). Con la anterior fuera no se toca nada: sus mapas siguen en ella.
+            if (!gone) from.listFiles { f -> f.isFile && !staysHome(f.name) }?.forEach { it.delete() }
+            move = null
+        }
+    }
+
+    /** Escribe [text] entero en [file] (a un temporal y se cambia el nombre): o queda completo o queda el de antes. */
+    private fun writeWhole(file: File, text: String) {
+        val temp = File(file.parentFile, file.name + ".tmp")
+        FileOutputStream(temp).use {
+            it.write(text.toByteArray())
+            it.fd.sync()
+        }
+        if (!temp.renameTo(file)) throw IOException("write ${file.name}")
+    }
+
+    private fun notePlace(root: File?): Boolean = runCatching {
+        home.mkdirs()
+        val note = File(home, PLACE_NOTE)
+        if (root == null) !note.exists() || note.delete() else {
+            val temp = File(home, "$PLACE_NOTE.tmp")
+            FileOutputStream(temp).use {
+                it.write(root.path.toByteArray())
+                it.fd.sync()
+            }
+            temp.renameTo(note)
+        }
+    }.getOrDefault(false)
+
+    /** Suelta todo lo abierto y vuelve a leer lo bajado desde la memoria [root] (o la misma, si entró o salió la tarjeta). */
+    private fun reopen(root: File? = placeRoot) {
+        synchronized(routeLock) {
+            releaseRouterNow()
+            synchronized(openLock) {
+                open.values.forEach { it.close() }
+                open.clear()
+                graphs.keys.toList().forEach(::forgetGraph)
+                unreadable.clear()
+                corrupt.clear()
+            }
+        }
+        synchronized(searchLock) {
+            indexes.values.forEach { it.close() }
+            indexes.clear()
+        }
+        synchronized(routesAsked) {
+            routesAsked.clear()
+            streetsGaps = emptyMap()
+        }
+        placeRoot = root
+        dir = root?.let { File(it, FOLDER) } ?: home
+        checkPlace()
+        synchronized(stateLock) { if (running == null) paused = if (placeMissing) null else resumable()?.let { pausedOf(it) } }
+        // Las carreteras de la memoria anterior no valen en esta: se leen de nuevo.
+        synchronized(routeLock) { savedRoads = emptyMap() }
+        readInstalled()
+        readRoads()
+        // Los nombres y contornos de los mapas que volvieron salen de la lista de su país: se pide si no está cargada.
+        val ids = installed.map { it.id }.toSet()
+        countries?.filter { c -> c.regions.any { it.id in ids } }?.forEach { need(it.code, retry = false) }
+        System.gc()
+        changed(null)
+    }
+
+    /**
+     * ¿Está puesta la memoria elegida? Solo con una tarjeta elegida se escucha a Android (entró, salió): al cambiar, se
+     * vuelve a leer. En la interna no se registra nada.
+     */
+    private fun checkPlace() {
+        val root = placeRoot
+        val offered = if (root == null) emptyList() else mapPlaces(app).mapNotNull { it.root?.path }
+        placeMissing = root != null && chosenPlace(root.path, offered) == null
+        synchronized(stateLock) {
+            if (root == null) {
+                cardWatch?.let { runCatching { app.unregisterReceiver(it) } }
+                cardWatch = null
+            } else if (cardWatch == null) {
+                val watch = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(c: Context, i: android.content.Intent) {
+                        scope.launch { if (move == null) reopen() }
+                    }
+                }
+                val filter = android.content.IntentFilter().apply {
+                    addAction(android.content.Intent.ACTION_MEDIA_MOUNTED)
+                    addAction(android.content.Intent.ACTION_MEDIA_UNMOUNTED)
+                    addAction(android.content.Intent.ACTION_MEDIA_EJECT)
+                    addAction(android.content.Intent.ACTION_MEDIA_BAD_REMOVAL)
+                    addAction(android.content.Intent.ACTION_MEDIA_REMOVED)
+                    addDataScheme("file")
+                }
+                // Avisos del sistema: sin exportar a otras apps.
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) app.registerReceiver(watch, filter, Context.RECEIVER_NOT_EXPORTED)
+                    else @Suppress("UnspecifiedRegisterReceiverFlag") app.registerReceiver(watch, filter)
+                    cardWatch = watch
+                }
+            }
+        }
+    }
+
+    /** Lo libre en la memoria donde están los mapas (0 si no está puesta). Lee disco. */
+    fun placeFree(): Long = dir.let { d -> generateSequence(d) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace ?: 0L }
 
     /** Lo que baja aparte del mapa: la búsqueda y las calles para la ruta (cada una con su huella). */
     private enum class Extra(val suffix: String) {
@@ -1102,35 +1313,60 @@ class MapPacks private constructor(private val app: Context) {
      * Qué se puede hacer para ir de ([fromLat], [fromLon]) a ([toLat], [toLon]): con el mapa bajado que cubre los dos
      * puntos, la ruta en la pantalla (siempre primero: no se gasta el servidor); si falta un mapa (tu estado, el del
      * destino o la ruta entre estados) y hay internet, la ruta en línea ([OnlineRoute], [Route.online]); si no, qué
-     * bajar. Con [headingDeg] (al recalcular manejando) la ruta no sale en sentido contrario a tu rumbo si hay cómo
-     * rodear. [guiding] = se recalcula a media guía (ver [planFromRoads]). Fuera del hilo principal.
+     * bajar. De un estado a otro con las carreteras del país bajadas, al pedirla manda la de internet y al recalcular a
+     * media guía ([guiding]), la de la pantalla ([planInOrder]). Con [headingDeg] (al recalcular manejando) la ruta no sale
+     * en sentido contrario a tu rumbo si hay cómo rodear. Fuera del hilo principal.
      */
-    fun planRoute(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, headingDeg: Float? = null, guiding: Boolean = false): RoutePlan {
-        val local = planLocal(fromLat, fromLon, toLat, toLon, headingDeg)
-        // Mientras carga la lista de estados se espera (al llegar se vuelve a planear): quizá sí está bajado.
-        val needsRoutes = local is RoutePlan.NeedsRoutes || local is RoutePlan.NeedsRoads
-        if (!local.missingMap && !needsRoutes) return local
-        // Sin ruta en línea, a media carretera (fuera de los estados bajados) queda la de las carreteras del país.
-        fun offline(miss: OnlineMiss) =
-            (local as? RoutePlan.NoState)?.let { planFromRoads(fromLat, fromLon, toLat, toLon, headingDeg, guiding, it.region) } ?: local.missed(miss)
-        if (!onlineRouting) return offline(OnlineMiss.OFF)
-        if (!OnlineRoute.hasInternet(app)) return offline(OnlineMiss.NO_NET)
+    fun planRoute(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, headingDeg: Float? = null, guiding: Boolean = false): RoutePlan =
+        planInOrder(
+            byRoads(fromLat, fromLon, toLat, toLon), guiding,
+            screen = { planLocal(fromLat, fromLon, toLat, toLon, headingDeg) },
+            fromRoads = { planFromRoads(fromLat, fromLon, toLat, toLon, headingDeg, guiding, it.region) },
+            online = { tryOnline(fromLat, fromLon, toLat, toLon, headingDeg) },
+        )
+
+    /** La ruta por internet, o por qué no. */
+    private fun tryOnline(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, headingDeg: Float?): OnlineTry {
+        if (!onlineRouting) return OnlineTry.Missed(OnlineMiss.OFF)
+        if (!OnlineRoute.hasInternet(app)) return OnlineTry.Missed(OnlineMiss.NO_NET)
         // Con poca memoria un viaje muy largo en línea no cabe (la respuesta, sus puntos y la curva): ni se pide.
-        if (Runtime.getRuntime().maxMemory() < ONLINE_SMALL_HEAP && distanceKm(fromLat, fromLon, toLat, toLon) > ONLINE_SMALL_HEAP_KM) {
-            return if (needsRoutes) local else offline(OnlineMiss.FAILED).takeIf { it is RoutePlan.Found } ?: RoutePlan.Failed(RouteError.TOO_BIG)
-        }
+        if (Runtime.getRuntime().maxMemory() < ONLINE_SMALL_HEAP && distanceKm(fromLat, fromLon, toLat, toLon) > ONLINE_SMALL_HEAP_KM) return OnlineTry.TooBig
         return try {
-            OnlineRoute.route(app, fromLat, fromLon, toLat, toLon, headingDeg)
-                ?.let { RoutePlan.Found(it.rounded(), (local as? RoutePlan.NeedsRoutes)?.region, local as? RoutePlan.NeedsRoads) }
-                ?: offline(OnlineMiss.FAILED)
+            OnlineRoute.route(app, fromLat, fromLon, toLat, toLon, headingDeg)?.let { OnlineTry.Got(it.rounded()) } ?: OnlineTry.Missed(OnlineMiss.FAILED)
         } catch (_: OutOfMemoryError) {
             // Una respuesta enorme: sin tumbar la app, lo de la pantalla.
             OnlineRoute.clearCache()
-            offline(OnlineMiss.FAILED)
+            OnlineTry.Missed(OnlineMiss.FAILED)
         } catch (_: Exception) {
-            offline(OnlineMiss.FAILED)
+            OnlineTry.Missed(OnlineMiss.FAILED)
         }
     }
+
+    /** ¿La ruta sale en la pantalla cruzando de un estado a otro por las carreteras del país, con todo ya bajado? */
+    private fun byRoads(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Boolean {
+        val all = installed
+        if (all.any { it.contains(fromLat, fromLon) && it.contains(toLat, toLon) }) return false
+        val (a, b) = statePair(all, fromLat, fromLon, toLat, toLon) ?: return false
+        val country = countryOf(b.id)?.takeIf { it == countryOf(a.id) } ?: return false
+        return hasRoads(country) && hasStreets(a) && hasStreets(b)
+    }
+
+    /**
+     * El estado bajado de la salida y el del destino (null = falta alguno). En una frontera un punto puede caer en mapas
+     * de dos países: la pareja del mismo país, si la hay.
+     */
+    private fun statePair(all: List<InstalledPack>, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Pair<InstalledPack, InstalledPack>? {
+        val starts = all.filter { it.contains(fromLat, fromLon) }.ifEmpty { return null }
+        val ends = all.filter { it.contains(toLat, toLon) }.ifEmpty { return null }
+        return starts.firstNotNullOfOrNull { a -> ends.firstOrNull { countryOf(it.id) == countryOf(a.id) }?.let { a to it } }
+            ?: (starts.first() to ends.first())
+    }
+
+    /** ¿Están bajadas las carreteras del país [country]? */
+    private fun hasRoads(country: String) = savedRoads[country] != null && File(dir, "${roadsId(country)}.ldm").isFile
+
+    /** ¿Están bajadas las calles de [pack] para la ruta? */
+    private fun hasStreets(pack: InstalledPack) = pack.routesSha.isNotEmpty() && File(dir, "${pack.id}.ldm").isFile
 
     /**
      * La ruta desde un punto fuera de los estados bajados (a media carretera, entre un estado y otro) a un destino en uno
@@ -1178,12 +1414,8 @@ class MapPacks private constructor(private val app: Context) {
                     regionAt(fromLat, fromLon)?.let { RoutePlan.NoState(it) } ?: waitOr(fromLat, fromLon) { RoutePlan.NoState(null) }
                 // Los dos estados bajados: de uno a otro por las carreteras del país.
                 installed.any { it.contains(toLat, toLon) } -> {
-                    // En una frontera un punto puede caer en mapas de dos países: la pareja del mismo país, si la hay.
-                    val starts = installed.filter { it.contains(fromLat, fromLon) }
-                    val ends = installed.filter { it.contains(toLat, toLon) }
-                    val pair = starts.firstNotNullOfOrNull { a -> ends.firstOrNull { countryOf(it.id) == countryOf(a.id) }?.let { a to it } }
-                        ?: (starts.first() to ends.first())
-                    return planBetween(pair.first, pair.second, fromLat, fromLon, toLat, toLon, headingDeg)
+                    val (a, b) = statePair(installed, fromLat, fromLon, toLat, toLon) ?: return RoutePlan.TwoStates()
+                    return planBetween(a, b, fromLat, fromLon, toLat, toLon, headingDeg)
                 }
                 else -> regionAt(toLat, toLon)?.let { RoutePlan.OtherState(it) } ?: waitOr(toLat, toLon) { RoutePlan.OtherState(null) }
             }.also {
@@ -1210,7 +1442,7 @@ class MapPacks private constructor(private val app: Context) {
 
     /** Si a [pack] le faltan sus calles para la ruta, lo que hay que hacer; null = las tiene. */
     private fun missingStreets(pack: InstalledPack): RoutePlan? {
-        if (pack.routesSha.isNotEmpty() && File(dir, "${pack.id}.ldm").isFile) return null
+        if (hasStreets(pack)) return null
         // Sin el índice (o sin su país) aún: se pide; mientras, no se sabe de dónde bajarlas.
         val region = regionById(pack.id)?.takeIf { it.routes != null }
             ?: return if (countryPending(pack.id)) RoutePlan.Loading else RoutePlan.Failed(RouteError.NO_PATH).also { refresh() }
@@ -1237,7 +1469,7 @@ class MapPacks private constructor(private val app: Context) {
     ): RoutePlan {
         val country = countryOf(b.id)?.takeIf { a == null || it == countryOf(a.id) } ?: return RoutePlan.TwoStates()
         val id = roadsId(country)
-        if (savedRoads[country] == null || !File(dir, "$id.ldm").isFile) {
+        if (!hasRoads(country)) {
             // Con la lista del país aún cargando tampoco se espera: con internet sale en línea y, al llegar, se vuelve a planear.
             val offer = roads[country] ?: return RoutePlan.TwoStates()
             return RoutePlan.NeedsRoads(country, offer.size)
@@ -1300,7 +1532,7 @@ class MapPacks private constructor(private val app: Context) {
     fun downloadRoads(code: String) {
         val file = roads[code] ?: return
         // Una a la vez (el avance es uno solo).
-        if (roadsJob?.failed == false) return
+        if (roadsJob?.failed == false || frozen) return
         roadsJob = PackJob(code, 0f)
         scope.launch {
             try {
@@ -1309,6 +1541,9 @@ class MapPacks private constructor(private val app: Context) {
             } catch (_: NoSpaceException) {
                 roadsJob = PackJob(code, 0f, PackError.SPACE)
             } catch (_: Exception) {
+                roadsJob = PackJob(code, 0f, PackError.NETWORK)
+            } catch (_: OutOfMemoryError) {
+                // Sin esto se quedaba «bajando» hasta reiniciar.
                 roadsJob = PackJob(code, 0f, PackError.NETWORK)
             }
         }
@@ -1353,6 +1588,7 @@ class MapPacks private constructor(private val app: Context) {
 
     /** Borra las carreteras bajadas del país [code] (lo pidió el usuario). */
     fun deleteRoads(code: String) {
+        if (frozen) return
         scope.launch {
             synchronized(routeLock) {
                 val id = roadsId(code)
@@ -1360,6 +1596,7 @@ class MapPacks private constructor(private val app: Context) {
                 synchronized(openLock) { forgetGraph(id) }
                 File(dir, "$id.ldm").delete()
                 writeRoads(savedRoads - code)
+                setGap(id, null)
             }
         }
     }
@@ -1370,6 +1607,7 @@ class MapPacks private constructor(private val app: Context) {
 
     /** Las carreteras guardadas (las que dice [ROADS] y sí están en la carpeta). */
     private fun readRoads() {
+        if (placeMissing) return
         val saved = runCatching {
             val o = JSONObject(File(dir, ROADS).readText())
             o.keys().asSequence().associateWith { o.getString(it) }
@@ -1383,7 +1621,10 @@ class MapPacks private constructor(private val app: Context) {
         try {
             dir.mkdirs()
             val temp = File(dir, "$ROADS.tmp")
-            temp.writeText(JSONObject(map).toString())
+            FileOutputStream(temp).use {
+                it.write(JSONObject(map).toString().toByteArray())
+                it.fd.sync()
+            }
             temp.renameTo(File(dir, ROADS))
         } catch (_: IOException) {
             // Disco lleno: en memoria ya está.
@@ -1408,7 +1649,7 @@ class MapPacks private constructor(private val app: Context) {
 
     /** Baja las calles para la ruta de [region] (lo pidió el usuario al pedir una ruta); el avance en [routesJob]. */
     fun downloadRoutes(region: MapRegion) {
-        if (routesJob?.let { !it.failed && it.id == region.id } == true) return
+        if (routesJob?.let { !it.failed && it.id == region.id } == true || frozen) return
         routesJob = PackJob(region.id, 0f)
         scope.launch {
             try {
@@ -1420,6 +1661,9 @@ class MapPacks private constructor(private val app: Context) {
             } catch (_: NoSpaceException) {
                 routesJob = PackJob(region.id, 0f, PackError.SPACE)
             } catch (_: Exception) {
+                routesJob = PackJob(region.id, 0f, PackError.NETWORK)
+            } catch (_: OutOfMemoryError) {
+                // Sin esto se quedaba «bajando» hasta reiniciar.
                 routesJob = PackJob(region.id, 0f, PackError.NETWORK)
             }
         }
@@ -1435,7 +1679,7 @@ class MapPacks private constructor(private val app: Context) {
         if (!File(dir, "${pack.id}.ldm").isFile) return null
         val graph = synchronized(openLock) { graphOf(pack.id, retry = false) } ?: return null
         return try {
-            roadMatch(graph, lat, lon, headingDeg)?.let { RoadHere(pack.id, it.edge, graph.maxKmh(it.edge)) }
+            roadMatch(graph, lat, lon, headingDeg)?.let { RoadHere(pack.id, it.edge, graph.maxKmh(it.edge), graph.roadClass(it.edge)) }
         } catch (_: Exception) {
             null
         }
@@ -1654,6 +1898,7 @@ class MapPacks private constructor(private val app: Context) {
      * Se revisa a lo más una vez por [ROUTES_ASK_MS]. Fuera del hilo de quien llama.
      */
     private fun askRoutes(id: String) {
+        if (frozen) return
         val now = System.currentTimeMillis()
         val ask = synchronized(routesAsked) {
             val t = routesAsked.getOrPut(id) { RoutesTry() }
@@ -1726,6 +1971,15 @@ class MapPacks private constructor(private val app: Context) {
 
     /** La lista guardada; los mapas que estén en la carpeta sin anotar (se cortó al guardarla) se adoptan con su caja. */
     private fun readInstalled() {
+        // Con la tarjeta fuera no hay mapas, y mientras Android la expulsa su carpeta aún se puede leer: abrir algo ahí
+        // haría que el sistema cerrara LiteDash una y otra vez. No se lee ni se escribe nada en ella.
+        if (placeMissing) {
+            synchronized(stateLock) {
+                installed = emptyList()
+                packs = emptyList()
+            }
+            return
+        }
         // Un corte de corriente puede dejar un archivo de 0 bytes con su nombre: el mapa no cuenta y una búsqueda o unas
         // calles así faltan (se vuelven a bajar).
         fun present(name: String) = File(dir, name).length() > 0
@@ -1821,7 +2075,8 @@ class MapPacks private constructor(private val app: Context) {
         /** En Ajustes → Sin conexión la lista se pide si tiene más de una hora (ahí se buscan los países nuevos). */
         const val INDEX_SCREEN_MAX_AGE_MS = 60 * 60 * 1000L
 
-        /** Archivos de ruta abiertos a la vez (el del ruteador y el que se dibuja; uno más se suelta). */
+        /** Archivos de ruta abiertos a la vez (el del ruteador y el que se dibuja; uno más se suelta). Los tres de una ruta entre
+         *  estados se quedan abiertos aunque pasen de esto. */
         private const val MAX_GRAPHS = 2
         /** En un proceso de 32 bits (poco espacio de direcciones), hasta cuánto pesan juntos los archivos de ruta mapeados. */
         private const val GRAPH_BUDGET_32 = 512L * 1024 * 1024
@@ -1850,8 +2105,9 @@ class MapPacks private constructor(private val app: Context) {
 
         /** Para el reporte técnico, sin abrir nada: cuántas regiones trae la lista y cuáles están bajadas. */
         fun describe(): String = instance?.let { p ->
+            val place = p.placeRoot?.let { "\nMapas en: ${it.path}${if (p.placeMissing) " (no está puesta)" else ""}" }.orEmpty()
             val split = p.countries
-            val cache = File(p.dir, if (split != null) COUNTRIES else INDEX)
+            val cache = File(p.home, if (split != null) COUNTRIES else INDEX)
             val state = when (p.indexState) {
                 IndexState.LOADING -> " (bajando)"
                 IndexState.FAILED -> " (falló)"
@@ -1868,7 +2124,7 @@ class MapPacks private constructor(private val app: Context) {
             // Los que se ven sin sus calles (formato 2) y por qué.
             val gaps = p.streetsGaps.entries.joinToString { "${it.key}=${it.value.name.lowercase()}" }
             "Mapas: lista=${p.catalog.size} regiones$state$age$how (${p.catalog.map { it.country }.distinct().joinToString()}); bajados=" +
-                p.installed.joinToString { it.id }.ifEmpty { "ninguno" } + if (gaps.isEmpty()) "" else "; sin calles: $gaps"
+                p.installed.joinToString { it.id }.ifEmpty { "ninguno" } + (if (gaps.isEmpty()) "" else "; sin calles: $gaps") + place
         } ?: "Mapas: sin abrir en esta sesión"
 
         /**
@@ -1980,15 +2236,26 @@ class MapPacks private constructor(private val app: Context) {
                     // Solo un archivo de la carpeta countries/ (nada de rutas raras).
                     require(COUNTRY_FILE.matches(file))
                     val r = c.getJSONObject("regions")
+                    // Opcional (lista de 2026-12-28+): por región, sus ciudades principales.
+                    val cities = c.optJSONObject("cities")
                     val regions = r.keys().asSequence().map { id ->
                         val n = r.getJSONObject(id)
-                        RegionName(id, code, n.keys().asSequence().associateWith { n.getString(it) })
+                        RegionName(id, code, n.keys().asSequence().associateWith { n.getString(it) }, citiesOf(cities?.optJSONArray(id)))
                     }.toList()
                     require(regions.isNotEmpty())
                     PackCountry(code, box(c.getJSONArray("bbox")), regions, file, c.getString("sha256"), c.optLong("total").coerceAtLeast(0))
                 }.getOrNull()
             }, photon, osrm)
         }
+
+        /** Las ciudades de una región en el índice: textos cortos, a lo más [CITIES_MAX]; lo demás se salta. */
+        private fun citiesOf(list: JSONArray?): List<String> = list?.let { l ->
+            (0 until l.length()).mapNotNull { (l.opt(it) as? String)?.trim()?.takeIf { c -> c.isNotEmpty() && c.length <= CITY_MAX_LENGTH } }
+                .take(CITIES_MAX)
+        }.orEmpty()
+
+        private const val CITIES_MAX = 16
+        private const val CITY_MAX_LENGTH = 48
 
         /** El nombre de un archivo de país: `countries/<cc>.json` (versión 1) o `countries2/<cc>.json` (versión 2). */
         private val COUNTRY_FILE = Regex("countries2?/[a-z0-9-]{2,16}\\.json")

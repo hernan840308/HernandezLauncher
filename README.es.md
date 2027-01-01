@@ -3,6 +3,7 @@
 <br><br>
 <a href="https://play.google.com/store/apps/details?id=com.irvingguerra.litedash"><img src="https://img.shields.io/badge/DISPONIBLE_EN-Google_Play-FFB224?style=for-the-badge&labelColor=16181d&logo=googleplay&logoColor=white" height="44" alt="Google Play"></a>&nbsp;
 <a href="https://github.com/IrvingGuerra/litedash/releases/latest/download/litedash.apk"><img src="https://img.shields.io/badge/DESCARGAR-APK-FFB224?style=for-the-badge&labelColor=16181d&logo=android&logoColor=white" height="44" alt="APK"></a>&nbsp;
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.irvingguerra.litedash%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FIrvingGuerra%2Flitedash%22%2C%22author%22%3A%22IrvingGuerra%22%2C%22name%22%3A%22LiteDash%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Elitedash%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D"><img src="https://img.shields.io/badge/DISPONIBLE_EN-Obtainium-2a2d36?style=for-the-badge&labelColor=16181d&logo=android&logoColor=white" height="44" alt="Obtainium"></a>&nbsp;
 <a href="https://litedash.dev/"><img src="https://img.shields.io/badge/SITIO-litedash.dev-2a2d36?style=for-the-badge&labelColor=16181d&logo=googlechrome&logoColor=white" height="44" alt="litedash.dev"></a>
 <br><br>
 <a href="https://github.com/IrvingGuerra/litedash/releases/latest"><img src="https://img.shields.io/github/v/release/IrvingGuerra/litedash?color=FFB224&labelColor=16181d&label=versión" alt=""></a>
@@ -14,7 +15,7 @@
 <a href="README.md">English</a> · <b>Español</b> &nbsp;|&nbsp; <b><a href="https://litedash.dev/">litedash.dev</a></b>
 </div>
 
-**LiteDash** es una pantalla de inicio (launcher) **gratis, sin anuncios y de código abierto** para las pantallas Android de autos y motos, tablets y teléfonos. Se instala como cualquier app, **sin flashear y sin root**: si no te gusta, la quitas y todo queda como estaba. En **2.7 MB** trae doce Diseños de un toque, tu auto en 3D, navegación sin conexión vuelta por vuelta, escáner OBD2, presión de llantas y la radio FM de tu pantalla. Todo es opcional y viene apagado, para que vuele hasta en pantallas de 1 GB.
+**LiteDash** es una pantalla de inicio (launcher) **gratis, sin anuncios y de código abierto** para las pantallas Android de autos y motos, tablets y teléfonos. Se instala como cualquier app, **sin flashear y sin root**: si no te gusta, la quitas y todo queda como estaba. En **2.8 MB** trae doce Diseños de un toque, tu auto en 3D, navegación sin conexión vuelta por vuelta, escáner OBD2, presión de llantas y la radio FM de tu pantalla. Todo es opcional y viene apagado, para que vuele hasta en pantallas de 1 GB.
 
 <table>
 <tr><td width="50%" align="center"><img src="site/img/beforeafter/factory.webp" alt="Menú de fábrica"><br><sub><b>Antes:</b> el menú de fábrica</sub></td><td width="50%" align="center"><img src="site/img/designs/boardwalk.webp" alt="LiteDash con el Diseño Malecón"><br><sub><b>Después:</b> LiteDash con Malecón, uno de doce Diseños gratis</sub></td></tr>
@@ -115,7 +116,7 @@ No. Usa internet solo para lo que pides: mapas, ruta en línea, clima, autos del
 </details>
 
 <details><summary><b>¿Va a alentar mi pantalla?</b></summary>
-Está hecho para pantallas modestas: 2.7 MB, y cada módulo viene apagado hasta que lo prendes. Lo apagado no gasta memoria, batería ni permisos.
+Está hecho para pantallas modestas: 2.8 MB, y cada módulo viene apagado hasta que lo prendes. Lo apagado no gasta memoria, batería ni permisos.
 </details>
 
 <details><summary><b>Lo compilé desde el código y faltan autos</b></summary>

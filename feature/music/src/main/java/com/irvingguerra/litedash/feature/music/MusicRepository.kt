@@ -32,10 +32,12 @@ import java.util.concurrent.Executors
 /** El store de la música (también lo lee [FactoryAudio] para las estadísticas). */
 internal const val MUSIC_STORE = "music"
 internal const val KEY_LAST_APP = "last_app"
-/** Ya se intentó adivinar la app de radio (una sola vez, la primera vez que se ve la pieza Radio). */
+/** Ya se buscó la app de radio ([guessSources]): una vez por pantalla ([forgetOtherScreen]) y solo si Android contestó. */
 internal const val KEY_SOURCES_GUESSED = "sources_guessed"
-/** Ya se buscó la radio dentro de una app de fábrica ([guessRadioScreen]); se queda siempre, como [KEY_SOURCES_GUESSED]. */
+/** Ya se buscó la radio dentro de una app de fábrica ([guessRadioScreen]); como [KEY_SOURCES_GUESSED]. */
 internal const val KEY_RADIO_SCREEN_GUESSED = "radio_screen_guessed"
+/** Ya se buscó la radio de fábrica de las TopWay ([guessTopWayRadio]); como [KEY_SOURCES_GUESSED]. */
+internal const val KEY_TOPWAY_RADIO_GUESSED = "topway_radio_guessed"
 /** La pieza Radio prefiere la de internet (true) o la FM de la pantalla. */
 private const val KEY_RADIO_INTERNET = "radio_internet"
 private const val KEY_RADIO_RETURN = "radio_return"
@@ -305,6 +307,23 @@ class MusicRepository(internal val context: Context) {
     /** QF: órdenes a su app de Bluetooth por aviso ([QfBluetoothLink]); null en otras familias. */
     internal val qfBluetooth: QfBluetoothLink? by lazy { QfBluetoothLink.of(context, headUnit, ::trace) }
 
+    /** Los botones propios de la música de fábrica de FYT y NWD; no hace nada hasta una orden a una de esas apps. */
+    internal val factoryButtons by lazy { FactoryMusicButtons(context, ::trace) }
+
+    /**
+     * Microntek: órdenes a la música del celular por avisos ([MicrontekBluetoothLink]); null en otras familias. Consulta al
+     * instalador: se arma en [warmUp]; [microntekReady] dice si ya se armó sin forzarlo.
+     */
+    private val microntekLazy = lazy { MicrontekBluetoothLink.of(context, headUnit, mainHandler, ::trace) }
+    internal val microntekBluetooth: MicrontekBluetoothLink? by microntekLazy
+    internal val microntekReady get() = microntekLazy.isInitialized()
+
+    /** Microntek: la música del celular pasa a ser la fuente (con una pieza a la vista): que diga si suena y qué. */
+    internal fun askMicrontek() {
+        if (!microntekReady || users == 0) return
+        microntekBluetooth?.takeIf { modeApp == it.pkg }?.ask()
+    }
+
     /**
      * FYT: el módulo Bluetooth de `com.syu.ms` para leer y mandar la música del celular ([FytBluetoothLink]); null en otras
      * familias. Consulta al instalador: se arma en [warmUp]; [fytReady] dice si ya se armó sin forzarlo.
@@ -314,7 +333,15 @@ class MusicRepository(internal val context: Context) {
     internal val fytReady get() = fytLazy.isInitialized()
 
     /** TopWay con `com.tw.bt`: sus botones de música como teclas al MCU ([TopWayBluetoothKeys], #68). */
-    internal val topWayKeys by lazy { TopWayBluetoothKeys(store, factoryThread, ::trace) }
+    internal val topWayKeys by lazy {
+        TopWayBluetoothKeys(
+            allowed = { TopWayRadio.available && !TopWayRadio.crashedBefore(store) },
+            open = { TopWayRadio.openGuarded(store, onState = {}, trace = ::trace)?.let { it::musicKey } },
+            thread = factoryThread,
+            later = { ms, run -> mainHandler.postDelayed(run, ms) },
+            trace = ::trace,
+        )
+    }
 
     /**
      * El ecualizador del amplificador de una pantalla NWD (Ajustes → Apps → Música); null en las demás. La primera vez
@@ -340,6 +367,13 @@ class MusicRepository(internal val context: Context) {
     /** Veces que se cedió a lo que suena en Android en esta vuelta del aviso ([recheckYield]). */
     internal var phoneOnlyYields = 0
     internal val phoneOnlyYield = Runnable { recheckYield() }
+
+    /** El reintento pospuesto ([retryPostponed]) está esperando a que la radio se calle (para anotarlo una vez). */
+    internal var phoneOnlyHeld = false
+
+    /** Desde cuándo se espera a saber si la radio suena antes de pedir la entrada ([askUnlessRadio]). */
+    internal var phoneOnlySince = 0L
+    internal val phoneOnlyRadio = Runnable { if (wantsInput && phoneOnlyAsked) askUnlessRadio() }
 
     /**
      * Cuándo tocó la persona el aviso «Controla la música desde tu celular» ([askBluetoothSound]) o el ▶ de la pieza
@@ -371,14 +405,15 @@ class MusicRepository(internal val context: Context) {
             headUnit
             nwdBluetooth
             qfBluetooth
+            microntekBluetooth
             // FYT: el servicio del launcher se prende (o se apaga si ya no es FYT) aquí, porque consulta al instalador;
             // el módulo se conecta al volver.
             val fyt = fytBluetooth
             // Se apaga solo si ya no es de la familia FYT (no si falta un paquete: puede estar actualizándose).
             if (fyt != null) FytLauncherService.follow(context, true) else if (headUnit != HeadUnit.FYT) FytLauncherService.follow(context, false)
             val pkg = bluetoothApp()?.takeIf { it != avrcpPackage && sourceOf(it) == SourceKind.BLUETOOTH }
-            // En NWD el servicio de Bluetooth recibe play aunque su app no tenga receptor; en QF, su aviso.
-            val silent = pkg?.takeIf { nwdBluetooth == null && qfBluetooth == null && isSilent(it) }
+            // En NWD el servicio de Bluetooth recibe play aunque su app no tenga receptor; en QF y Microntek, su aviso.
+            val silent = pkg?.takeIf { nwdBluetooth == null && qfBluetooth == null && microntekBluetooth == null && isSilent(it) }
             pkg?.let { keyReceiver(it); appLabel(it) }
             listOfNotNull(preferred, radioApp?.takeUnless(::isOwn)).forEach { keyReceiver(it); appLabel(it) }
             mainHandler.post {
@@ -388,6 +423,7 @@ class MusicRepository(internal val context: Context) {
                     if (changed) choose(sessions())
                     startAvrcp()
                     fyt?.open()
+                    askMicrontek()
                 }
             }
         }
@@ -483,6 +519,8 @@ class MusicRepository(internal val context: Context) {
             // 08-A1: la FM de fábrica de las NWD se reanuda sola al prender y no se ve (sin sesión): solo el MCU dice si
             // suena. Bloquea (familia y ajuste del sistema): aquí, no en el principal. Las demás familias: false.
             val nwdRadio = runCatching { headUnit == HeadUnit.NWD && NwdRadioSource.heard(context) }.getOrDefault(false)
+            // También preguntan al instalador la primera vez y [decideAfterAcc] los usa: que ya estén listos.
+            runCatching { bluetoothService; knownBluetooth }
             mainHandler.post { done(runCatching { decideAfterAcc(nwdRadio) }.getOrDefault(AccPlay.FAILED)) }
         }
     }
@@ -629,7 +667,10 @@ class MusicRepository(internal val context: Context) {
             lastBroadcastLine = line
             // Z-Link / NowaLink: solo para el reporte.
             if (action != null && projection) return ProjectionClues.cast(action, extras)
-            hear(meta ?: return)
+            // Microntek: su aviso no dice de qué app es.
+            val microntek = if (microntekReady && action in MicrontekBluetooth.broadcasts) microntekBluetooth else null
+            if (microntek?.noticed(action.orEmpty(), extras) == true && (music.heardBluetooth || music.assumedPkg == microntek.pkg)) music.clear()
+            hear((meta ?: return).let { if (microntek != null) it.copy(pkg = microntek.pkg) else it })
         }
     }
 
@@ -896,6 +937,8 @@ class MusicRepository(internal val context: Context) {
         internal val heardPlaying: Boolean? get() = heard?.playing
         /** Lo último avisado trae canción. */
         internal val heardTitle: Boolean get() = heard?.title != null
+        /** Lo último avisado es de la música del celular. */
+        internal val heardBluetooth: Boolean get() = heard?.bluetooth == true
         private var heardAt = 0L
 
         /** Cuándo avisó [pkg] (o su perfil) que suena, si es reciente; null si no. Una de las señales para callar la radio. */
@@ -924,7 +967,7 @@ class MusicRepository(internal val context: Context) {
             mainHandler.removeCallbacks(expire)
             mainHandler.postDelayed(expire, BROADCAST_FRESH_MS)
             // Una sesión con canción manda; una vacía (Bluetooth de fábrica) no dice nada: el aviso sí.
-            if (controller?.metadata.text(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isNotEmpty()) return
+            if (controller?.songTexts()?.first.orEmpty().isNotEmpty()) return
             read()
             if (song != null) starting = null
         }
@@ -940,7 +983,7 @@ class MusicRepository(internal val context: Context) {
             val views = all.filter { accepts(it.packageName) }.map { c ->
                 c to SessionView(
                     pkg = c.packageName,
-                    titled = c.metadata.text(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isNotEmpty(),
+                    titled = c.songTexts().first.isNotEmpty(),
                     playing = c.playbackState?.state == PlaybackState.STATE_PLAYING,
                     busy = c.busy(),
                     ready = idlePhone(c),
@@ -996,7 +1039,8 @@ class MusicRepository(internal val context: Context) {
             val playing = assumed ?: (state?.state == PlaybackState.STATE_PLAYING)
             val app = appLabel(c.packageName)
             val shown = notified(c.packageName)
-            val named = m.text(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE).ifBlank { shown?.first.orEmpty() }
+            val (ownTitle, ownArtist) = c.songTexts(m)
+            val named = ownTitle.ifBlank { shown?.first.orEmpty() }
             // Sesión vacía que ni siquiera dice si suena (la abren las apps de Bluetooth y FM de fábrica
             // solo para atrapar el volante): manda lo que avisó la app o lo que LiteDash le pidió.
             if (named.isBlank() && !reported) {
@@ -1027,7 +1071,7 @@ class MusicRepository(internal val context: Context) {
             }
             song = withCover(Song(
                 title = title,
-                artist = m.text(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST).ifBlank { shown?.second ?: told?.artist.orEmpty() },
+                artist = ownArtist.ifBlank { shown?.second ?: told?.artist.orEmpty() },
                 app = app,
                 artwork = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                     ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART)
@@ -1345,6 +1389,7 @@ class MusicRepository(internal val context: Context) {
         preferredState = pkg
         store.edit().putString(KEY_PREFERRED, pkg).apply()
         if (users > 0) choose(sessions())
+        askMicrontek()
     }
 
     /** Play de la pieza Radio: sigue la radio que suena; si no, despierta la FM de la pantalla o la radio por internet ([play]). */
@@ -1505,12 +1550,13 @@ class MusicRepository(internal val context: Context) {
      */
     var onPhoneLink by mutableStateOf<(() -> Unit)?>(null)
 
+    /** Ya se perdonó un "No" con el volumen en 0 ([answerSound]). */
+    private var mutedAnswerSkipped = false
+
     /**
      * El volumen de la música de Android está en 0 (y se puede mover): por más receta, no se oiría. En una FYT el
      * Bluetooth del celular suena por ahí (reporte AA6C26: 0/15, "no se escucha" y se guardó que nada funcionaba).
      */
-    private var mutedAnswerSkipped = false
-
     val musicMuted: Boolean
         get() = context.getSystemService(AudioManager::class.java)
             ?.let { !it.isVolumeFixed && it.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 } == true
@@ -1696,6 +1742,7 @@ class MusicRepository(internal val context: Context) {
                 // Qué pantalla abre LiteDash en las apps con varias (issue #13: "Bluetooth" y "BT Music" en la misma).
                 (sources[SourceKind.BLUETOOTH] ?: knownBluetooth)?.let { appendLine("Inicio de Bluetooth: ${describeLaunch(context, it, bluetooth = true)}") }
                 preferredNow?.let { appendLine("Inicio de la elegida: ${describeLaunch(context, it, bluetooth = sourceOf(it) == SourceKind.BLUETOOTH)}") }
+                factoryButtons.describe(preferredNow)?.let(::appendLine)
                 appendLine("Apps de música: ${browsers.joinToString().ifBlank { "ninguna" }}")
                 appendLine("Botón de play: ${buttons.joinToString().ifBlank { "ninguna" }}")
                 appendLine(ProjectionClues.describe())
@@ -1716,6 +1763,8 @@ class MusicRepository(internal val context: Context) {
                 appendLine("Audio sonando en Android: ${yes(musicActive())}")
                 // Los perfiles de radio de cada marca (y lo de su Bluetooth): cada uno dice si esta pantalla es suya.
                 for (kind in HeadUnit.factoryRadios) kind.describe(context, store, radioNow, profile, btRecipe)?.let(::appendLine)
+                // La radio de las pantallas TS (#81), aún sin perfil: si se deja leer. Se conecta y espera, solo aquí.
+                TsRadioReport.describe(context)?.let(::appendLine)
                 appendLine(calibration)
                 append("Últimos eventos:")
                 val events = synchronized(traceLog) { traceLog.toList() }

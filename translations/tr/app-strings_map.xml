@@ -9,6 +9,7 @@
     </plurals>
     <string name="map_location_off">Android konumu kapalı: haritanın sizi bulabilmesi için açın.</string>
     <string name="map_precise_missing">Hassas konum eksik: yaklaşık konumla harita sizi bulamayabilir.</string>
+    <string name="map_no_signal">GPS sinyali yok: anteni kontrol edin veya açık alana çıkın.</string>
     <string name="map_customize">Haritayı özelleştir</string>
     <string name="map_orientation">Yön</string>
     <string name="map_north">Otomatik</string>
@@ -62,6 +63,14 @@
     <string name="map_tab_style">Harita görünümü</string>
     <string name="map_look_help">Tüm Harita widget’larınızı ve tam ekran haritayı değiştirir (ayrı değiştirdikleriniz dahil).</string>
     <string name="map_pack_help">Tüm iliniz internetsiz, tek indirmede. Yılda birkaç kez güncellenir.</string>
+    <string name="map_place">Haritaların kaydedileceği yer</string>
+    <string name="map_place_internal">Dahili depolama</string>
+    <string name="map_place_card">Harici depolama</string>
+    <string name="map_place_free">%1$s · %2$s boş</string>
+    <string name="map_place_moving">Haritalarınız taşınıyor… %1$d%%</string>
+    <string name="map_place_no_room">Haritalarınız bu depolama alanına sığmıyor.</string>
+    <string name="map_place_failed">Taşınamadı. Haritalarınız hâlâ eski yerinde.</string>
+    <string name="map_place_missing">Haritalarınızın bulunduğu depolama bağlı değil. Bağlayın veya oraya indirmek için dahili depolamaya dokunun.</string>
     <string name="map_pack_no_index">Mevcut haritaları görmek için internete bağlanın.</string>
     <string name="map_list_loading">Harita listesi indiriliyor…</string>
     <string name="map_list_failed">Harita listesi indirilemedi. İnternet bağlantınızı kontrol edin.</string>
@@ -150,7 +159,7 @@
     <string name="route_to_off">Bu yer bir yoldan uzak.</string>
     <string name="route_no_path">Oraya giden bir yol bulamadık.</string>
     <string name="route_too_big">Bu yolculuk bu ekranın belleği için çok uzun. Daha yakın bir hedef deneyin.</string>
-    <string name="route_two_states">Bu yer başka bir ilde. İnternet yokken iller arası rotalar daha sonra gelecek; o zamana kadar harita uygulamanızda açın.</string>
+    <string name="route_two_states">Bu yer başka bir ilde ve oraya giden çevrimdışı otoyol yok. İnternete bağlanın veya harita uygulamanızda açın.</string>
     <string name="route_online_failed">Çevrimiçi rota oluşturulamadı. Tekrar deneyin veya harita uygulamanızda açın.</string>
     <string name="route_online_failed_named">Çevrimiçi rota oluşturulamadı. Tekrar deneyin veya %1$s haritasını indirin.</string>
     <string name="route_other_state_off">Bu yer %1$s içinde. Rota o haritaya da ihtiyaç duyar: indirin veya yeri harita uygulamanızda açın.</string>
@@ -158,9 +167,11 @@
     <string name="route_no_state_off">Rota, ilinizin veya ülkenizin haritasına ihtiyaç duyar. Bir kez indirin (bölgeler yalnızca haritayı görmek içindir).</string>
     <string name="route_no_state_named_off">Rota için %1$s haritası gerekir. Bir kez indirin (bölgeler yalnızca haritayı görmek içindir).</string>
     <string name="route_no_map_off">Rota indirilmiş bir haritaya ihtiyaç duyar ve bölgeniz için henüz yok. Mevcut haritalara bakıp kendinizinkini isteyin veya yeri harita uygulamanızda açın.</string>
-    <string name="route_two_states_off">Bu yer başka bir ilde. İller arası rotalar daha sonra gelecek; o zamana kadar harita uygulamanızda açın.</string>
+    <string name="route_two_states_off">Bu yer başka bir ilde ve oraya giden çevrimdışı otoyol yok: harita uygulamanızda açın.</string>
     <string name="guide_go">Başla</string>
     <string name="guide_end">Bitir</string>
+    <string name="route_resume">Rotana devam edilsin mi?</string>
+    <string name="route_resume_go">Devam et</string>
     <string name="guide_overview">Rotayı gör</string>
     <string name="guide_follow">Beni takip et</string>
     <string name="guide_then">Sonra</string>
@@ -236,6 +247,7 @@
     <string name="speed_beep">Aşınca bip sesi</string>
     <string name="speed_beep_help">Tabela kırmızıya dönünce bir bip, %1$s daha da hızlı gidersen her 5 saniyede bir daha.</string>
     <string name="speed_beep_test">Bip sesini dene</string>
+    <string name="speed_beep_test_help">Testi radyo çalarken yapın.</string>
     <string name="speed_beep_testing">Deneniyor…</string>
     <string name="speed_beep_failed">Duyulan bir yol bulamadık. Hiçbir şey değişmedi; bize bir rapor gönderin.</string>
     <string name="speed_beep_path">Bip sesi şuradan çalar</string>

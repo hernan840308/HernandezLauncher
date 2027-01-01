@@ -3,6 +3,23 @@
 What people using SHT Car notice, in English. The full history (in Spanish) is in [CHANGELOG.md](CHANGELOG.md).
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [SemVer](https://semver.org/).
 
+## [1.17.0] - 2027-01-01
+
+### Merged from LiteDash 1.15.7–1.15.28
+- **Settings:** search to jump straight to any option.
+- **Home:** page arrows, move and resize widgets with buttons, undo a template, and a widget that opens another app's screen.
+- **Workshop and OBD:** custom scanner data (including Torque import), a custom gauge, range, fuel cost per day/week/month/trip, service remaining in the Trip widget, complete codes across multiple ECUs, gauges that blank when the engine stops, scanners that dropped on connect, adapter voltage without alerts, and custom data kept when changing adapters.
+- **Music:** large `.lrc` lyrics, favorite songs, skipping a damaged song, internet radio that retries and remembers the last station, and factory controls on FYT/NWD.
+- **Maps:** offline maps on SD card or USB, GPS antenna notice, resume a route, stable routing in tunnels, state search by city, and speed limits/cameras even when GPS does not report speed.
+- **Head units:** automatic factory-radio link on HCN, NWD, FYT and Jancar; Microntek Bluetooth; ignition detection; volume through the TopWay/NWD chip and headlight-based night mode on FYT.
+- **Cameras:** new module, off by default, with live view, a notice when a camera opens without an image, and USB/DVR details in reports. It does not record yet.
+- **More:** speedometer correction, basic-permissions welcome, 7-day forecast, what's-new notice, removable page 1, 0–100/0–60 records, safer backup/restore, find my car with LiteDash Connect and account Pro.
+
+### Kept from SHT Car
+- `com.sthlauncher.tv` package, SHT name and icon, own updater and catalog.
+- Immediate HCN radio, VLinker, Renault KWP2000/EMS3132 mode, AI Workshop, error log and universal music.
+
+
 ## [1.16.1] - 2026-12-27
 
 ### Merged from LiteDash 1.15.4–1.15.6

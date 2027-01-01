@@ -47,6 +47,7 @@ import com.irvingguerra.litedash.feature.dashboard.tiles
 import com.irvingguerra.litedash.feature.map.MapLook
 import com.irvingguerra.litedash.feature.map.MapPalette
 import com.irvingguerra.litedash.feature.map.ROUTE_BLUE
+import com.irvingguerra.litedash.feature.obd.ownSignalName
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -71,7 +72,7 @@ internal class DesignColors(val ui: Colors, val base: Color, val glowA: Color, v
     companion object {
         fun of(d: Design): DesignColors {
             val map = MapLook(style = d.mapStyle, palette = d.mapPalette, custom = d.mapColor)
-            return of(d.theme, d.accent, d.cardColor, d.cardStyle, d.cardOpacity, map, d.carColor, HAZE[d.id])
+            return of(d.theme, d.accent, d.cardColor, d.cardStyle, d.cardOpacity, map, d.carColor, HAZE[hazeOf(d)])
         }
 
         /** Los de un Diseño tuyo: lo que guardó de toda la app (sin haz propio: sin foto, el fondo del tema). */
@@ -94,6 +95,10 @@ internal class DesignColors(val ui: Colors, val base: Color, val glowA: Color, v
             return DesignColors(ui, base, a, b, map, car, glass, fill)
         }
 
+        /** De quién es el haz de [d]: suyo o, con un tono que trae el fondo de otro Diseño (Mosaico), el de ese. */
+        private fun hazeOf(d: Design): String =
+            if (designOf(d.id)?.wallpaper == d.wallpaper) d.id else DESIGNS.firstOrNull { it.wallpaper == d.wallpaper }?.id ?: d.id
+
         /** El haz de cada fondo de litedash.dev (base, luz de arriba a la izquierda, luz de abajo a la derecha). */
         private val HAZE = mapOf(
             "graphite" to Triple(Color(0xFF111418), Color(0xFF3B352A), Color(0xFF1E2733)),
@@ -101,6 +106,12 @@ internal class DesignColors(val ui: Colors, val base: Color, val glowA: Color, v
             "track" to Triple(Color(0xFF100C0E), Color(0xFF2B1418), Color(0xFF5A0F1A)),
             "neon" to Triple(Color(0xFF110E28), Color(0xFF55186E), Color(0xFF0D3657)),
             "emerald" to Triple(Color(0xFF061014), Color(0xFF0E4A44), Color(0xFF12303A)),
+            "zenith" to Triple(Color(0xFF101720), Color(0xFF1E2E42), Color(0xFF2A4361)),
+            "mosaic" to Triple(Color(0xFF3D1B1B), Color(0xFF9D4A3E), Color(0xFF582723)),
+            "ring" to Triple(Color(0xFF1E242C), Color(0xFF4C3B47), Color(0xFF3A5679)),
+            "boardwalk" to Triple(Color(0xFF311A57), Color(0xFFB55190), Color(0xFF4A2A7E)),
+            "cockpit" to Triple(Color(0xFF241A1C), Color(0xFF453042), Color(0xFF5C3D2E)),
+            "horizon" to Triple(Color(0xFF212449), Color(0xFF525DA8), Color(0xFF394280)),
             "christmas" to Triple(Color(0xFF07123A), Color(0xFF16307A), Color(0xFF2A4FA8)),
         )
     }
@@ -166,7 +177,7 @@ private fun Thumbnail(grid: Grid, tiles: List<Tile>, k: DesignColors, photo: Ima
         val gap = size.width * 0.006f
         for (t in tiles) {
             val r = Rect(t.col * cw + gap, t.row * ch + gap, (t.col + t.width) * cw - gap, (t.row + t.height) * ch - gap)
-            val card = !t.plain && (!t.cardless || t.type == TileTypes.CAR && WidgetFlags.carCard(t.data))
+            val card = !t.plain && (!t.cardless || t.type != TileTypes.IMAGE && WidgetFlags.carCard(t.data))
             if (card) drawCard(r, k, onMap)
             drawWidget(t, r, k, text)
         }
@@ -316,6 +327,11 @@ private fun DrawScope.drawGauge(r: Rect, data: String, k: DesignColors, text: Te
         "color=red" in data -> Color(0xFFFF3B30)
         "color=cyan" in data -> Color(0xFF35F0FF)
         else -> c.accent
+    }
+    // Un dato propio es solo su número.
+    if (ownSignalName(signalOf(data)) != null) {
+        label(text, "48", Offset(r.left, r.center.y - r.height * 0.3f), r.height * 0.5f, c.text)
+        return
     }
     if ("digital" in data || r.width > r.height * 2.4f) {
         label(text, "48", Offset(r.left, r.center.y - r.height * 0.4f), r.height * 0.6f, c.text)

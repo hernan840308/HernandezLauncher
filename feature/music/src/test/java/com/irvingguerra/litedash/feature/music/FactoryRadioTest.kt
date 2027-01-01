@@ -22,6 +22,81 @@ class FactoryRadioTest {
         assertNull(radioScreenApp { _, _ -> false })
     }
 
+    // Reporte 5D6B0F (TopWay A133): `com.tw.radio` no trae receptor del botón de play y nadie la enlazaba; la pieza Radio
+    // se quedaba sin app y el Bluetooth le quitaba el audio a la FM. Se enlaza sola, solo en pantallas con el enlace TopWay.
+    @Test
+    fun report5D6B0F_topWayRadioIsLinkedWithoutAPlayReceiver() {
+        assertEquals("com.tw.radio", topWayRadioApp(link = true, system = setOf("com.tw.radio", "com.tw.bt")))
+        // Sin el enlace (otra marca con una app del mismo nombre) o sin la app: nada.
+        assertNull(topWayRadioApp(link = false, system = setOf("com.tw.radio")))
+        assertNull(topWayRadioApp(link = true, system = setOf("com.tw.bt", "com.android.fmradio")))
+    }
+
+    // Reporte 5D6B0F: si Android no contesta qué apps hay, la búsqueda no se da por hecha (la radio se quedaba sin enlazar
+    // para siempre).
+    @Test
+    fun report5D6B0F_aFailedQueryIsTriedAgain() {
+        assertEquals(false, topWayGuessDone(link = true, system = emptySet()))
+        assertEquals(true, topWayGuessDone(link = true, system = setOf("com.android.settings")))
+        assertEquals(true, topWayGuessDone(link = false, system = emptySet()))
+    }
+
+    // Las radios de fábrica de otras familias: solo con la señal de su familia y si son una app del sistema con pantalla.
+    private fun linksOnlyInItsFamily(family: FamilyRadio, signal: String, radio: String) {
+        assertEquals(signal, family.signal)
+        assertEquals(radio, familyRadioApp(family, present = true, system = setOf(radio, "com.android.settings")))
+        // Sin la señal de la familia (otra marca con una app del mismo nombre): nada.
+        assertNull(familyRadioApp(family, present = false, system = setOf(radio)))
+        // La radio la instaló el usuario o no tiene pantalla: no está entre las del sistema que se abren.
+        assertNull(familyRadioApp(family, present = true, system = setOf("com.android.settings", "com.android.fmradio")))
+    }
+
+    // Reporte 71B2B2 (NWD): `com.nwd.radio` no trae receptor del botón de play; unas 40 pantallas la enlazaron a mano.
+    @Test
+    fun report71B2B2_nwdRadioIsLinkedWithoutAPlayReceiver() = linksOnlyInItsFamily(FamilyRadio.NWD, "com.nwd.kernel", "com.nwd.radio")
+
+    // Reporte 17CF2A (HCN, Brasil): tiene receptor, pero ni `autoradio` ni «Rádio» son la palabra «radio».
+    @Test
+    fun report17CF2A_hcnRadioIsLinkedWhateverItsNameSays() = linksOnlyInItsFamily(FamilyRadio.HCN, "com.hcn.autoradio", "com.hcn.autoradio")
+
+    // Reporte 916506 (Jancar, 8227L).
+    @Test
+    fun report916506_jancarRadioIsLinkedWithoutAPlayReceiver() = linksOnlyInItsFamily(FamilyRadio.JANCAR, "com.jancar.bluetooth", "com.jancar.radio")
+
+    // Reporte AC04AE (FYT, uis8581a).
+    @Test
+    fun reportAC04AE_fytRadioIsLinkedWithoutAPlayReceiver() = linksOnlyInItsFamily(FamilyRadio.FYT, "com.syu.ms", "com.syu.radio")
+
+    @Test
+    fun report71B2B2_eachFamilyIsSearchedOnlyOnce() {
+        val store = MemoryPrefs()
+        assertEquals(FamilyRadio.entries.toList(), FamilyRadio.pending(store))
+        store.edit().putBoolean("nwd_radio_guessed", true).apply()
+        assertEquals(listOf(FamilyRadio.HCN, FamilyRadio.JANCAR, FamilyRadio.FYT), FamilyRadio.pending(store))
+        for (family in FamilyRadio.entries) store.edit().putBoolean(family.key, true).apply()
+        assertEquals(emptyList<FamilyRadio>(), FamilyRadio.pending(store))
+    }
+
+    @Test
+    fun audit01A6_theBrandRadioIsSearchedBeforeGuessingByName() {
+        val store = MemoryPrefs()
+        assertEquals(listOf(RadioGuess.FAMILY, RadioGuess.TOPWAY, RadioGuess.SCREEN, RadioGuess.NAME), RadioGuess.pending(store))
+        // Las que ya se hicieron no se repiten y el orden de las demás no cambia.
+        store.edit().putBoolean(KEY_TOPWAY_RADIO_GUESSED, true).apply()
+        assertEquals(listOf(RadioGuess.FAMILY, RadioGuess.SCREEN, RadioGuess.NAME), RadioGuess.pending(store))
+        for (family in FamilyRadio.entries) store.edit().putBoolean(family.key, true).apply()
+        assertEquals(listOf(RadioGuess.SCREEN, RadioGuess.NAME), RadioGuess.pending(store))
+        for (key in listOf(KEY_RADIO_SCREEN_GUESSED, KEY_SOURCES_GUESSED)) store.edit().putBoolean(key, true).apply()
+        assertEquals(emptyList<RadioGuess>(), RadioGuess.pending(store))
+    }
+
+    @Test
+    fun report71B2B2_aLinkedRadioIsNeverReplaced() {
+        assertEquals("com.nwd.radio", radioToLink("com.nwd.radio", linked = false))
+        assertNull(radioToLink("com.nwd.radio", linked = true))
+        assertNull(radioToLink(null, linked = false))
+    }
+
     @Test
     fun fmInHundredths() = assertEquals("FM 91.1", stationText(am = false, frequency = 9110))
 

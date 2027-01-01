@@ -34,6 +34,7 @@
     <string name="template_apply_title">¿Usar «%1$s» en esta página?</string>
     <string name="template_apply_message">Se quita lo que acomodaste en ella.</string>
     <string name="template_apply_confirm">Usar</string>
+    <string name="template_applied">Plantilla aplicada: %1$s</string>
     <string name="template_center">Auto al centro</string>
     <string name="template_side">Auto a un lado</string>
     <string name="template_vertical">Vertical</string>
@@ -61,6 +62,14 @@
     <string name="trips_none">Todavía no hay viajes guardados.</string>
     <string name="trips_export">Exportar a CSV</string>
     <string name="trips_export_failed">No se pudo guardar el archivo.</string>
+    <string name="fuel_price">Precio de la gasolina</string>
+    <string name="fuel_price_hint">Precio</string>
+    <string name="fuel_price_per_liter">por litro</string>
+    <string name="fuel_price_per_gallon">por galón</string>
+    <string name="fuel_price_help">El gasto es aproximado: sale de lo que lee el escáner. Con diésel puede salir de más.</string>
+    <string name="cost_today">Hoy</string>
+    <string name="cost_week">Esta semana</string>
+    <string name="cost_month">Este mes</string>
     <string name="trip_hours">%1$s h</string>
     <string name="speed_from_gps">%1$s · del GPS</string>
     <string name="speed_from_obd">%1$s · del OBD</string>
@@ -166,7 +175,7 @@
     <string name="design_change">Cambiar</string>
     <string name="design_apply">Aplicar</string>
     <string name="design_apply_title">¿Aplicar el diseño %1$s?</string>
-    <string name="design_apply_message">Cambia el acomodo y el fondo de esta página y, en toda la app, el tema, los colores y el mapa. Puedes deshacerlo.</string>
+    <string name="design_apply_message">Cambia el acomodo y el fondo de esta página y, en toda la app, el tema, los colores, el mapa y la barra. Puedes deshacerlo.</string>
     <string name="design_undo">Deshacer</string>
     <string name="design_customize">Personalizar</string>
     <string name="design_this_page">Se aplica a esta página; tus otras páginas no cambian.</string>
@@ -254,6 +263,11 @@
     <string name="see_catalog">Ver el catálogo</string>
     <string name="not_now">Ahora no</string>
     <string name="layout">Acomodo</string>
+    <string name="welcome_basics_title">Lo básico</string>
+    <string name="welcome_basics">Con esto el mapa y la música funcionan desde hoy. También puedes darlos después en Ajustes.</string>
+    <string name="welcome_location_help">Para el mapa, tu velocidad y el clima.</string>
+    <string name="welcome_music_help">Para ver y controlar la canción que suena.</string>
+    <string name="map_allow_location">Permitir ubicación</string>
     <string name="welcome_home_title">Hazlo tu pantalla de inicio</string>
     <string name="make_home">Elegir SHT Car</string>
     <string name="welcome_already_home">SHT Car ya es tu pantalla de inicio</string>
@@ -280,6 +294,9 @@
     <string name="language_report">¿Ves un error de traducción? Repórtalo en litedash.dev/translate</string>
     <string name="units_title">Unidades</string>
     <string name="units_speed">Velocidad y distancia</string>
+    <string name="speed_correction">Corrección del velocímetro</string>
+    <string name="speed_correction_help">Solo cambia el número que ves, para que coincida con tu tablero.</string>
+    <string name="speed_correction_value">%1$s %%</string>
     <string name="units_temp">Temperatura</string>
     <string name="units_auto">Automático</string>
     <string name="units_metric">km/h y km</string>
@@ -321,6 +338,7 @@
     <string name="tile_weather">Clima</string>
     <string name="tap_to_enable">Toca para activarlo</string>
     <string name="weather_loading">Buscando el clima…</string>
+    <string name="weather_offline">Sin internet para el clima</string>
     <string name="tile_weather_help">Hoy y los próximos días · pide tu ubicación aproximada al activarlo</string>
     <string name="weather_clear">Despejado</string>
     <string name="weather_partly">Parcialmente nublado</string>
@@ -509,6 +527,7 @@
     <string name="code_pending">Pendiente</string>
     <string name="code_permanent">Permanente</string>
     <string name="obd_no_codes">Sin códigos de falla</string>
+    <string name="obd_codes_silent">Tu auto no dio respuesta</string>
     <string name="obd_clear">Borrar códigos</string>
     <string name="obd_clear_warning">Borrar apaga la luz de falla pero no arregla nada, y reinicia los monitores: la verificación no pasará hasta que manejes unos días.</string>
     <string name="obd_clear_question">¿Borrar los códigos?</string>
@@ -604,6 +623,8 @@
     <string name="bar_item_phone">Teléfono</string>
     <string name="bar_item_voice">Voz</string>
     <string name="bar_item_screen_off">Apagar pantalla</string>
+    <string name="bar_item_pages">Flechas de página</string>
+    <string name="bar_pages_help">Para cambiar de página con un toque. Salen cuando el inicio tiene dos páginas o más.</string>
     <string name="bar_item_favorites">Tus apps favoritas</string>
     <string name="bar_item_settings">Ajustes</string>
     <string name="bar_auto">Automática</string>
@@ -635,7 +656,7 @@
     <string name="tile_music_help">Lo que suena, con controles; un toque la abre en grande</string>
     <string name="tile_clock_help">Hora, fecha y clima</string>
     <string name="tile_theme">Claro y oscuro</string>
-    <string name="tile_theme_help">Un toque cambia toda la app entre claro y oscuro</string>
+    <string name="tile_theme_help">Un toque pone claro u oscuro y apaga Día y noche; se prende otra vez en Tema y brillo</string>
     <string name="tile_phone_help">Abre el marcador o la app de llamadas que elijas</string>
     <string name="tile_app_help">Cualquier app instalada, de un toque</string>
     <string name="logo_intro_help">Al abrir SHT Car se arma el logo de SHT Car o aparece tu imagen (como el logo de tu marca) unos segundos. Es aparte de los widgets de imagen.</string>
@@ -657,7 +678,7 @@
     <string name="unit_l" translatable="false">L</string>
     <string name="unit_gal" translatable="false">gal</string>
     <string name="tile_gauge">Medidor</string>
-    <string name="tile_gauge_help">Un dato del auto por OBD: revoluciones, temperatura, gasolina, batería, consumo, turbo, acelerador, aceite o gasto de gasolina</string>
+    <string name="tile_gauge_help">Por OBD: rpm, temperatura, gasolina, autonomía, voltaje, consumo, turbo y más</string>
     <string name="gauge_pick">Toca para elegir qué mostrar</string>
     <string name="gauge_unsupported">Tu auto no da este dato</string>
     <string name="speed_title">Velocidad</string>
@@ -685,6 +706,10 @@
     <string name="gauge_throttle_tag">PEDAL</string>
     <string name="gauge_oil">Temp. del aceite</string>
     <string name="gauge_oil_tag">ACEITE</string>
+    <string name="gauge_range">Autonomía</string>
+    <string name="gauge_range_tag">ALCANZA</string>
+    <string name="gauge_range_help">Lo que te alcanza la gasolina con tu rendimiento de los últimos 200 km. Tarda unos kilómetros en dar el primer número. Necesita el tamaño del tanque: Taller → Adaptador → Gasolina, en litros o galones.</string>
+    <string name="gauge_range_no_tank">Falta el tanque</string>
     <string name="gauge_fuel_rate">Gasto de gasolina</string>
     <string name="gauge_fuel_rate_tag">AHORA</string>
     <string name="sensor_fuel_trim_short">Ajuste de mezcla (corto)</string>
@@ -887,6 +912,14 @@
         <item quantity="other">%1$d de %2$d monitores listos</item>
     </plurals>
     <string name="health_mil">Luz de falla encendida</string>
+    <!-- Cámaras -->
+    <string name="cameras">Cámaras</string>
+    <string name="camera_help">Mira en vivo las cámaras de tu pantalla. Nada se graba ni se guarda.</string>
+    <string name="camera_allow">Permitir cámara</string>
+    <string name="camera_none">Esta pantalla no enseña cámaras a las apps.</string>
+    <string name="camera_n">Cámara %1$d</string>
+    <string name="camera_turn">Girar</string>
+    <string name="camera_failed">No se pudo abrir. Otra app la está usando o no tiene señal.</string>
     <!-- Llantas (TPMS) -->
     <string name="tires">Llantas</string>
     <string name="tile_tires">Llantas</string>
@@ -991,9 +1024,6 @@
     <string name="tires_alerts_help">Las llantas se leen aunque no estén en pantalla, para avisarte a tiempo</string>
     <string name="tires_on_home">En el inicio</string>
     <string name="tires_tile_hint">El widget Llantas también se agrega en Ajustes → Inicio y apariencia → Inicio o al acomodar tu inicio</string>
-    <string name="tires_car_tap">Al tocar el auto</string>
-    <string name="tires_car_tap_big">Verlo en grande</string>
-    <string name="tires_car_tap_tires">Ver sus llantas</string>
     <string name="tires_on_car">Sobre el auto</string>
     <string name="tires_on_car_help">Cambia todos tus widgets con el auto, también los que cambiaste aparte</string>
     <string name="tires_on_car_wheels">En las ruedas</string>
@@ -1026,6 +1056,9 @@
     <string name="gauge_rim_smooth">Liso</string>
     <string name="gauge_rim_neon">Neón</string>
     <string name="gauge_rim_blocks">Cuadros</string>
+    <string name="pro_account_title">LiteDash Pro</string>
+    <string name="pro_account_active">Activo con la cuenta de tu celular</string>
+    <string name="pro_account_expired">Para seguir con Pro, abre LiteDash Connect en tu celular con internet y conéctalo a esta pantalla.</string>
     <string name="pro_title">Código de desarrollador</string>
     <string name="pro_help">Para quienes prueban versiones en desarrollo.</string>
     <string name="pro_code">Código</string>
@@ -1136,14 +1169,18 @@
 <string name="sensor_o2_pre">Sonda O2 anterior</string>
 <string name="sensor_o2_post">Sonda O2 posterior</string>
     <string name="backup_title">Respaldo</string>
-    <string name="backup_help">Guarda tu inicio, tu apariencia y tus ajustes en un archivo, para recuperarlos después o pasarlos a otra pantalla. No lleva los mapas ni los autos descargados, ni el enlace con tu celular.</string>
+    <string name="backup_help">Guarda tu inicio, tu apariencia y tus ajustes en un archivo, para recuperarlos después o pasarlos a otra pantalla. No lleva tus viajes ni el historial de llantas, lo descargado (mapas, autos, idiomas) ni el enlace con tu celular.</string>
     <string name="backup_save">Guardar respaldo</string>
     <string name="backup_restore">Restaurar</string>
     <string name="backup_restore_question">¿Restaurar este respaldo?</string>
     <string name="backup_restore_message">Es del %1$s (SHT Car %2$s). Reemplaza tus ajustes de ahora y SHT Car se reinicia.</string>
     <string name="backup_not_valid">Ese archivo no es un respaldo de SHT Car.</string>
+    <string name="backup_unreadable">No se pudo leer el archivo o no hay espacio.</string>
     <string name="backup_newer">Ese respaldo es de una versión más nueva. Actualiza SHT Car primero.</string>
     <string name="backup_local_note">Quedó en la carpeta de SHT Car, que se borra si desinstalas la app. Si vas a reinstalar, cópialo antes a una USB.</string>
+    <string name="backup_local_note_closed">Quedó en la carpeta de SHT Car, que se borra si desinstalas la app.</string>
+    <string name="backup_save_memory">¿No se abrió? Guardar en la memoria</string>
+    <string name="backup_no_picker">Si no se abrió nada, esta pantalla no tiene con qué elegir archivos: solo puedes restaurar los respaldos que salen aquí con su fecha.</string>
     <string name="backup_privacy">El archivo no va cifrado y lleva tus lugares guardados (casa, trabajo, recientes). Guárdalo donde solo tú lo veas.</string>
     <string name="sensor_distance_cleared">Distancia desde que se borraron los códigos</string>
     <string name="service_distance">Servicio por kilometraje</string>
@@ -1151,4 +1188,33 @@
     <string name="service_distance_since">Recorrido desde el último servicio</string>
     <string name="service_distance_due">Toca el servicio (kilometraje)</string>
     <string name="service_distance_done_question">¿Marcar el servicio como hecho? El recorrido para el siguiente empieza de nuevo.</string>
+    <string name="own_title">Datos propios</string>
+    <string name="own_help">Para quien conoce el código de un dato que su auto da y LiteDash no trae. Solo se mandan preguntas de lectura; «Probar» enseña lo que contesta el auto.</string>
+    <string name="own_add">Agregar dato</string>
+    <string name="own_name">Nombre</string>
+    <string name="own_command">Código (ej. 22F40D)</string>
+    <string name="own_formula">Fórmula (ej. A-40)</string>
+    <string name="own_unit">Unidad</string>
+    <string name="own_test">Probar</string>
+    <string name="own_bad_command">Ese código no se puede mandar: solo lecturas (empiezan con 01, 09, 21 o 22).</string>
+    <string name="own_bad_formula">No se entiende la fórmula. Usa A, B, C… para los bytes de la respuesta.</string>
+    <string name="own_testing">Preguntando al auto…</string>
+    <string name="own_result">%1$s · %2$s</string>
+    <string name="own_no_value">El auto contestó, pero la fórmula no da un número: %1$s</string>
+    <string name="own_rejected">El auto dijo que no a ese código (%1$s)</string>
+    <string name="own_silent">El auto no contestó (%1$s)</string>
+    <string name="own_unavailable">No se pudo preguntar: revisa que el escáner siga conectado.</string>
+    <string name="own_remove_question">¿Quitar «%1$s»?</string>
+    <string name="own_import">Importar de Torque</string>
+    <string name="own_import_pick">Toca los que quieras guardar. Lugares libres: %1$d</string>
+    <string name="own_import_none">Ningún dato de esa lista se puede usar aquí.</string>
+    <string name="own_import_not_list">Ese archivo no es una lista de Torque.</string>
+    <string name="own_import_too_big">Esa lista es demasiado grande.</string>
+    <string name="own_import_unreadable">No se pudo leer el archivo.</string>
+    <string name="own_import_no_picker">Si no se abrió nada, esta pantalla no tiene con qué elegir archivos.</string>
+    <plurals name="own_import_skipped">
+        <item quantity="one">%d no es compatible</item>
+        <item quantity="many">%d no son compatibles</item>
+        <item quantity="other">%d no son compatibles</item>
+    </plurals>
 </resources>

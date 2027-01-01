@@ -17,6 +17,9 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.Locale
@@ -80,6 +83,19 @@ fun Forecast.isNear(lat: Double, lon: Double): Boolean {
     return dx * dx + dy * dy <= NEARBY_KM * NEARBY_KM
 }
 
+/**
+ * El último pronóstico ([saved]) y dónde está el auto ([lat]/[lon]; null = aún no se sabe). Lejos de donde se pidió no
+ * se enseña, pero se conserva: sin internet, al regresar cerca se vuelve a ver (#141).
+ */
+internal data class WeatherMemory(val saved: Forecast?, val lat: Double? = null, val lon: Double? = null) {
+    val shown: Forecast? get() = saved?.takeIf { lat == null || lon == null || it.isNear(lat, lon) }
+
+    fun movedTo(lat: Double, lon: Double) = copy(lat = lat, lon = lon)
+}
+
+/** Si [e] es no tener internet; un error del servidor o de la conexión segura, no. */
+internal fun isOffline(e: IOException) = e is UnknownHostException || e is SocketException || e is SocketTimeoutException
+
 /** "aaaa-mm-ddThh:mm" en la hora local del lugar ([offsetSeconds] de UTC, como lo da Open-Meteo) a ms. */
 fun localTimeToMillis(text: String, offsetSeconds: Int): Long = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
     clear()
@@ -102,7 +118,7 @@ fun Forecast.at(now: Long, today: Day, fahrenheit: Boolean): Weather? {
     val todays = days.firstOrNull { it.date == date }?.inUnits()
     if (!current && hour == null && todays == null) return null
     // Las fechas "aaaa-mm-dd" se ordenan igual como texto.
-    val next = days.filter { it.date > date }.take(3).map { it.inUnits() }
+    val next = days.filter { it.date > date }.take(FORECAST_DAYS - 1).map { it.inUnits() }
     return when {
         current -> Weather(shown(temperature), code, day, todays, next)
         hour != null -> Weather(shown(hour.temperature), hour.code, hour.day, todays, next)
@@ -127,6 +143,9 @@ fun nextMidnight(now: Long): Long = GregorianCalendar().apply {
     set(Calendar.MILLISECOND, 0)
     add(Calendar.DAY_OF_MONTH, 1)
 }.timeInMillis
+
+/** Hoy y los seis días que siguen: la semana. El widget enseña los que le quepan. */
+internal const val FORECAST_DAYS = 7
 
 /**
  * La respuesta de Open-Meteo ya leída, bajada a [fetchedAt]. Las horas se toman seguidas mientras traigan dato (una sin
@@ -201,17 +220,20 @@ fun skyOf(code: Int) = when (code) {
 class WeatherRepository(private val context: Context, private val prefs: Preferences) {
     private val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 
-    // Lo guardado (≈ 96 horas en JSON) se lee la primera vez que alguien lo pide: con el clima apagado, nunca. El estado
+    // Lo guardado (≈ 168 horas en JSON) se lee la primera vez que alguien lo pide: con el clima apagado, nunca. El estado
     // nace aquí (no dentro de un lazy que se abre en plena composición, cuya instantánea podría no aplicarse); lo
     // perezoso es solo la lectura del disco.
-    private val saved = mutableStateOf<Lazy<Forecast?>>(lazy(::read))
+    private var memory by mutableStateOf<Lazy<WeatherMemory>>(lazy { WeatherMemory(read()) })
 
-    /** Lo último que llegó de Open-Meteo, en °C con decimales (puede ser viejo: se ve con [weatherAt]). */
-    var forecast: Forecast?
-        get() = saved.value.value
-        private set(value) {
-            saved.value = lazyOf(value)
-        }
+    /**
+     * Lo último que llegó de Open-Meteo, en °C con decimales (puede ser viejo: se ve con [weatherAt]); null si no hay o
+     * si es de un lugar lejos de donde estás.
+     */
+    val forecast: Forecast? get() = memory.value.shown
+
+    /** La última vez no se pudo traer por no tener internet. */
+    var offline by mutableStateOf(false)
+        private set
 
     /** La última falla al traerlo (para el reporte técnico); null si la última vez salió bien. */
     private var failure: String? = null
@@ -253,30 +275,35 @@ class WeatherRepository(private val context: Context, private val prefs: Prefere
         val place = location(known)
         if (place == null) {
             failure = "sin ubicación"
+            offline = false
             return false
         }
         // El tema y el brillo por el sol usan la misma posición (#133: sin última conocida del sistema).
         Daylight.keep(prefs, place)
-        // Lo guardado es de otro lugar: no se muestra (se queda en disco hasta que llegue el de aquí).
-        if (last != null && !last.isNear(place.latitude, place.longitude)) forecast = null
+        // Si lo guardado es de otro lugar, deja de mostrarse (se conserva hasta que llegue el de aquí).
+        memory = lazyOf(memory.value.movedTo(place.latitude, place.longitude))
         val fresh = try {
             fetch(place.latitude, place.longitude)
         } catch (e: IOException) {
             failure = "red: ${e.message}" // también un 4xx ("HTTP 404")
+            offline = isOffline(e)
             return false
         } catch (e: JSONException) {
             failure = "respuesta: ${e.message}" // también un formato inesperado (ver [parse])
+            offline = false
             return false
         }
         failure = null
-        forecast = fresh
+        offline = false
+        memory = lazyOf(memory.value.copy(saved = fresh))
         withContext(Dispatchers.IO) { store.edit(commit = true) { putString(KEY, fresh.toJson().toString()) } }
         return true
     }
 
     /** Para el reporte técnico: si está prendido, de cuándo es lo guardado y la última falla. */
     fun describe(now: Long = System.currentTimeMillis()): String =
-        "Clima: " + (if (!enabled) "apagado" else if (!active) "sin permiso" else forecast?.let { "de hace ${(now - it.fetchedAt) / 60_000} min" } ?: "sin datos") +
+        "Clima: " + (if (!enabled) "apagado" else if (!active) "sin permiso" else forecast?.let { "de hace ${(now - it.fetchedAt) / 60_000} min" }
+            ?: if (memory.value.saved != null) "lo guardado es de otro lugar" else "sin datos") +
             (failure?.let { " · falló $it" } ?: "")
 
     /**
@@ -301,7 +328,7 @@ class WeatherRepository(private val context: Context, private val prefs: Prefere
         val url = "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f".format(Locale.US, lat, lon) +
             "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min" +
             "&hourly=temperature_2m,weather_code,is_day" +
-            "&timezone=auto&forecast_days=4"
+            "&timezone=auto&forecast_days=$FORECAST_DAYS"
         // Https.get revisa el código (un 5xx se reintenta solo) y aquí se cierra la conexión al terminar.
         val connection = Https.get(context, url)
         val json = try {

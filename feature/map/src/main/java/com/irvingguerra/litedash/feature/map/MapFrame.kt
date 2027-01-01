@@ -77,6 +77,9 @@ private const val LOD_MIN_ZOOM = 12
 /** Hasta cuántos zooms menos se busca una tesela de respaldo (al centrar se cruzan varios niveles de corrido). */
 internal const val FALLBACK_LEVELS = 5
 
+/** Lo más lejano que se dibuja una tesela: tantos zooms abajo del mapa ([detailDrop]). */
+internal const val MAX_DROP = 2
+
 /**
  * Lo que necesita un mapa para dibujarse, armado una vez y reusado cuadro a cuadro: la proyección, las teselas, la
  * matriz, los nombres, el desvanecido y la flecha. Solo se rehace lo que cambió (moverte, el zoom o la escala, el
@@ -524,6 +527,8 @@ internal class MapFrame : ScreenPoint {
         if (routeWide > 0f) {
             laneLayout?.let { addLaneSeg(seg, it.pack(lanePoint), x0, y0, x1, y1) }
             if (lanesOnly) return true
+            // La franja es una figura: con carriles se recorta otra vez, sin el margen de ellos (medía más de 4096 px).
+            if (laneLayout != null && !clipRibbon(projection.values, width, height, routeWide, x0, y0, x1, y1, seg)) return true
             if (seg[0] != ribbonX || seg[1] != ribbonY) ribbonLine.moveTo(seg[0], seg[1])
             ribbonLine.lineTo(seg[2], seg[3])
             ribbonX = seg[2]
@@ -714,7 +719,7 @@ internal class MapFrame : ScreenPoint {
             // A escala real la ruta va acostada como una calle más: una franja azul lisa, como Tesla.
             if (routeWide > 0f && !ribbonX.isNaN()) {
                 routePaint.style = android.graphics.Paint.Style.FILL
-                routePaint.color = store.source.trace ?: ROUTE_ARGB
+                routePaint.color = ROUTE_ARGB
                 canvas.nativeCanvas.drawPath(ribbon, routePaint)
             }
             // Los carriles, pintados en el plano (con la perspectiva del mapa): rayas punteadas y orillas lisas.
@@ -746,7 +751,7 @@ internal class MapFrame : ScreenPoint {
             val u = unit * river
             drawRoute(canvas, routeBehind, RIVER_DONE, 6 * u)
             drawRoute(canvas, routeAhead, line and 0x00FFFFFF or (0x40 shl 24), 15 * u)
-            drawRoute(canvas, routeAhead, if (dark) RIVER_NIGHT_EDGE else RIVER_DAY_EDGE, 10 * u)
+            drawRoute(canvas, routeAhead, store.source.traceEdge ?: if (dark) RIVER_NIGHT_EDGE else RIVER_DAY_EDGE, 10 * u)
             drawRoute(canvas, routeAhead, line, 7 * u)
             if (!flowLine.isEmpty) {
                 val step = (flow.coerceIn(0f, 1f) * FLOW_STEPS).toInt() % FLOW_STEPS
@@ -1230,7 +1235,7 @@ internal class TilePlan {
         if (z.size < candidates) grow(candidates)
         // Lo lejano (menos zoom) primero: lo cercano se dibuja encima y tapa las orillas.
         count = 0
-        for (drop in 2 downTo 0) {
+        for (drop in MAX_DROP downTo 0) {
             val dz = zoom - drop
             for (i in 0 until candidates) {
                 if (cz[i] != dz) continue
@@ -1283,9 +1288,11 @@ private fun DrawScope.drawTiles(store: TileStore, plan: TilePlan) {
         val x = plan.x[i]
         val y = plan.y[i]
         // Mientras llega (al cambiar de zoom no se ve vacío): su pedazo de la tesela más cercana de un zoom menor…
-        val up = parentFallback(z, x, y) { store.tile(it) != null }
+        val drop = keyDrop(plan.key(i))
+        val up = parentFallback(z, x, y, drop) { store.tile(it) != null }
         if (up > 0) {
-            val parent = store.tile(tileKey(z - up, x shr up, y shr up)) ?: continue
+            val far = if (drop + up <= MAX_DROP) store.tile(tileKey(z - up, x shr up, y shr up, drop + up)) else null
+            val parent = far ?: store.tile(tileKey(z - up, x shr up, y shr up)) ?: continue
             val part = parent.width shr up
             if (part >= 1) {
                 val mask = (1 shl up) - 1
@@ -1314,10 +1321,14 @@ private fun DrawScope.drawTiles(store: TileStore, plan: TilePlan) {
 
 /**
  * Cuántos zooms arriba está la tesela de respaldo más cercana de ([z], [x], [y]) que ya está ([has]), hasta
- * [FALLBACK_LEVELS] (y no más arriba del zoom 0); 0 = ninguna.
+ * [FALLBACK_LEVELS] (y no más arriba del zoom 0); 0 = ninguna. En cada zoom vale primero la versión lejana del mismo
+ * mapa ([drop] = la lejanía de la que falta): inclinado, al avanzar es la que ya estaba dibujada en ese lugar.
  */
-internal inline fun parentFallback(z: Int, x: Int, y: Int, has: (Long) -> Boolean): Int {
-    for (up in 1..minOf(FALLBACK_LEVELS, z)) if (has(tileKey(z - up, x shr up, y shr up))) return up
+internal inline fun parentFallback(z: Int, x: Int, y: Int, drop: Int = 0, has: (Long) -> Boolean): Int {
+    for (up in 1..minOf(FALLBACK_LEVELS, z)) {
+        if (drop + up <= MAX_DROP && has(tileKey(z - up, x shr up, y shr up, drop + up))) return up
+        if (has(tileKey(z - up, x shr up, y shr up))) return up
+    }
     return 0
 }
 
@@ -1451,6 +1462,11 @@ internal fun clipToView(
     out[3] = if (t1 == 1f) y1 else y0 + (y1 - y0) * t1
     return true
 }
+
+/** El tramo de la franja azul ([wide] px de ancho) recortado a la vista: solo su grosor de más, haya o no carriles. */
+internal fun clipRibbon(
+    m: FloatArray, width: Float, height: Float, wide: Float, x0: Float, y0: Float, x1: Float, y1: Float, out: FloatArray,
+): Boolean = clipToView(m, width, height, wide, x0, y0, x1, y1, out)
 
 /** El globito de las calles que cruzas: grafito casi opaco (se lee igual de día y de noche). */
 private const val CROSS_FILL = 0xE61A1D22.toInt()

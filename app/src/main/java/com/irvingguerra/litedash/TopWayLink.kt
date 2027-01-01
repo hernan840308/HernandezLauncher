@@ -40,6 +40,15 @@ internal class TopWayLink(private val tag: String, private val looper: Looper, p
         failure?.let { "no abre: ${it.cause?.message ?: it.message ?: it.javaClass.simpleName}" }
     }
 
+    /** Una orden al MCU, en el hilo de [looper]; sin enlace abierto no hace nada. */
+    fun write(code: Int, first: Int, second: Int) {
+        val u = util ?: return
+        runCatching {
+            u.javaClass.getMethod("write", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+                .invoke(u, code, first, second)
+        }
+    }
+
     /** Se suelta en orden (quitar el handler, stop, close): si no, cada vez se acumula otro enlace. */
     fun close() {
         val u = util ?: return
@@ -55,6 +64,8 @@ internal class TopWayLink(private val tag: String, private val looper: Looper, p
     companion object {
         private const val CLASS = "android.tw.john.TWUtil"
         const val LIGHTS = 0x204
+        /** El volumen del MCU: lo avisa al cambiar y al preguntarle ([topWayVolume]); se pone desde [TopWayVolume]. */
+        const val VOLUME = 0x203
         private const val ASK = 0xFF
 
         /** Se abren de uno en uno: comparten la marca de «abriendo». */

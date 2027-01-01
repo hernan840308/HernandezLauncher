@@ -365,7 +365,7 @@ private suspend fun reportInfo(context: Context, d: Dependencies): String {
     // El escáner solo si ya existe (abrir el Taller lo crea); si no, no se conecta nada por el reporte.
     val obdLine = d.obdIfCreated()?.describe() ?: "OBD: sin abrir en esta sesión"
     val extras = reportExtras(d)
-    val pro = d.pro.isPro
+    val pro = d.pro.describe()
     val lights = d.prefs.lightsKey?.let { "$it (prendidas = ${d.prefs.lightsOnValue})" }
     val theme = d.prefs.theme
     val night = d.prefs.nightSource
@@ -374,13 +374,15 @@ private suspend fun reportInfo(context: Context, d: Dependencies): String {
     val music = d.music
     val voice = d.prefs.voiceGuide
     val widgetsLater = HostWidgets.describeLater(d)
+    val wantsSpot = d.phoneIfCreated()?.wantsSpot == true
+    val permitted = d.trip.permitted
     return withContext(Dispatchers.IO) {
         // La música pregunta al PackageManager y a las sesiones: fuera del hilo principal. Su estado lo tocan los
         // avisos que llegan ahí; si cambia justo mientras se lee, el reporte va sin esa parte.
         val musicInfo = runCatching { musicInfoLater() }.getOrElse { "Música: no se pudo leer (${it.javaClass.simpleName})" }
         val silent = runCatching { music.silentSources() }.getOrDefault(emptyList())
         // Los mapas revisan su caché en disco: aquí, en IO (lo demás de sus listas son valores ya armados).
-        val obdInfo = obdLine + "\n" + extras(MapPacks.describe())
+        val obdInfo = listOfNotNull(obdLine, extras(MapPacks.describe()), spotInfo(context, wantsSpot, permitted)).joinToString("\n")
         systemInfo(context, pro, layout, lightsReport(context, lights, theme, night), musicInfo + "\n" + obdInfo + "\n" + voiceInfo(context, voice) + "\n" + runCatching { widgetsLater() }.getOrElse { "Widgets de otras apps: no se pudo leer (${it.javaClass.simpleName})" }, silent)
     }
 }
@@ -440,8 +442,47 @@ private fun volumeInfo(context: Context): String = runCatching {
     "Volumen: música ${audio.getStreamVolume(AudioManager.STREAM_MUSIC)}/${audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}, fijo=${if (audio.isVolumeFixed) "sí" else "no"}"
 }.getOrDefault("Volumen: ?")
 
-/** Datos técnicos de la pantalla para los reportes (equipo, Android, pantalla, acomodo [layout], luces y noche [lights], ubicación y si tiene Pro) más [details] (música, OBD, extras y voz) y las apps [silent]. */
-private fun systemInfo(context: Context, pro: Boolean, layout: String, lights: String, details: String, silent: List<String>): String {
+/**
+ * Los ajustes del sistema que hablan del volumen o del chip de la pantalla, tal cual: en varias familias el volumen que se
+ * oye lo lleva el chip y lo anota ahí (NWD: `mcu_system_volume`). Solo lectura; cientos de filas: fuera del hilo principal.
+ */
+private fun volumeSettings(context: Context): String? {
+    val found = snapshotSettings(context).filterKeys(::speaksOfVolume)
+    if (found.isEmpty()) return null
+    return "Ajustes de volumen: " + found.entries.take(VOLUME_SETTINGS_MAX).joinToString(", ") { "${it.key}=${it.value.take(VOLUME_VALUE_MAX)}" } +
+        if (found.size > VOLUME_SETTINGS_MAX) " … ${found.size - VOLUME_SETTINGS_MAX} más" else ""
+}
+
+private const val VOLUME_SETTINGS_MAX = 40
+private const val VOLUME_VALUE_MAX = 16
+
+/**
+ * ¿El nombre de un ajuste ("tabla/nombre") habla del volumen o del chip? Los de Android no (sus `volume_music_speaker`…
+ * repiten lo que ya dice el renglón de arriba), ni los tonos (`notification_sound`) ni las llamadas por datos (`volte_…`), ni lo que
+ * parezca un número de serie o un identificador (`mcu_serial`, `mcu_sn`, `mcuId`): el reporte no lo necesita.
+ */
+internal fun speaksOfVolume(key: String): Boolean {
+    val name = key.substringAfter('/').lowercase()
+    if ("volte" in name || ANDROID_VOLUMES.any(name::startsWith)) return false
+    return ("vol" in name || "mcu" in name || "mute" in name) && !identifies(key.substringAfter('/'))
+}
+
+/** ¿El nombre de un ajuste suena a número de serie o identificador? Por palabras: `mcu_volume_idle` no lo es. */
+private fun identifies(name: String): Boolean {
+    val lower = name.lowercase()
+    return "serial" in lower || "uuid" in lower || name.split(NAME_WORDS).any { it.lowercase() == "sn" || it.lowercase() == "id" }
+}
+
+/** Dónde se parte un nombre en palabras: los signos y cada mayúscula tras una minúscula o un número (`mcuId`). */
+private val NAME_WORDS = Regex("[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])")
+
+private val ANDROID_VOLUMES = listOf(
+    "volume_music", "volume_ring", "volume_system", "volume_voice", "volume_alarm", "volume_notification", "volume_bluetooth_sco",
+    "volume_accessibility", "volume_assistant", "volume_master", "volume_dtmf", "volume_tts",
+)
+
+/** Datos técnicos de la pantalla para los reportes (equipo, Android, pantalla, acomodo [layout], luces y noche [lights], ubicación y de dónde viene su Pro [pro]) más [details] (música, OBD, extras y voz) y las apps [silent]. */
+private fun systemInfo(context: Context, pro: String, layout: String, lights: String, details: String, silent: List<String>): String {
     val m = context.resources.displayMetrics
     return buildString {
         appendLine("LiteDash ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ${BuildConfig.CHANNEL}")
@@ -453,15 +494,19 @@ private fun systemInfo(context: Context, pro: Boolean, layout: String, lights: S
         appendLine(layout)
         appendLine(BootLaunch.describe(context))
         appendLine(AppHealth.describe(context))
+        Backup.describe(context)?.let(::appendLine)
         appendLine("CPU: ${Build.SUPPORTED_ABIS.joinToString()}")
         appendLine("Pantalla dividida: ${if (SplitScreen.supported()) "sí" else "no"}")
         appendLine(FreeformSupport.describe(context))
         AppWindow.describe()?.let(::appendLine)
         appendLine(CameraProbe.describe(context))
+        CameraLiveLog.describe()?.let(::appendLine)
         appendLine(volumeInfo(context))
         appendLine(SystemVolume.describe())
+        TopWayVolume.describe()?.let(::appendLine)
+        volumeSettings(context)?.let(::appendLine)
         BeepTrace.describe()?.let(::appendLine)
-        appendLine("Código de desarrollador: ${if (pro) "sí" else "no"}")
+        appendLine(pro)
         appendLine(lights)
         appendLine(locationInfo(context))
         appendLine(storageReport(context))

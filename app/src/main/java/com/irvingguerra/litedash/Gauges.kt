@@ -1,12 +1,12 @@
 package com.irvingguerra.litedash
 
-import com.irvingguerra.litedash.core.ui.DesignShow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import com.irvingguerra.litedash.core.ui.DesignShow
 import com.irvingguerra.litedash.core.ui.Icons
 import com.irvingguerra.litedash.core.vehicle.Signal
 import com.irvingguerra.litedash.core.vehicle.watch
@@ -16,6 +16,7 @@ import com.irvingguerra.litedash.feature.obd.HOT_COOLANT_C
 import com.irvingguerra.litedash.feature.obd.ObdRepository
 import com.irvingguerra.litedash.feature.obd.ObdState
 import com.irvingguerra.litedash.feature.obd.RESTING_MIN_V
+import com.irvingguerra.litedash.feature.obd.ownSignalName
 import java.util.Locale
 
 /**
@@ -38,9 +39,9 @@ fun SpeedometerTile(d: Dependencies, look: GaugeLook) {
     }
     // Sin OBD, el GPS publica la velocidad en el bus mientras la pieza se ve.
     if (!obdOn) KeepTripRunning(d.trip)
-    val kmh = d.bus.watch(Signal.SPEED)
+    val kmh = shownKmh(watchShownSpeed(d), d.prefs.speedCorrection)
     val miles = d.prefs.units.miles
-    SpeedGaugeCard((kmh ?: 0f).toMiles(miles), miles, speedTag(d), look, d.prefs.carColor, rememberSpeedFront(d, look))
+    SpeedGaugeCard((kmh ?: 0f).toMiles(miles), miles, speedTag(d), look, d.prefs.carColor, rememberSpeedFront(d, look), silent = d.trip.speedSilent && kmh == null)
 }
 
 /**
@@ -69,7 +70,7 @@ fun speedTag(d: Dependencies) = d.bus.source(Signal.SPEED)?.name.orEmpty()
  * usan la pieza y la vista previa de Personalizar medidor. [front]: ver [rememberSpeedFront].
  */
 @Composable
-fun SpeedGaugeCard(speed: Float, miles: Boolean, tag: String, look: GaugeLook, carColor: Color, front: (@Composable (Modifier) -> Unit)? = null) {
+fun SpeedGaugeCard(speed: Float, miles: Boolean, tag: String, look: GaugeLook, carColor: Color, front: (@Composable (Modifier) -> Unit)? = null, silent: Boolean = false) {
     val max = look.speedMax(miles).toFloat()
     // Marcas cada 20 km/h (10 mph); con 240 o más, cada 40 (20 mph) para que no se amontonen.
     val ticks = ticksFor(max, miles)
@@ -77,7 +78,7 @@ fun SpeedGaugeCard(speed: Float, miles: Boolean, tag: String, look: GaugeLook, c
     // Los números de las marcas, con los dígitos del idioma: una vez por tope, no en cada cuadro.
     val labels = remember(max, ticks, locale) { List(ticks + 1) { i -> String.format(locale, "%d", (max * i / ticks).toInt()) } }
     GaugeCard(
-        number = String.format(locale, "%.0f", speed),
+        number = if (silent) NO_SPEED else String.format(locale, "%.0f", speed),
         unit = speedUnit(miles),
         tag = tag,
         fraction = speed / max,
@@ -125,6 +126,10 @@ class GaugeSpec(
     /** Un arco en la unidad que se ve ([ShownScale]); null = el de [min] a [max]. */
     val scale: ((UnitChoice) -> ShownScale)? = null,
 ) {
+    /** El valor (unidad del bus) que llena [part] del arco (0–1): para las muestras. */
+    fun sample(part: Float, units: UnitChoice): Float =
+        scale?.invoke(units)?.let { it.toBus(it.max * part) } ?: (min + (maxFor(units) - min) * part)
+
     /** Hasta dónde llega el arco (unidad del bus) con estas unidades. */
     fun maxFor(units: UnitChoice) = imperial?.takeIf { units.miles }?.max ?: max
 
@@ -151,14 +156,14 @@ class GaugeSpec(
 /** El rango en millas de un medidor: hasta [max] (unidad del bus) en [ticks] marcas. */
 class ImperialScale(val max: Float, val ticks: Int)
 
-/** El arco cuando lo que se ve no crece igual que el valor del bus (l/100 km) o pide números redondos propios: 0 a [max] ya en la unidad que se ve. */
-class ShownScale(val max: Float, val ticks: Int)
+/** El arco cuando lo que se ve no crece igual que el valor del bus (l/100 km) o pide números redondos propios: 0 a [max] ya en la unidad que se ve; [toBus] la regresa a la del bus. */
+class ShownScale(val max: Float, val ticks: Int, val toBus: (Float) -> Float = { it })
 
 /** El arco del consumo en cada unidad. */
 private fun economyScale(units: UnitChoice) = when (units.shownEconomy) {
-    FuelEconomy.KM_PER_GAL -> ShownScale(120f, 6)
-    FuelEconomy.L_PER_100KM -> ShownScale(30f, 6)
-    FuelEconomy.MPG -> ShownScale(70f, 7)
+    FuelEconomy.KM_PER_GAL -> ShownScale(120f, 6) { it * GAL_PER_L }
+    FuelEconomy.L_PER_100KM -> ShownScale(30f, 6) { 100f / it }
+    FuelEconomy.MPG -> ShownScale(70f, 7) { it / MPG_PER_KML }
     else -> ShownScale(30f, 6)
 }
 
@@ -201,6 +206,12 @@ val GaugeSpecs = listOf(
         Signal.TRIP_CONSUMPTION, R.string.gauge_trip_consumption, R.string.gauge_trip_consumption_tag, Icons.drop, ticks = 6,
         shown = ::economyShown, unit = ::economyUnit, decimals = 1,
         min = 0f, max = 30f, scale = ::economyScale,
+    ),
+    // Lo que alcanza la gasolina que queda: 0–800 km de 100 en 100 (0–500 mi).
+    GaugeSpec(
+        Signal.RANGE, R.string.gauge_range, R.string.gauge_range_tag, Icons.fuel, ticks = 8,
+        shown = { v, u -> v.toMiles(u.miles) }, unit = { if (it.miles) R.string.unit_mi else R.string.unit_km }, decimals = 0,
+        min = 0f, max = 800f, warning = { it <= RANGE_LOW_KM }, imperial = ImperialScale(500f * KM_PER_MILE, 5),
     ),
     GaugeSpec(
         Signal.BOOST, R.string.gauge_boost, R.string.gauge_boost_tag, Icons.turbo, ticks = 8,
@@ -249,7 +260,15 @@ val GaugeSpecs = listOf(
 fun gaugeOf(signal: String) = GaugeSpecs.firstOrNull { it.signal == signal }
 
 /** ¿Este auto da lo que hace falta para el medidor? El consumo del viaje sale de lo mismo que el instantáneo. */
-fun ObdRepository.canShow(signal: String) = canRead(if (signal == Signal.TRIP_CONSUMPTION) Signal.CONSUMPTION else signal)
+fun ObdRepository.canShow(signal: String) = when (signal) {
+    Signal.TRIP_CONSUMPTION -> canRead(Signal.CONSUMPTION)
+    // La autonomía sale del nivel del tanque y del consumo: sin alguno de los dos no hay con qué.
+    Signal.RANGE -> canRead(Signal.FUEL) && canRead(Signal.CONSUMPTION)
+    else -> canRead(signal)
+}
+
+/** Con esto o menos de autonomía, el medidor avisa (como la gasolina al 12 %). */
+private const val RANGE_LOW_KM = 50f
 
 /**
  * Pieza "Medidor": un dato del auto por OBD (el que guarda [signal]). Vacía invita a
@@ -257,14 +276,16 @@ fun ObdRepository.canShow(signal: String) = canRead(if (signal == Signal.TRIP_CO
  */
 @Composable
 fun GaugeTile(d: Dependencies, signal: String, look: GaugeLook, onPick: () -> Unit, onWorkshop: () -> Unit) {
+    ownSignalName(signal)?.let { return OwnGaugeTile(d, signal, it, look, onPick, onWorkshop) }
     val spec = gaugeOf(signal)
         ?: return ShortcutTile(Icons.plus, stringResource(R.string.tile_gauge), stringResource(R.string.gauge_pick), onPick)
     // Con un adaptador ya guardado, se reconecta solo (sin abrir el Taller).
     val obd = rememberObd(d)
     DesignShow.level?.let { show ->
         // Hasta donde no pinte una alerta falsa (el refrigerante «caliente», por ejemplo).
-        val top = listOf(0.75f, 0.6f, 0.45f, 0.3f).map { spec.min + (spec.max - spec.min) * it }.firstOrNull { !spec.warning(it) } ?: spec.min
-        return SpecGaugeCard(spec, spec.min + (top - spec.min) * show, d.prefs.units, look, d.prefs.carColor, onClick = onPick)
+        val units = d.prefs.units
+        val top = listOf(0.75f, 0.6f, 0.45f, 0.3f).firstOrNull { !spec.warning(spec.sample(it, units)) } ?: 0f
+        return SpecGaugeCard(spec, spec.sample(top * show, units), units, look, d.prefs.carColor, onClick = onPick)
     }
     // Sin adaptador (o sin ese dato) se ve igual, vacío y con "—", y una nota corta: no un texto largo.
     if (obd?.state != ObdState.ON) {
@@ -272,17 +293,24 @@ fun GaugeTile(d: Dependencies, signal: String, look: GaugeLook, onPick: () -> Un
         return SpecGaugeCard(spec, null, d.prefs.units, look, d.prefs.carColor, onClick = onWorkshop, note = note)
     }
     if (!obd.canShow(spec.signal)) return SpecGaugeCard(spec, null, d.prefs.units, look, d.prefs.carColor, onClick = onPick, note = stringResource(R.string.gauge_no_data))
+    // La autonomía sin el tamaño del tanque: se dice qué falta, no un «—» mudo.
+    if (spec.signal == Signal.RANGE && rangeTank(d.prefs.fuelTankL) <= 0f) {
+        return SpecGaugeCard(spec, null, d.prefs.units, look, d.prefs.carColor, onClick = onWorkshop, note = stringResource(R.string.gauge_range_no_tank))
+    }
     val value = d.bus.watch(spec.signal)
     // Un toque cambia qué dato muestra.
-    SpecGaugeCard(spec, value, d.prefs.units, look, d.prefs.carColor, onClick = onPick)
+    SpecGaugeCard(spec, value, d.prefs.units, look, d.prefs.carColor, onClick = onPick, warns = spec.warns(obd))
 }
+
+/** ¿Este dato se pinta de advertencia? El voltaje que mide el adaptador, no. */
+internal fun GaugeSpec.warns(obd: ObdRepository?): Boolean = signal != Signal.VOLTAGE || obd?.voltageFromAdapter != true
 
 /**
  * La tarjeta de un medidor de [spec] con [value] en la unidad del bus (null = sin
  * lectura: "—"); la usan la pieza y la vista previa de Personalizar medidor.
  */
 @Composable
-fun SpecGaugeCard(spec: GaugeSpec, value: Float?, units: UnitChoice, look: GaugeLook, carColor: Color, onClick: (() -> Unit)? = null, note: String? = null) {
+fun SpecGaugeCard(spec: GaugeSpec, value: Float?, units: UnitChoice, look: GaugeLook, carColor: Color, onClick: (() -> Unit)? = null, note: String? = null, warns: Boolean = true) {
     val locale = currentLocale()
     val labels = remember(spec, units, locale) { List(spec.ticksFor(units) + 1) { spec.label(it, units, locale) } }
     GaugeCard(
@@ -296,7 +324,7 @@ fun SpecGaugeCard(spec: GaugeSpec, value: Float?, units: UnitChoice, look: Gauge
         carColor = carColor,
         labels = labels,
         redFrom = spec.redFrom(units),
-        warning = value != null && spec.warning(value),
+        warning = warns && value != null && spec.warning(value),
         onClick = onClick,
         title = stringResource(spec.name),
         // Los dos consumos se ven iguales: sin la etiqueta no sabrías cuál es cuál.
@@ -305,7 +333,7 @@ fun SpecGaugeCard(spec: GaugeSpec, value: Float?, units: UnitChoice, look: Gauge
 }
 
 /** Medidores que siempre dicen su etiqueta, aunque sea junto a la unidad. */
-internal val TAGGED_BESIDE = setOf(Signal.CONSUMPTION, Signal.TRIP_CONSUMPTION)
+internal val TAGGED_BESIDE = setOf(Signal.CONSUMPTION, Signal.TRIP_CONSUMPTION, Signal.RANGE)
 
 /** El número como se lee en la tarjeta (sin unidad). */
 fun gaugeText(spec: GaugeSpec, value: Float, units: UnitChoice, locale: Locale): String =

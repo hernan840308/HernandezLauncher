@@ -8,6 +8,7 @@
     </plurals>
     <string name="map_location_off">ตำแหน่งของ Android ปิดอยู่: เปิดเพื่อให้แผนที่หาคุณเจอ</string>
     <string name="map_precise_missing">ไม่มีตำแหน่งที่แม่นยำ: ด้วยตำแหน่งโดยประมาณ แผนที่อาจหาคุณไม่เจอ</string>
+    <string name="map_no_signal">ไม่มีสัญญาณ GPS: ตรวจสอบเสาอากาศหรือย้ายไปที่โล่งแจ้ง</string>
     <string name="map_customize">ปรับแต่งแผนที่</string>
     <string name="map_orientation">การหมุน</string>
     <string name="map_north">อัตโนมัติ</string>
@@ -61,6 +62,14 @@
     <string name="map_tab_style">รูปแบบแผนที่</string>
     <string name="map_look_help">เปลี่ยนวิดเจ็ตแผนที่ทั้งหมดและแผนที่เต็มจอ (รวมถึงที่คุณเปลี่ยนแยกไว้)</string>
     <string name="map_pack_help">ทั้งจังหวัดแบบไม่ใช้อินเทอร์เน็ต ดาวน์โหลดครั้งเดียว อัปเดตปีละไม่กี่ครั้ง</string>
+    <string name="map_place">บันทึกแผนที่ไว้ที่</string>
+    <string name="map_place_internal">หน่วยความจำภายใน</string>
+    <string name="map_place_card">หน่วยความจำภายนอก</string>
+    <string name="map_place_free">%1$s · ว่าง %2$s</string>
+    <string name="map_place_moving">กำลังย้ายแผนที่ของคุณ… %1$d%%</string>
+    <string name="map_place_no_room">แผนที่ของคุณมีขนาดเกินพื้นที่ในหน่วยความจำนั้น</string>
+    <string name="map_place_failed">ย้ายไม่สำเร็จ แผนที่ของคุณยังอยู่ที่เดิม</string>
+    <string name="map_place_missing">ไม่ได้เชื่อมต่อหน่วยความจำที่เก็บแผนที่ของคุณ เชื่อมต่อ หรือแตะหน่วยความจำภายในเพื่อดาวน์โหลดไว้ที่นั่น</string>
     <string name="map_pack_no_index">เชื่อมต่ออินเทอร์เน็ตเพื่อดูแผนที่ที่มี</string>
     <string name="map_list_loading">กำลังดาวน์โหลดรายการแผนที่…</string>
     <string name="map_list_failed">ดาวน์โหลดรายการแผนที่ไม่ได้ ตรวจอินเทอร์เน็ต</string>
@@ -149,7 +158,7 @@
     <string name="route_to_off">สถานที่นี้อยู่ไกลจากถนน</string>
     <string name="route_no_path">ไม่พบเส้นทางถนนไปที่นั่น</string>
     <string name="route_too_big">เส้นทางนี้ยาวเกินไปสำหรับหน่วยความจำของหน้าจอนี้ ลองจุดหมายที่ใกล้กว่านี้</string>
-    <string name="route_two_states">สถานที่นี้อยู่ในจังหวัดอื่น หากไม่มีอินเทอร์เน็ต เส้นทางข้ามจังหวัดจะมาภายหลัง ระหว่างนี้เปิดในแอปแผนที่ของคุณ</string>
+    <string name="route_two_states">สถานที่นี้อยู่ในจังหวัดอื่น และไม่มีทางหลวงแบบออฟไลน์ไปถึงที่นั่น เชื่อมต่ออินเทอร์เน็ตหรือเปิดในแอปแผนที่ของคุณ</string>
     <string name="route_online_failed">สร้างเส้นทางออนไลน์ไม่ได้ ลองอีกครั้งหรือเปิดในแอปแผนที่ของคุณ</string>
     <string name="route_online_failed_named">สร้างเส้นทางออนไลน์ไม่ได้ ลองอีกครั้งหรือดาวน์โหลดแผนที่ %1$s</string>
     <string name="route_other_state_off">สถานที่นี้อยู่ใน %1$s เส้นทางต้องใช้แผนที่นั้นด้วย: ดาวน์โหลด หรือเปิดสถานที่ในแอปแผนที่ของคุณ</string>
@@ -157,9 +166,11 @@
     <string name="route_no_state_off">เส้นทางต้องใช้แผนที่จังหวัดหรือประเทศของคุณ ดาวน์โหลดครั้งเดียว (โซนใช้สำหรับดูแผนที่เท่านั้น)</string>
     <string name="route_no_state_named_off">คุณต้องมีแผนที่ %1$s สำหรับเส้นทาง ดาวน์โหลดครั้งเดียว (โซนใช้สำหรับดูแผนที่เท่านั้น)</string>
     <string name="route_no_map_off">เส้นทางต้องใช้แผนที่ที่ดาวน์โหลดไว้ และยังไม่มีแผนที่ของพื้นที่คุณ ดูแผนที่ที่มีและขอแผนที่ของคุณ หรือเปิดสถานที่ในแอปแผนที่ของคุณ</string>
-    <string name="route_two_states_off">สถานที่นี้อยู่ในจังหวัดอื่น เส้นทางข้ามจังหวัดจะมาภายหลัง ระหว่างนี้เปิดในแอปแผนที่ของคุณ</string>
+    <string name="route_two_states_off">สถานที่นี้อยู่ในจังหวัดอื่น และไม่มีทางหลวงแบบออฟไลน์ไปถึงที่นั่น เปิดในแอปแผนที่ของคุณ</string>
     <string name="guide_go">เริ่ม</string>
     <string name="guide_end">สิ้นสุด</string>
+    <string name="route_resume">ไปตามเส้นทางต่อไหม?</string>
+    <string name="route_resume_go">ไปต่อ</string>
     <string name="guide_overview">ดูเส้นทาง</string>
     <string name="guide_follow">ติดตามฉัน</string>
     <string name="guide_then">จากนั้น</string>
@@ -234,6 +245,7 @@
     <string name="speed_beep">ส่งเสียงเมื่อเกินกำหนด</string>
     <string name="speed_beep_help">ส่งเสียงหนึ่งครั้งเมื่อป้ายเป็นสีแดง และทุก 5 วินาทีหากคุณขับเร็วขึ้นอีก %1$s</string>
     <string name="speed_beep_test">ทดสอบเสียงบี๊บ</string>
+    <string name="speed_beep_test_help">ทดสอบขณะเปิดวิทยุอยู่</string>
     <string name="speed_beep_testing">กำลังทดสอบ…</string>
     <string name="speed_beep_failed">ไม่พบวิธีที่ได้ยินเสียง ไม่มีการเปลี่ยนแปลงใด ๆ โปรดส่งรายงานให้เรา</string>
     <string name="speed_beep_path">เสียงบี๊บเล่นผ่าน</string>

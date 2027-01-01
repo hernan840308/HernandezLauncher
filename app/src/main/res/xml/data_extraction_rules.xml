@@ -8,10 +8,15 @@
         <exclude domain="file" path="map_offline/" />
         <exclude domain="file" path="map_packs/" />
         <exclude domain="file" path="cars/" />
+        <exclude domain="file" path="pro-car/" />
+        <exclude domain="file" path="restore-undone.json" />
         <exclude domain="sharedpref" path="cars.xml" />
         <exclude domain="sharedpref" path="car_vault.xml" />
         <exclude domain="sharedpref" path="pro.xml" />
         <exclude domain="sharedpref" path="link.xml" />
+        <exclude domain="sharedpref" path="spot.xml" />
+        <exclude domain="sharedpref" path="route.xml" />
+        <exclude domain="sharedpref" path="car_bus.xml" />
         <exclude domain="sharedpref" path="host_widgets.xml" />
     </cloud-backup>
     <device-transfer>
@@ -21,10 +26,15 @@
         <exclude domain="file" path="map_offline/" />
         <exclude domain="file" path="map_packs/" />
         <exclude domain="file" path="cars/" />
+        <exclude domain="file" path="pro-car/" />
+        <exclude domain="file" path="restore-undone.json" />
         <exclude domain="sharedpref" path="cars.xml" />
         <exclude domain="sharedpref" path="car_vault.xml" />
         <exclude domain="sharedpref" path="pro.xml" />
         <exclude domain="sharedpref" path="link.xml" />
+        <exclude domain="sharedpref" path="spot.xml" />
+        <exclude domain="sharedpref" path="route.xml" />
+        <exclude domain="sharedpref" path="car_bus.xml" />
         <exclude domain="sharedpref" path="host_widgets.xml" />
     </device-transfer>
 </data-extraction-rules>

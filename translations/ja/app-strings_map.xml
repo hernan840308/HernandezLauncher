@@ -8,6 +8,7 @@
     </plurals>
     <string name="map_location_off">Android の位置情報がオフです。地図が現在地を見つけられるようにオンにしてください。</string>
     <string name="map_precise_missing">正確な位置情報がありません。おおよその位置情報では、地図が現在地を見つけられないことがあります。</string>
+    <string name="map_no_signal">GPS 信号がありません。アンテナを確認するか、空の開けた場所に移動してください。</string>
     <string name="map_customize">地図をカスタマイズ</string>
     <string name="map_orientation">向き</string>
     <string name="map_north">自動</string>
@@ -61,6 +62,14 @@
     <string name="map_tab_style">地図の見た目</string>
     <string name="map_look_help">すべての地図ウィジェットと全画面の地図を変更します（個別に変更したものも含む）。</string>
     <string name="map_pack_help">都道府県全体をオフラインで。1回のダウンロードで完了。年に数回更新されます。</string>
+    <string name="map_place">地図の保存先</string>
+    <string name="map_place_internal">内部ストレージ</string>
+    <string name="map_place_card">外部ストレージ</string>
+    <string name="map_place_free">%1$s · 空き %2$s</string>
+    <string name="map_place_moving">地図を移動中… %1$d%%</string>
+    <string name="map_place_no_room">そのストレージには地図が入りきりません。</string>
+    <string name="map_place_failed">移動できませんでした。地図は元の場所に残っています。</string>
+    <string name="map_place_missing">地図を保存したストレージが接続されていません。接続するか、内部ストレージをタップしてそこにダウンロードしてください。</string>
     <string name="map_pack_no_index">利用できる地図を見るにはインターネットに接続してください。</string>
     <string name="map_list_loading">地図リストをダウンロード中…</string>
     <string name="map_list_failed">地図リストをダウンロードできませんでした。インターネット接続を確認してください。</string>
@@ -149,7 +158,7 @@
     <string name="route_to_off">その場所は道路から離れています。</string>
     <string name="route_no_path">そこまで道路で行けるルートが見つかりませんでした。</string>
     <string name="route_too_big">この画面のメモリでは長すぎるルートです。もっと近い目的地でお試しください。</string>
-    <string name="route_two_states">その場所は別の都道府県にあります。インターネットなしでの都道府県をまたぐルートは今後対応予定です。それまでは地図アプリで開いてください。</string>
+    <string name="route_two_states">その場所は別の都道府県にあり、そこまでのオフラインの幹線道路がありません。インターネットに接続するか、地図アプリで開いてください。</string>
     <string name="route_online_failed">オンラインでルートを作れませんでした。もう一度試すか、地図アプリで開いてください。</string>
     <string name="route_online_failed_named">オンラインでルートを作れませんでした。もう一度試すか、%1$s の地図をダウンロードしてください。</string>
     <string name="route_other_state_off">その場所は %1$s にあります。ルートにはその地図も必要です。ダウンロードするか、地図アプリで開いてください。</string>
@@ -157,9 +166,11 @@
     <string name="route_no_state_off">ルートにはお住まいの都道府県または国の地図が必要です。一度ダウンロードしてください（ゾーンは地図を見るためだけのものです）。</string>
     <string name="route_no_state_named_off">ルートには %1$s の地図が必要です。一度ダウンロードしてください（ゾーンは地図を見るためだけのものです）。</string>
     <string name="route_no_map_off">ルートにはダウンロードした地図が必要ですが、この地域の地図はまだありません。利用できる地図を見てリクエストするか、地図アプリで開いてください。</string>
-    <string name="route_two_states_off">その場所は別の都道府県にあります。都道府県をまたぐルートは今後対応予定です。それまでは地図アプリで開いてください。</string>
+    <string name="route_two_states_off">その場所は別の都道府県にあり、そこまでのオフラインの幹線道路がありません。地図アプリで開いてください。</string>
     <string name="guide_go">開始</string>
     <string name="guide_end">終了</string>
+    <string name="route_resume">ルートを続けますか？</string>
+    <string name="route_resume_go">続ける</string>
     <string name="guide_overview">ルート全体</string>
     <string name="guide_follow">現在地を追従</string>
     <string name="guide_then">その後</string>
@@ -234,6 +245,7 @@
     <string name="speed_beep">超えたらビープ音</string>
     <string name="speed_beep_help">標識が赤くなったときに1回、そこからさらに%1$s速く走ると5秒ごとに鳴ります。</string>
     <string name="speed_beep_test">ビープ音を試す</string>
+    <string name="speed_beep_test_help">ラジオを鳴らしながら試してください。</string>
     <string name="speed_beep_testing">テスト中…</string>
     <string name="speed_beep_failed">聞こえる方法が見つかりませんでした。設定は変わっていません。レポートを送ってください。</string>
     <string name="speed_beep_path">ビープ音の出力先</string>

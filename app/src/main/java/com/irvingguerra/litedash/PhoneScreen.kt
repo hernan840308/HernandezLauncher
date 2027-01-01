@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -76,25 +77,27 @@ fun PhoneScreenTile(d: Dependencies, data: String, editing: Boolean) {
 /**
  * El celular empezó a proyectar y su widget no está en esta página: un aviso para verla ([onSee] con la página que tiene el
  * widget, o null = en grande). Antes no pasaba nada y parecía que no servía (reporte AE037C). La ✕ lo quita hasta que vuelva
- * a proyectar.
+ * a proyectar; al cerrar la vista en grande regresa (es el camino para volver a verla).
  */
 @Composable
 fun PhoneScreenNotice(d: Dependencies, onSee: (Int?) -> Unit) {
     // Sin celular vinculado no hay enlace que crear.
     val link = d.phoneIfCreated() ?: return
-    val on = link.projection != null
-    LaunchedEffect(on) { if (!on) noticeClosed = false }
-    if (!on || noticeClosed || d.dashboard.shown.any { it.type == TileTypes.PHONE_SCREEN }) return
-    Notice(stringResource(R.string.tile_phone_screen), Icons.mobile, onClose = { noticeClosed = true }) {
+    if (link.projection == null || noticeClosed == link.projectionCount || d.dashboard.shown.any { it.type == TileTypes.PHONE_SCREEN }) return
+    Notice(stringResource(R.string.tile_phone_screen), Icons.mobile, onClose = { noticeClosed = link.projectionCount }) {
         Button(stringResource(R.string.tires_see), {
-            noticeClosed = true
-            onSee(d.dashboard.pageWhere { _, tiles -> tiles.any { it.type == TileTypes.PHONE_SCREEN } })
+            val page = d.dashboard.pageWhere { _, tiles -> tiles.any { it.type == TileTypes.PHONE_SCREEN } }
+            noticeClosed = noticeClosedAfterSee(page, noticeClosed, link.projectionCount)
+            onSee(page)
         }, primary = true)
     }
 }
 
-/** Ya se vio o se cerró el aviso de esta proyección. */
-private var noticeClosed by mutableStateOf(false)
+/** Lo que queda en [noticeClosed] tras «Ver»: con su widget en otra página ([page]) el aviso ya cumplió; en grande (null) no se cierra. */
+internal fun noticeClosedAfterSee(page: Int?, closed: Int, projection: Int) = if (page == null) closed else projection
+
+/** La última proyección ([PhoneLink.projectionCount]) cuyo aviso se cerró o llevó a su widget; 0 = ninguna. */
+private var noticeClosed by mutableIntStateOf(0)
 
 /** La pantalla del celular en grande (sin tener su widget puesto). Se cierra sola al dejar de proyectar. */
 @Composable

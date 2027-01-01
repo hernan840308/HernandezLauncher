@@ -33,6 +33,7 @@
     <string name="template_apply_title">Use “%1$s” on this page?</string>
     <string name="template_apply_message">What you arranged on it is removed.</string>
     <string name="template_apply_confirm">Use</string>
+    <string name="template_applied">Template applied: %1$s</string>
     <string name="template_center">Car in the middle</string>
     <string name="template_side">Car on the side</string>
     <string name="template_vertical">Portrait</string>
@@ -60,6 +61,14 @@
     <string name="trips_none">No trips saved yet.</string>
     <string name="trips_export">Export to CSV</string>
     <string name="trips_export_failed">Couldn\'t save the file.</string>
+    <string name="fuel_price">Fuel price</string>
+    <string name="fuel_price_hint">Price</string>
+    <string name="fuel_price_per_liter">per liter</string>
+    <string name="fuel_price_per_gallon">per gallon</string>
+    <string name="fuel_price_help">The cost is approximate: it comes from what the scanner reads. With diesel it may come out too high.</string>
+    <string name="cost_today">Today</string>
+    <string name="cost_week">This week</string>
+    <string name="cost_month">This month</string>
     <string name="trip_hours">%1$s h</string>
     <string name="speed_from_gps">%1$s · from GPS</string>
     <string name="speed_from_obd">%1$s · from OBD</string>
@@ -165,7 +174,7 @@
     <string name="design_change">Change</string>
     <string name="design_apply">Apply</string>
     <string name="design_apply_title">Apply the %1$s design?</string>
-    <string name="design_apply_message">Changes this page\'s layout and wallpaper and, across the app, the theme, colors and map. You can undo it.</string>
+    <string name="design_apply_message">Changes this page\'s layout and wallpaper and, across the app, the theme, colors, map and bar. You can undo it.</string>
     <string name="design_undo">Undo</string>
     <string name="design_customize">Customize</string>
     <string name="design_this_page">Applies to this page; your other pages stay as they are.</string>
@@ -253,6 +262,11 @@
     <string name="see_catalog">See the catalog</string>
     <string name="not_now">Not now</string>
     <string name="layout">Layout</string>
+    <string name="welcome_basics_title">The basics</string>
+    <string name="welcome_basics">With these, the map and music work from day one. You can also allow them later in Settings.</string>
+    <string name="welcome_location_help">For the map, your speed and the weather.</string>
+    <string name="welcome_music_help">To see and control the song that\'s playing.</string>
+    <string name="map_allow_location">Allow location</string>
     <string name="welcome_home_title">Make it your home screen</string>
     <string name="make_home">Choose SHT Car</string>
     <string name="welcome_already_home">SHT Car is already your home screen</string>
@@ -265,6 +279,9 @@
     <string name="language">Language</string>
     <string name="units_title">Units</string>
     <string name="units_speed">Speed and distance</string>
+    <string name="speed_correction">Speedometer correction</string>
+    <string name="speed_correction_help">Only changes the number you see, so it matches your dashboard.</string>
+    <string name="speed_correction_value">%1$s%%</string>
     <string name="units_temp">Temperature</string>
     <string name="units_auto">Automatic</string>
     <string name="units_metric">km/h and km</string>
@@ -317,6 +334,7 @@
     <string name="tile_weather">Weather</string>
     <string name="tap_to_enable">Tap to turn it on</string>
     <string name="weather_loading">Getting the weather…</string>
+    <string name="weather_offline">No internet for weather</string>
     <string name="tile_weather_help">Today and the next days · asks for your approximate location when turned on</string>
     <string name="weather_clear">Clear</string>
     <string name="weather_partly">Partly cloudy</string>
@@ -500,6 +518,7 @@
     <string name="code_pending">Pending</string>
     <string name="code_permanent">Permanent</string>
     <string name="obd_no_codes">No trouble codes</string>
+    <string name="obd_codes_silent">Your car didn\'t respond</string>
     <string name="obd_clear">Clear codes</string>
     <string name="obd_clear_warning">Clearing turns the light off but fixes nothing, and resets the monitors: you won\'t pass an inspection until you drive for a few days.</string>
     <string name="obd_clear_question">Clear the codes?</string>
@@ -595,6 +614,8 @@
     <string name="bar_item_phone">Phone</string>
     <string name="bar_item_voice">Voice</string>
     <string name="bar_item_screen_off">Screen off</string>
+    <string name="bar_item_pages">Page arrows</string>
+    <string name="bar_pages_help">Change pages with a tap. They show up when your home screen has two or more pages.</string>
     <string name="bar_item_favorites">Your favorite apps</string>
     <string name="bar_item_settings">Settings</string>
     <string name="bar_auto">Automatic</string>
@@ -626,14 +647,14 @@
     <string name="tile_music_help">What\'s playing, with controls; tap to open it big</string>
     <string name="tile_clock_help">Time, date and weather</string>
     <string name="tile_theme">Light and dark</string>
-    <string name="tile_theme_help">One tap switches the whole app between light and dark</string>
+    <string name="tile_theme_help">One tap sets light or dark and turns off Day and night; turn it back on in Theme &amp; brightness</string>
     <string name="tile_phone_help">Opens the dialer or the calling app you choose</string>
     <string name="tile_app_help">Any installed app, one tap away</string>
     <string name="logo_intro_help">When SHT Car opens, the SHT Car logo builds itself or your image (like your brand\'s logo) shows for a few seconds. It\'s separate from the image widgets.</string>
     <string name="intro_no_image">Without an image, the SHT Car logo builds itself.</string>
     <string name="unit_kml">km/L</string>
     <string name="tile_gauge">Gauge</string>
-    <string name="tile_gauge_help">A car reading over OBD: rpm, engine temperature, fuel, battery, economy, boost, throttle, oil or fuel rate</string>
+    <string name="tile_gauge_help">By OBD: rpm, temperature, fuel, range, battery voltage, economy, boost and more</string>
     <string name="gauge_pick">Tap to choose what to show</string>
     <string name="gauge_unsupported">Your car doesn\'t report this</string>
     <string name="speed_title">Speed</string>
@@ -661,6 +682,10 @@
     <string name="gauge_throttle_tag">PEDAL</string>
     <string name="gauge_oil">Oil temp</string>
     <string name="gauge_oil_tag">OIL</string>
+    <string name="gauge_range">Range</string>
+    <string name="gauge_range_tag">RANGE</string>
+    <string name="gauge_range_help">How far the fuel you have left will take you, at your economy over the last 125 miles. It takes a few miles to show the first number. Needs your tank size: Workshop → Adapter → Fuel, in liters or gallons.</string>
+    <string name="gauge_range_no_tank">Tank size missing</string>
     <string name="gauge_fuel_rate">Fuel rate</string>
     <string name="gauge_fuel_rate_tag">NOW</string>
     <string name="sensor_fuel_trim_short">Fuel trim (short term)</string>
@@ -857,6 +882,14 @@
     </plurals>
     <string name="health_mil">Check engine light is on</string>
     <!-- Tires (TPMS) -->
+    <!-- Cameras -->
+    <string name="cameras">Cameras</string>
+    <string name="camera_help">Watch your head unit\'s cameras live. Nothing is recorded or saved.</string>
+    <string name="camera_allow">Allow camera</string>
+    <string name="camera_none">This head unit doesn\'t expose cameras to apps.</string>
+    <string name="camera_n">Camera %1$d</string>
+    <string name="camera_turn">Rotate</string>
+    <string name="camera_failed">Couldn\'t open it. Another app is using it or it has no signal.</string>
     <string name="tires">Tires</string>
     <string name="tile_tires">Tires</string>
     <string name="tile_tires_help">Pressure of your four tires; a tap shows them big</string>
@@ -960,9 +993,6 @@
     <string name="tires_alerts_help">Tires are read even when not on screen, so you are warned in time</string>
     <string name="tires_on_home">On the home screen</string>
     <string name="tires_tile_hint">The Tires widget can also be added in Settings → Home &amp; look → Home or while arranging your home</string>
-    <string name="tires_car_tap">Tapping the car</string>
-    <string name="tires_car_tap_big">Show it big</string>
-    <string name="tires_car_tap_tires">Show its tires</string>
     <string name="tires_on_car">On the car</string>
     <string name="tires_on_car_help">Changes all your widgets with the car, including ones you changed separately</string>
     <string name="tires_on_car_wheels">On the wheels</string>
@@ -994,6 +1024,9 @@
     <string name="gauge_rim_smooth">Plain</string>
     <string name="gauge_rim_neon">Neon</string>
     <string name="gauge_rim_blocks">Blocks</string>
+    <string name="pro_account_title">LiteDash Pro</string>
+    <string name="pro_account_active">Active with your phone\'s account</string>
+    <string name="pro_account_expired">To keep Pro, open LiteDash Connect on your phone with internet and connect it to this screen.</string>
     <string name="pro_title">Developer code</string>
     <string name="pro_help">For people testing development builds.</string>
     <string name="pro_code">Code</string>
@@ -1105,14 +1138,18 @@
 <string name="sensor_o2_pre">Upstream O2 sensor</string>
 <string name="sensor_o2_post">Downstream O2 sensor</string>
     <string name="backup_title">Backup</string>
-    <string name="backup_help">Saves your home screen, look and settings to a file, to get them back later or move them to another screen. It doesn\'t include downloaded maps or cars, or the link with your phone.</string>
+    <string name="backup_help">Saves your home screen, look and settings to a file, to get them back later or move them to another screen. It doesn\'t include your trips or tire history, downloads (maps, cars, languages) or the link with your phone.</string>
     <string name="backup_save">Save backup</string>
     <string name="backup_restore">Restore</string>
     <string name="backup_restore_question">Restore this backup?</string>
     <string name="backup_restore_message">It\'s from %1$s (SHT Car %2$s). It replaces your current settings and SHT Car restarts.</string>
     <string name="backup_not_valid">That file isn\'t a SHT Car backup.</string>
+    <string name="backup_unreadable">Couldn\'t read the file, or there\'s no space left.</string>
     <string name="backup_newer">That backup is from a newer version. Update SHT Car first.</string>
     <string name="backup_local_note">It\'s in SHT Car\'s folder, which is erased if you uninstall the app. If you plan to reinstall, copy it to a USB drive first.</string>
+    <string name="backup_local_note_closed">It\'s in SHT Car\'s folder, which is erased if you uninstall the app.</string>
+    <string name="backup_save_memory">Didn\'t open? Save to the storage</string>
+    <string name="backup_no_picker">If nothing opened, this screen has no way to pick files: you can only restore the backups shown here with their date.</string>
     <string name="backup_privacy">The file isn\'t encrypted and includes your saved places (home, work, recent ones). Keep it where only you can see it.</string>
     <string name="sensor_distance_cleared">Distance since codes were cleared</string>
     <string name="service_distance">Service by mileage</string>
@@ -1120,4 +1157,32 @@
     <string name="service_distance_since">Driven since the last service</string>
     <string name="service_distance_due">Service is due (mileage)</string>
     <string name="service_distance_done_question">Mark the service as done? The distance to the next one starts over.</string>
+    <string name="own_title">Your own readings</string>
+    <string name="own_help">For those who know the code of a reading their car gives and LiteDash doesn\'t include. Only read requests are sent; “Test” shows what the car answers.</string>
+    <string name="own_add">Add reading</string>
+    <string name="own_name">Name</string>
+    <string name="own_command">Code (e.g. 22F40D)</string>
+    <string name="own_formula">Formula (e.g. A-40)</string>
+    <string name="own_unit">Unit</string>
+    <string name="own_test">Test</string>
+    <string name="own_bad_command">That code can\'t be sent: read requests only (they start with 01, 09, 21 or 22).</string>
+    <string name="own_bad_formula">Can\'t read the formula. Use A, B, C… for the bytes of the answer.</string>
+    <string name="own_testing">Asking the car…</string>
+    <string name="own_result">%1$s · %2$s</string>
+    <string name="own_no_value">The car answered, but the formula gives no number: %1$s</string>
+    <string name="own_rejected">The car rejected that code (%1$s)</string>
+    <string name="own_silent">The car didn\'t answer (%1$s)</string>
+    <string name="own_unavailable">Couldn\'t ask: check that the scanner is still connected.</string>
+    <string name="own_remove_question">Remove “%1$s”?</string>
+    <string name="own_import">Import from Torque</string>
+    <string name="own_import_pick">Tap the ones you want to save. Free slots: %1$d</string>
+    <string name="own_import_none">Nothing in that list can be used here.</string>
+    <string name="own_import_not_list">That file isn\'t a Torque list.</string>
+    <string name="own_import_too_big">That list is too big.</string>
+    <string name="own_import_unreadable">Couldn\'t read the file.</string>
+    <string name="own_import_no_picker">If nothing opened, this screen has no way to choose files.</string>
+    <plurals name="own_import_skipped">
+        <item quantity="one">%d isn\'t compatible</item>
+        <item quantity="other">%d aren\'t compatible</item>
+    </plurals>
 </resources>

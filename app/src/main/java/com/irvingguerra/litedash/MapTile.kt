@@ -96,6 +96,9 @@ import com.irvingguerra.litedash.feature.map.MapLook
 import com.irvingguerra.litedash.feature.map.MapOrientation
 import com.irvingguerra.litedash.feature.map.MapPalettes
 import com.irvingguerra.litedash.feature.map.MapPacks
+import com.irvingguerra.litedash.feature.map.mapPlaces
+import com.irvingguerra.litedash.feature.map.PlaceError
+import com.irvingguerra.litedash.feature.map.MapPlace
 import com.irvingguerra.litedash.feature.map.MapRegion
 import com.irvingguerra.litedash.feature.map.MapStyle
 import com.irvingguerra.litedash.feature.map.MapZoom
@@ -119,6 +122,7 @@ import java.text.SimpleDateFormat
 import java.text.Collator
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -165,10 +169,17 @@ fun MapTile(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (!granted || maxHeight < COMPACT_HEIGHT) {
             // Un toque, igual que al mapa en vivo: tu app de mapas o el mapa en grande.
+            // Sin permiso, un botón lo pide ([allowSpot]). Al acomodar se esconde (estorba al botón de tamaño).
+            val spot = allowSpot(maxWidth, maxHeight, places = d.prefs.homeAddress != null || d.prefs.workAddress != null)
             Box(Modifier.fillMaxSize()) {
-                NavigationTile(d.navigation, app, d.prefs.homeAddress, d.prefs.workAddress, onPlace, onTap, endInset = if (!editing && !granted) 46.dp else 0.dp)
-                // Sin permiso, el botón lo pide. Al acomodar se esconde (estorba al botón de tamaño).
-                if (!editing && !granted) IconButton(Icons.map, ask, Modifier.align(Alignment.TopEnd).padding(6.dp), size = 40.dp, background = c.surfaceHigh, color = c.accent)
+                NavigationTile(d.navigation, app, d.prefs.homeAddress, d.prefs.workAddress, onPlace, onTap, endInset = if (!editing && !granted && spot == AllowSpot.ICON) 46.dp else 0.dp)
+                if (!editing && !granted) {
+                    if (spot != AllowSpot.ICON) Button(
+                        stringResource(R.string.map_allow_location), ask,
+                        Modifier.align(if (spot == AllowSpot.TOP) Alignment.TopEnd else Alignment.BottomEnd).padding(10.dp), primary = true,
+                    )
+                    else IconButton(Icons.map, ask, Modifier.align(Alignment.TopEnd).padding(6.dp), size = 40.dp, background = c.surfaceHigh, color = c.accent)
+                }
             }
             return@BoxWithConstraints
         }
@@ -455,6 +466,26 @@ private fun NextTurn(d: Dependencies, modifier: Modifier, shown: Boolean = true)
 
 /** Abajo de esto el mapa no luce: se ve como el widget Navegar. */
 private val COMPACT_HEIGHT = 120.dp
+
+/** Desde este ancho, sin permiso de ubicación el botón que lo pide lleva su nombre. */
+private val ALLOW_WIDTH = 300.dp
+
+/** Con Casa o Trabajo guardados, desde este alto el botón con nombre cabe arriba de ellos. */
+private val ALLOW_ABOVE_PLACES = 180.dp
+
+/** Dónde va el botón que pide la ubicación en el widget Mapa: solo el ícono (arriba a la derecha) o con su nombre. */
+internal enum class AllowSpot { ICON, TOP, BOTTOM }
+
+/**
+ * Con su nombre si cabe (un ícono solo no decía qué faltaba). Casa y Trabajo ([places]) van abajo o a media altura, a la
+ * derecha: con ellos el botón sube y, si ni así cabe sin taparlos, se queda en el ícono, que tiene su lugar aparte.
+ */
+internal fun allowSpot(width: Dp, height: Dp, places: Boolean): AllowSpot = when {
+    width < ALLOW_WIDTH || height < COMPACT_HEIGHT -> AllowSpot.ICON
+    !places -> AllowSpot.BOTTOM
+    height >= ALLOW_ABOVE_PLACES -> AllowSpot.TOP
+    else -> AllowSpot.ICON
+}
 
 /** Más bajo, Casa y Trabajo se encimarían con la vuelta: se quedan solo en el modo de una fila. */
 private val PLACES_HEIGHT = 170.dp
@@ -855,7 +886,7 @@ internal fun MapLookSettings(d: Dependencies) {
     val look = rememberMapLook(d)
     val (granted, _) = rememberGpsPermission(d)
     val options = @Composable { m: Modifier ->
-        Column(m, verticalArrangement = Arrangement.spacedBy(14.dp)) { MapLookOptions(look) { applyMapLook(d, it) } }
+        Column(m, verticalArrangement = Arrangement.spacedBy(14.dp)) { MapLookOptions(look, d.prefs.guideCarView) { applyMapLook(d, it) } }
     }
     if (!granted) return options(Modifier.fillMaxWidth())
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -930,9 +961,12 @@ private fun applyMapLook(d: Dependencies, look: MapLook) {
 private val SETTINGS_SIDE_BY_SIDE = 640.dp
 private val SETTINGS_PREVIEW_HEIGHT = 340.dp
 
-/** Las opciones del aspecto. */
+/** «Tamaño de tu auto» sale si tu auto se ve: en el mapa o en la vista Auto de la guía ([guideCarView]). */
+internal fun offersCarSize(look: MapLook, guideCarView: Boolean) = look.car || guideCarView
+
+/** Las opciones del aspecto; [guideCarView] = la guía usa la vista Auto. */
 @Composable
-private fun MapLookOptions(look: MapLook, set: (MapLook) -> Unit) {
+private fun MapLookOptions(look: MapLook, guideCarView: Boolean, set: (MapLook) -> Unit) {
     val c = LocalColors.current
     Label(stringResource(R.string.map_view), Typography.label, c.textMuted)
     Segmented(
@@ -966,8 +1000,8 @@ private fun MapLookOptions(look: MapLook, set: (MapLook) -> Unit) {
         listOf(false to stringResource(R.string.map_you_arrow), true to stringResource(R.string.map_you_car)),
         look.car, { set(look.copy(car = it)) },
     )
-    if (look.car) {
-        Label(stringResource(R.string.map_you_help), Typography.small, c.textMuted)
+    if (look.car) Label(stringResource(R.string.map_you_help), Typography.small, c.textMuted)
+    if (offersCarSize(look, guideCarView)) {
         Label(stringResource(R.string.map_car_size), Typography.label, c.textMuted)
         Segmented(
             listOf(
@@ -1127,6 +1161,7 @@ private fun StatePackSection(d: Dependencies, packs: MapPacks) {
     val locale = currentLocale()
     val language = locale.language
     Label(stringResource(R.string.map_pack_help), Typography.small, c.textMuted)
+    MapPlaceRow(packs)
     if (packs.catalog.isEmpty()) {
         when (packs.indexState) {
             IndexState.LOADING -> Label(stringResource(R.string.map_list_loading), Typography.small, c.textMuted)
@@ -1143,7 +1178,9 @@ private fun StatePackSection(d: Dependencies, packs: MapPacks) {
         return
     }
     // Lo libre (para no empezar una descarga que no cabe); se vuelve a leer al bajar o borrar un estado.
-    val free by produceState<Long?>(null, packs.installed) { value = withContext(Dispatchers.IO) { freeBytes(context) } }
+    val free by produceState<Long?>(null, packs.installed, packs.placeRoot, packs.placeMissing) {
+        value = withContext(Dispatchers.IO) { if (packs.placeRoot == null) freeBytes(context) else packs.placeFree() }
+    }
     // Con la posición redondeada (~1 km): no se prueban contornos con cada lectura del GPS.
     val spot = position?.let { Math.round(it.latitude * 100) / 100.0 to Math.round(it.longitude * 100) / 100.0 }
     val here = remember(packs.regions, spot) { spot?.let { packs.regionAt(it.first, it.second) } }
@@ -1182,19 +1219,22 @@ private fun StatePackSection(d: Dependencies, packs: MapPacks) {
         // Se busca en los nombres de todos los países; los datos de cada estado vienen con su país (índice por país): se
         // piden los países de lo encontrado, si no son demasiados (escribiendo más se acota).
         val keys = remember(packs.catalog, locale) { packs.catalog.associate { it.id to regionSearchKeys(it, locale) } }
-        val matches = remember(packs.catalog, q, countryHits) {
-            packs.catalog.filter { it.country !in countryHits }.let { all ->
+        val cityKeys = remember(packs.catalog) { packs.catalog.associate { it.id to regionCityKeys(it) } }
+        // Por nombre desde aquí: lo encontrado se muestra en el orden de [packMatches] (los de ciudad, al final).
+        val byName = remember(packs.catalog, language) { packs.catalog.sortedBy { it.name(language) } }
+        val matches = remember(byName, q, countryHits) {
+            byName.filter { it.country !in countryHits }.let { all ->
                 // Si ya es un país, solo lo que coincide tal cual (con faltas, «paraguay» traería Aragua).
-                if (countryHits.isEmpty()) packMatches(q, all) { keys[it.id].orEmpty() }
+                if (countryHits.isEmpty()) packMatches(q, all, { cityKeys[it.id].orEmpty() }) { keys[it.id].orEmpty() }
                 else all.filter { r -> keys[r.id].orEmpty().any { q in it } }
             }
         }
         LaunchedEffect(matches) {
             if (matches.size <= SEARCH_LOAD_MAX) matches.map { it.country }.distinct().forEach { packs.need(it, retry = false) }
         }
-        val found = remember(packs.regions, matches, shownIds, language) {
-            val ids = matches.map { it.id }.toSet()
-            packs.regions.filter { it.id in ids && it.id !in shownIds }.sortedBy { it.name(language) }
+        val found = remember(packs.regions, matches, shownIds) {
+            val order = matches.withIndex().associate { (i, r) -> r.id to i }
+            packs.regions.filter { it.id in order && it.id !in shownIds }.sortedBy { order[it.id] }
         }
         for (r in found) StatePackRow(packs, r, language, free)
         // Sin nada que mostrar, decirlo (antes solo quedaba «¿No está tu país? Pídelo» y la gente pedía lo que ya hay).
@@ -1203,24 +1243,27 @@ private fun StatePackSection(d: Dependencies, packs: MapPacks) {
     }
     // Los países, siempre a la vista (escondidos, la gente pedía países que ya estaban): unos cuantos (el tuyo, los que
     // ya tienen algo bajado y los más pedidos) y «Ver todos» despliega el resto, en orden alfabético. Al tocar uno, sus
-    // estados; sin nada arriba (no se sabe dónde estás ni has bajado nada) ya va abierto el tuyo, por la región del sistema.
+    // estados; sin nada arriba (no se sabe dónde estás ni has bajado nada) ya va abierto el tuyo, por la región del sistema
+    // ([countryStart]).
     val countries = remember(allCountries, locale) {
         val collator = Collator.getInstance(locale)
         allCountries.sortedWith { a, b -> collator.compare(countryName(a, locale), countryName(b, locale)) }
     }
     var pickedCountry by rememberSaveable { mutableStateOf<String?>(null) }
     val system = systemRegion()
-    val country = pickedCountry
-        ?: if (shown.isEmpty()) system.takeIf { it in countries } ?: countries.first() else null
+    val start = countryStart(shown.isEmpty(), system, countries)
+    val country = pickedCountry ?: start.open
     val mineCountries = (listOfNotNull(here?.country, system) + mine.map { it.country } + listOfNotNull(country)).distinct()
     val featured = remember(countries, mineCountries) { featuredCountries(countries, mineCountries) }
-    var allShown by rememberSaveable { mutableStateOf(false) }
+    // null = no se ha tocado «Ver todos» ni «Ver menos».
+    var allPicked by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val allShown = allPicked ?: start.all
     Label(stringResource(R.string.map_pack_others), Typography.label, c.textMuted)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (code in if (allShown) countries else featured) Button(countryName(code, locale), { pickedCountry = code }, primary = code == country)
         if (featured.size < countries.size) {
-            if (allShown) Button(stringResource(R.string.map_pack_fewer_countries), { allShown = false })
-            else Button(stringResource(R.string.map_pack_all_countries, countries.size), { allShown = true })
+            if (allShown) Button(stringResource(R.string.map_pack_fewer_countries), { allPicked = false })
+            else Button(stringResource(R.string.map_pack_all_countries, countries.size), { allPicked = true })
         }
     }
     if (country == null) return
@@ -1306,8 +1349,8 @@ private fun CountryPackCard(packs: MapPacks, code: String, locale: Locale, free:
 
 /**
  * Las carreteras del país [code], para trazar rutas de un estado a otro sin internet: lo que pesan y bajarlas,
- * actualizarlas o borrarlas. Solo sale si el país las publica y ya tienes algún estado suyo (o ya las bajaste). Con
- * [country] se dice de cuál país son.
+ * actualizarlas o borrarlas. Quien la llama la pone solo con dos estados o más del país (con uno no hay a dónde ir) o si
+ * ya las bajaste; aquí, además, el país debe publicarlas. Con [country] se dice de cuál país son.
  */
 @Composable
 private fun CountryRoadsRow(packs: MapPacks, code: String, country: String?) {
@@ -1328,9 +1371,9 @@ private fun CountryRoadsRow(packs: MapPacks, code: String, country: String?) {
             }
             when {
                 loading -> Unit
-                !saved -> Button(stringResource(R.string.map_pack_download), { packs.downloadRoads(code) }, primary = true)
+                !saved -> Button(stringResource(R.string.map_pack_download), { packs.downloadRoads(code) }, primary = true, enabled = !roadsBusy(packs))
                 else -> {
-                    if (packs.roadsOutdated(code)) Button(stringResource(R.string.map_pack_update), { packs.downloadRoads(code) }, primary = true)
+                    if (packs.roadsOutdated(code)) Button(stringResource(R.string.map_pack_update), { packs.downloadRoads(code) }, primary = true, enabled = !roadsBusy(packs))
                     Confirmed(
                         stringResource(R.string.map_offline_delete), stringResource(R.string.map_roads_delete_question),
                         stringResource(R.string.confirm_delete), message = stringResource(R.string.map_roads_delete_message),
@@ -1369,6 +1412,18 @@ internal fun featuredCountries(all: List<String>, mine: List<String>, limit: Int
     return first + rest.take((limit - first.size).coerceAtLeast(0))
 }
 
+/** Cómo empieza la lista de países: el que va abierto (null = ninguno) y si se ven todos. */
+internal class CountryStart(val open: String?, val all: Boolean)
+
+/**
+ * Sin nada que enseñar arriba ([nothingAbove]: no se sabe dónde estás ni has bajado nada) va abierto el país del sistema
+ * ([system]); si ese no lo tenemos, ninguno y se ven todos para elegir (antes se abría el primero del alfabeto).
+ */
+internal fun countryStart(nothingAbove: Boolean, system: String, countries: List<String>): CountryStart {
+    val open = system.takeIf { nothingAbove && it in countries }
+    return CountryStart(open, all = nothingAbove && open == null)
+}
+
 /** Cuántos países se ven sin «Ver todos». */
 private const val FEATURED_COUNTRIES = 6
 
@@ -1397,6 +1452,12 @@ internal fun regionSearchKeys(region: NamedRegion, locale: Locale): Set<String> 
 internal fun regionOwnKeys(region: NamedRegion, locale: Locale): Set<String> =
     ((REGION_NAME_LANGUAGES + locale.language).map { region.name(it) } + idName(region.id)).map { normalize(it) }.toSet()
 
+/** Las ciudades principales del estado como llaves del buscador (sin acentos ni mayúsculas). */
+internal fun regionCityKeys(region: NamedRegion): Set<String> = region.cities.map { normalize(it) }.toSet()
+
+/** Las ciudades que nombran a su estado en un pedido de mapa: una que se llama como un país no cuenta («Colombia»). */
+internal fun requestCityKeys(region: NamedRegion, countryNames: Set<String>): Set<String> = regionCityKeys(region) - countryNames
+
 /**
  * Lo que el buscador de estados trae escrito la próxima vez que se abre ([openOfflineMaps]). Es estado de Compose para
  * que también lo tome una sección Sin conexión ya abierta, y se consume en un efecto, no al componer.
@@ -1422,12 +1483,20 @@ internal fun MapRequestFound(note: String, openMaps: (String) -> Unit) {
     val countryNames = remember(locale) {
         Locale.getISOCountries().flatMap { code -> listOf(locale, SPANISH, Locale.ENGLISH).map { normalize(countryName(code, it)) } }.toSet()
     }
+    // Las de ciudad se arman al primer uso, dentro de la búsqueda (fuera del hilo principal), y se guardan por estado: si se
+    // cancela a medias, la siguiente búsqueda sigue desde ahí.
+    val cityKeys = remember(packs.catalog, countryNames) { ConcurrentHashMap<String, Set<String>>() }
     // Con faltas se prueba contra todos los estados: fuera del hilo principal, tras una pausa al escribir y cancelable.
     val states by produceState(emptyList<NamedRegion>(), keys, text, countryNames) {
         if (text.length < REQUEST_NOTE_MIN) { value = emptyList(); return@produceState }
         delay(REQUEST_TYPING_PAUSE_MS)
         value = withContext(Dispatchers.Default) {
-            namedIn(text, packs.catalog, { keys[it.id].orEmpty() }, skip = countryNames, check = { ensureActive() })
+            val check = { ensureActive() }
+            // Tal cual por el estado; si no, por una de sus ciudades («Villahermosa» → Tabasco; una que se llama como un
+            // país no cuenta: «Colombia» es el país); con faltas, solo el nombre del estado.
+            namedIn(text, packs.catalog, { keys[it.id].orEmpty() }, typos = false, check = check)
+                .ifEmpty { namedIn(text, packs.catalog, { r -> cityKeys.getOrPut(r.id) { requestCityKeys(r, countryNames) } }, typos = false, check = check) }
+                .ifEmpty { namedIn(text, packs.catalog, { keys[it.id].orEmpty() }, skip = countryNames, check = check) }
         }
     }
     // Un país escrito completo sale siempre (también si uno de sus estados se llama igual: Guatemala, Panamá).
@@ -1440,7 +1509,9 @@ internal fun MapRequestFound(note: String, openMaps: (String) -> Unit) {
     }
     if (states.isEmpty() && countries.isEmpty()) return
     LaunchedEffect(states) { states.map { it.country }.distinct().forEach { packs.need(it, retry = false) } }
-    val free by produceState<Long?>(null, packs.installed) { value = withContext(Dispatchers.IO) { freeBytes(context) } }
+    val free by produceState<Long?>(null, packs.installed, packs.placeRoot, packs.placeMissing) {
+        value = withContext(Dispatchers.IO) { if (packs.placeRoot == null) freeBytes(context) else packs.placeFree() }
+    }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.inner)).background(c.surfaceHigh).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1647,6 +1718,41 @@ private val OFFLINE_PREVIEW_HEIGHT = 240.dp
 private const val FREE_MARGIN_BYTES = 200_000_000L
 
 /** Lo libre para la app (desde Android 8 cuenta también la caché que el sistema puede soltar). */
+/**
+ * Dónde se guardan los mapas (D#139): solo sale si Android ofrece otra memoria (tarjeta SD, USB) o si ya se eligió una.
+ * Tocar otra pasa ahí los mapas ya bajados; con la elegida fuera, lo dice y deja volver a la interna.
+ */
+@Composable
+private fun MapPlaceRow(packs: MapPacks) {
+    val context = LocalContext.current
+    val c = LocalColors.current
+    val root = packs.placeRoot
+    val moving = packs.move
+    // Se vuelven a leer al cambiar de memoria, al terminar la mudanza (ya se borró lo de la anterior), al entrar o salir
+    // la tarjeta y al bajar o borrar (lo libre).
+    val places by produceState(emptyList<MapPlace>(), root, moving == null, packs.placeMissing, packs.installed) {
+        value = withContext(Dispatchers.IO) { mapPlaces(context) }
+    }
+    if (root == null && places.size < 2) return
+    Label(stringResource(R.string.map_place), Typography.small, c.textMuted)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (p in places) key(p.root?.path) {
+            val name = if (p.root == null) stringResource(R.string.map_place_internal) else p.label ?: stringResource(R.string.map_place_card)
+            Button(
+                stringResource(R.string.map_place_free, name, Formatter.formatShortFileSize(context, p.free)),
+                { packs.moveTo(p.root) }, primary = p.root?.path == root?.path && !packs.placeMissing,
+                enabled = moving?.error != null || !packs.busy || packs.placeMissing,
+            )
+        }
+    }
+    when {
+        moving?.error == PlaceError.SPACE -> Label(stringResource(R.string.map_place_no_room), Typography.small, c.warning)
+        moving?.error == PlaceError.FAILED -> Label(stringResource(R.string.map_place_failed), Typography.small, c.warning)
+        moving != null -> Label(stringResource(R.string.map_place_moving, (moving.progress * 100).toInt()), Typography.small, c.textMuted)
+        packs.placeMissing -> Label(stringResource(R.string.map_place_missing), Typography.small, c.warning)
+    }
+}
+
 private fun freeBytes(context: Context): Long {
     val dir = context.filesDir
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

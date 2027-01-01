@@ -22,16 +22,37 @@ class TWUtil(type: Int) {
                 lights = now
                 send(0x204, now, 0)
             }
+            val heard = readVolume()
+            if (heard != volume) {
+                volume = heard
+                heard.split('/').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 }?.let {
+                    chipLevel = it[0]
+                    send(0x203, it[0], it[1])
+                }
+            }
             handler?.postDelayed(this, 1000)
         }
     }
+
+    private var volume = ""
+    private var chipLevel = 10
+    private var chipMute = 0
+
+    private fun deaf(): Boolean = runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.litedash.volume.deaf") as String
+    }.getOrNull() == "1"
+
+    /** La perilla de mentiras: `adb shell setprop debug.litedash.volume 12/30` (nivel/máximo); avisa al cambiar. */
+    private fun readVolume(): String = runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.litedash.volume") as String
+    }.getOrDefault("")
 
     private fun readLights(): Int = runCatching {
         Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.litedash.lights") as String
     }.getOrNull()?.toIntOrNull() ?: 0
 
     fun open(codes: ShortArray): Int {
-        listensToLights = 0x204.toShort() in codes
+        listensToLights = 0x204.toShort() in codes || 0x203.toShort() in codes
         return 0
     }
 
@@ -68,6 +89,17 @@ class TWUtil(type: Int) {
             what == 0x204 && a1 == 255 -> {
                 lights = readLights()
                 send(0x204, lights, 0)
+            }
+            // El volumen del chip: preguntar, poner el nivel y silenciar, como la barra de fábrica. Con
+            // `setprop debug.litedash.volume.deaf 1` no obedece (para probar que LiteDash regresa a Android).
+            what == 0x203 && a1 == 255 -> send(0x203, chipLevel or chipMute, 30)
+            what == 0x203 && a1 == 1 && !deaf() -> {
+                chipLevel = a2.coerceIn(0, 30)
+                send(0x203, chipLevel or chipMute, 30)
+            }
+            what == 0x203 && a1 == 0 && !deaf() -> {
+                chipMute = if (a2 != 0) Int.MIN_VALUE else 0
+                send(0x203, chipLevel or chipMute, 30)
             }
             what == 0x508 && a1 == 255 -> send(0x508, 0, 0, byteArrayOf(0, 22))
             what == 0x9E00 -> {

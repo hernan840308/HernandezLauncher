@@ -13,13 +13,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.irvingguerra.litedash.core.ui.Button
 import com.irvingguerra.litedash.core.ui.Icons
 import com.irvingguerra.litedash.core.ui.Label
@@ -29,7 +32,9 @@ import com.irvingguerra.litedash.core.ui.TextInput
 import com.irvingguerra.litedash.core.ui.Typography
 import com.irvingguerra.litedash.core.vehicle.Signal
 import com.irvingguerra.litedash.core.vehicle.Source
+import com.irvingguerra.litedash.core.vehicle.VehicleBus
 import com.irvingguerra.litedash.feature.obd.ObdState
+import com.irvingguerra.litedash.feature.obd.ownSignalName
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
@@ -50,7 +55,7 @@ private const val MAX_SPEED_STEP_MS = 5_000L
 /** Lo más que se cree de un brinco del contador del auto entre dos lecturas; más es otro auto o un dato malo. */
 private const val MAX_CAR_STEP_KM = 3_000
 
-/** Ya conectado, lo que se espera al contador del auto antes de darlo por perdido. */
+/** Ya conectado y con el auto contestando, lo que se espera a su contador antes de darlo por perdido. */
 private const val CAR_COUNTER_WAIT_MS = 30_000L
 
 /** «Recordarme después»: el aviso regresa tras recorrer esto. */
@@ -92,6 +97,40 @@ internal fun carStepKm(lastKm: Int?, nowKm: Int, first: Boolean): Int {
     }
 }
 
+/**
+ * El contador del auto que se guarda tras leer [nowKm]. Ya conectado, una bajada chica no lo mueve: con dos computadoras
+ * que difieren por poco y se turnan, cada regreso a la mayor sumaría km que nadie recorrió.
+ */
+internal fun keptCarKm(lastKm: Int?, nowKm: Int, first: Boolean): Int =
+    if (!first && lastKm != null && lastKm - nowKm in 1..MAX_LIVE_STEP_KM) lastKm else nowKm
+
+/**
+ * Cuándo se da por perdido el contador del auto. Solo cuenta el tiempo en que el auto sí contesta otra cosa: con el motor
+ * apagado calla todo y el contador se conserva, para sumar al volver lo andado con LiteDash cerrada.
+ */
+internal class CarCounterWait(private var since: Long) {
+    /** Llegó el contador. */
+    fun seen(now: Long) {
+        since = now
+    }
+
+    /** No llegó: ¿ya se da por perdido? [given] = este auto dice darlo; [answers] = contesta algún otro dato. */
+    fun lost(now: Long, given: Boolean, answers: Boolean): Boolean {
+        if (given && !answers) since = now
+        return now - since > CAR_COUNTER_WAIT_MS
+    }
+}
+
+/**
+ * El auto contesta algo de lo que se le pide (sin contar lo que sale del adaptador o de LiteDash, que sigue con el motor
+ * apagado, ni los datos propios, que pueden estar mal escritos). Si no se le pide nada más
+ * que su contador no hay con qué saberlo: cuenta como que contesta, y la espera corre.
+ */
+private fun carAnswers(bus: VehicleBus): Boolean {
+    val others = bus.wanted.filter { it != Signal.VOLTAGE && it != Signal.TRIP_CONSUMPTION && it != Signal.RANGE && it != Signal.DISTANCE_CLEARED && ownSignalName(it) == null }
+    return others.isEmpty() || others.any { bus.value(it) != null && bus.source(it) == Source.OBD }
+}
+
 /** Ya toca: se recorrieron [everyKm] desde el último servicio y no se pospuso. */
 internal fun serviceDistanceDue(meters: Double, everyKm: Int, snoozeUntilM: Double) =
     everyKm > 0 && meters >= everyKm * 1000.0 && meters >= snoozeUntilM
@@ -127,9 +166,10 @@ class ServiceDistanceStore private constructor(context: Context) {
 
     /** Llegó el contador del auto: suma lo que avanzó desde la lectura anterior. true = cambió algo que guardar. */
     fun carReads(km: Int, first: Boolean): Boolean {
-        if (km == carKm) return false
+        val kept = keptCarKm(carKm, km, first)
+        if (kept == carKm) return false
         add(carStepKm(carKm, km, first) * 1000.0)
-        carKm = km
+        carKm = kept
         return true
     }
 
@@ -208,13 +248,11 @@ fun ServiceDistanceEffect(d: Dependencies) {
         onDispose { if (wants) d.bus.unwant(Signal.SPEED) }
     }
     LaunchedEffect(connected, scanner) {
-        // La última vez que llegó el contador del auto (al conectar, se le espera desde ahora).
-        var carAt = SystemClock.elapsedRealtime()
+        val start = SystemClock.elapsedRealtime()
+        val counter = CarCounterWait(start)
         var carSeen = false
-        var last = carAt
+        var last = start
         var unsaved = 0.0
-        var fix = d.trip.position
-        var fixAt = carAt
         while (true) {
             delay(1_000)
             val now = SystemClock.elapsedRealtime()
@@ -225,22 +263,22 @@ fun ServiceDistanceEffect(d: Dependencies) {
             when {
                 car != null -> {
                     bySpeed = false
-                    carAt = now
+                    counter.seen(now)
                     if (store.carReads(car.roundToInt(), first = !carSeen)) unsaved = SAVE_EVERY_M
                     carSeen = true
                 }
                 // Daba su contador y ya no llega (otro auto, otro adaptador o se llenó): se olvida y se sigue con la velocidad.
-                connected && !bySpeed -> if (now - carAt > CAR_COUNTER_WAIT_MS) {
+                connected && !bySpeed -> if (counter.lost(now, given = obd?.canRead(Signal.DISTANCE_CLEARED) == true, answers = carAnswers(d.bus))) {
                     store.forgetCar()
                     bySpeed = true
                 }
                 // Este auto da su contador y el escáner aún no conecta: al conectar llega todo junto; con la velocidad se contaría doble.
                 scanner && !connected && store.carKm != null -> Unit
                 else -> {
-                    // La velocidad del GPS solo vale con puntos recientes: sin señal se queda con la última.
+                    // La velocidad del GPS solo vale con puntos recientes del GPS: sin señal se queda con la última, aunque la red
+                    // siga dando puntos.
                     val gps = d.bus.source(Signal.SPEED) == Source.GPS
-                    d.trip.position.let { p -> if (p !== fix) { fix = p; fixAt = now } }
-                    val stale = gps && now - fixAt > MAX_SPEED_STEP_MS
+                    val stale = gps && !recentFix(d.trip.lastGpsAt, now, MAX_SPEED_STEP_MS)
                     val silent = connected && obd?.carSilent == true
                     val step = if (stale || silent) 0.0 else speedStepM(dt, d.bus.value(Signal.SPEED))
                     store.add(step)
@@ -285,18 +323,24 @@ internal fun ServiceDistanceCard(d: Dependencies) {
         var text by remember { mutableStateOf(shown.toString()) }
         var typed by remember { mutableStateOf(false) }
         if (!typed && text != shown.toString()) text = shown.toString()
+        // Se guarda al terminar («Listo», soltar el campo o salir), no con cada tecla; vacío = se queda lo que había.
+        val save by rememberUpdatedState {
+            if (typed) {
+                typed = false
+                parseDistanceM(text, miles)?.let(store::set)
+            }
+        }
+        LifecycleStartEffect(Unit) { onStopOrDispose { save() } }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextInput(
                 text,
                 { t ->
-                    val cut = t.filter(Char::isDigit).take(DISTANCE_TEXT_MAX)
-                    text = cut
+                    text = t.filter(Char::isDigit).take(DISTANCE_TEXT_MAX)
                     typed = true
-                    parseDistanceM(cut, miles)?.let(store::set)
                 },
                 "0",
-                Modifier.width(160.dp),
-                onDone = { typed = false },
+                Modifier.width(160.dp).onFocusChanged { if (!it.hasFocus) save() },
+                onDone = { save() },
                 number = true,
             )
             Spacer(Modifier.width(12.dp))
@@ -321,15 +365,50 @@ internal fun ServiceDistanceCard(d: Dependencies) {
     }
 }
 
-/** Aviso en el inicio cuando toca el servicio por kilometraje; «Hecho» empieza a contar otra vez. */
+/** Lo que falta para el servicio, para el widget Viaje: la distancia con su unidad y si ya toca. */
+internal class ServiceLeft(val distance: String, val due: Boolean)
+
+/** Lo que falta ya redondeado a la unidad que se ve ([units]) y si ya toca ([due]). */
+internal data class RoundedServiceLeft(val units: Long, val due: Boolean)
+
+/**
+ * Lo que falta con [meters] recorridos, en unidades de [unitM] metros. [RoundedServiceLeft.due] sale de los metros reales,
+ * como en el aviso del inicio y en Ajustes: a 400 m del servicio se ve 0, pero todavía no toca.
+ */
+internal fun roundedServiceLeft(meters: Double, everyKm: Int, unitM: Double) =
+    RoundedServiceLeft((serviceDistanceLeftM(meters, everyKm) / unitM).roundToLong(), serviceDistanceDue(meters, everyKm, 0.0))
+
+/**
+ * Cuánto falta para el servicio por kilometraje (D#143), o null con el recordatorio apagado. Redondeado a la unidad:
+ * solo se vuelve a dibujar cuando cambia el número que se ve o si ya toca, no con cada metro contado.
+ */
 @Composable
-fun ServiceDistanceBanner(d: Dependencies) {
+internal fun rememberServiceLeft(d: Dependencies): ServiceLeft? {
     val every = d.prefs.serviceKm
-    if (every <= 0) return
+    if (every <= 0) return null
+    val miles = d.prefs.units.miles
+    val store = rememberServiceDistance()
+    val unitM = 1000.0 * (if (miles) KM_PER_MILE else 1f)
+    val left by remember(store, every, unitM) { derivedStateOf { roundedServiceLeft(store.meters, every, unitM) } }
+    return ServiceLeft(distanceWithUnit(left.units * unitM, miles), left.due)
+}
+
+/** ¿Toca mostrar el aviso del servicio por kilometraje? Con el recordatorio apagado no abre su archivo. */
+@Composable
+internal fun rememberServiceDistanceDue(d: Dependencies): Boolean {
+    val every = d.prefs.serviceKm
+    if (every <= 0) return false
     val store = rememberServiceDistance()
     // Solo se vuelve a dibujar cuando cambia «toca o no», no con cada metro contado.
     val due by remember(store, every) { derivedStateOf { serviceDistanceDue(store.meters, every, store.snoozeUntilM) } }
-    if (!due) return
+    return due
+}
+
+/** Aviso en el inicio cuando toca el servicio por kilometraje; «Hecho» empieza a contar otra vez. */
+@Composable
+fun ServiceDistanceBanner(d: Dependencies) {
+    if (!rememberServiceDistanceDue(d)) return
+    val store = rememberServiceDistance()
     Notice(stringResource(R.string.service_distance_due), Icons.bell) {
         Button(stringResource(R.string.reminder_later), { store.later() })
         Button(stringResource(R.string.reminder_done), { store.set(0.0) }, primary = true)

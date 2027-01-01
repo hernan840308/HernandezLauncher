@@ -9,6 +9,7 @@
     </plurals>
     <string name="map_location_off">Η τοποθεσία του Android είναι απενεργοποιημένη: ενεργοποιήστε την για να σας βρει ο χάρτης.</string>
     <string name="map_precise_missing">Λείπει η ακριβής τοποθεσία: με την κατά προσέγγιση ο χάρτης μπορεί να μη σας βρει.</string>
+    <string name="map_no_signal">Δεν υπάρχει σήμα GPS: ελέγξτε την κεραία ή βγείτε σε ανοιχτό χώρο.</string>
     <string name="map_customize">Προσαρμογή χάρτη</string>
     <string name="map_orientation">Προσανατολισμός</string>
     <string name="map_north">Αυτόματα</string>
@@ -62,6 +63,14 @@
     <string name="map_tab_style">Εμφάνιση χάρτη</string>
     <string name="map_look_help">Αλλάζει όλα τα widget Χάρτη σας και τον χάρτη σε πλήρη οθόνη (και όσα αλλάξατε χωριστά).</string>
     <string name="map_pack_help">Όλη η περιφέρειά σας χωρίς internet, με μία λήψη. Ενημερώνεται μερικές φορές τον χρόνο.</string>
+    <string name="map_place">Αποθήκευση χαρτών σε</string>
+    <string name="map_place_internal">Εσωτερική μνήμη</string>
+    <string name="map_place_card">Εξωτερική μνήμη</string>
+    <string name="map_place_free">%1$s · %2$s ελεύθερα</string>
+    <string name="map_place_moving">Μεταφορά των χαρτών σας… %1$d%%</string>
+    <string name="map_place_no_room">Οι χάρτες σας δεν χωρούν σε αυτή τη μνήμη.</string>
+    <string name="map_place_failed">Η μεταφορά απέτυχε. Οι χάρτες σας είναι ακόμα εκεί που ήταν.</string>
+    <string name="map_place_missing">Η μνήμη με τους χάρτες σας δεν είναι συνδεδεμένη. Συνδέστε την ή πατήστε την εσωτερική για να τους κατεβάσετε εκεί.</string>
     <string name="map_pack_no_index">Συνδεθείτε στο internet για να δείτε τους διαθέσιμους χάρτες.</string>
     <string name="map_list_loading">Λήψη λίστας χαρτών…</string>
     <string name="map_list_failed">Η λήψη της λίστας χαρτών απέτυχε. Ελέγξτε το internet.</string>
@@ -150,7 +159,7 @@
     <string name="route_to_off">Αυτό το μέρος είναι μακριά από δρόμο.</string>
     <string name="route_no_path">Δεν βρέθηκε οδική διαδρομή μέχρι εκεί.</string>
     <string name="route_too_big">Αυτή η διαδρομή είναι πολύ μεγάλη για τη μνήμη αυτής της οθόνης. Δοκίμασε έναν πιο κοντινό προορισμό.</string>
-    <string name="route_two_states">Αυτό το μέρος είναι σε άλλη περιφέρεια. Χωρίς internet, οι διαδρομές μεταξύ περιφερειών έρχονται αργότερα· μέχρι τότε, ανοίξτε το στην εφαρμογή χαρτών σας.</string>
+    <string name="route_two_states">Αυτό το μέρος είναι σε άλλη περιφέρεια και δεν υπάρχουν αυτοκινητόδρομοι εκτός σύνδεσης για να φτάσετε εκεί. Συνδεθείτε στο internet ή ανοίξτε το στην εφαρμογή χαρτών σας.</string>
     <string name="route_online_failed">Δεν ήταν δυνατός ο υπολογισμός της διαδρομής online. Δοκιμάστε ξανά ή ανοίξτε το στην εφαρμογή χαρτών σας.</string>
     <string name="route_online_failed_named">Δεν ήταν δυνατός ο υπολογισμός της διαδρομής online. Δοκιμάστε ξανά ή κατεβάστε τον χάρτη %1$s.</string>
     <string name="route_other_state_off">Αυτό το μέρος είναι στην περιφέρεια %1$s. Η διαδρομή χρειάζεται και αυτόν τον χάρτη: κατεβάστε τον ή ανοίξτε το μέρος στην εφαρμογή χαρτών σας.</string>
@@ -158,9 +167,11 @@
     <string name="route_no_state_off">Η διαδρομή χρειάζεται τον χάρτη της περιφέρειας ή της χώρας σας. Κατεβάστε τον μία φορά (οι ζώνες είναι μόνο για να βλέπετε τον χάρτη).</string>
     <string name="route_no_state_named_off">Χρειάζεστε τον χάρτη %1$s για τη διαδρομή. Κατεβάστε τον μία φορά (οι ζώνες είναι μόνο για να βλέπετε τον χάρτη).</string>
     <string name="route_no_map_off">Η διαδρομή χρειάζεται κατεβασμένο χάρτη και δεν υπάρχει ακόμη για την περιοχή σας. Δείτε τους διαθέσιμους και ζητήστε τον δικό σας, ή ανοίξτε το μέρος στην εφαρμογή χαρτών σας.</string>
-    <string name="route_two_states_off">Αυτό το μέρος είναι σε άλλη περιφέρεια. Οι διαδρομές μεταξύ περιφερειών έρχονται αργότερα· μέχρι τότε, ανοίξτε το στην εφαρμογή χαρτών σας.</string>
+    <string name="route_two_states_off">Αυτό το μέρος είναι σε άλλη περιφέρεια και δεν υπάρχουν αυτοκινητόδρομοι εκτός σύνδεσης για να φτάσετε εκεί: ανοίξτε το στην εφαρμογή χαρτών σας.</string>
     <string name="guide_go">Έναρξη</string>
     <string name="guide_end">Τέλος</string>
+    <string name="route_resume">Συνέχεια της διαδρομής;</string>
+    <string name="route_resume_go">Συνέχεια</string>
     <string name="guide_overview">Προβολή διαδρομής</string>
     <string name="guide_follow">Ακολούθησέ με</string>
     <string name="guide_then">Μετά</string>
@@ -236,6 +247,7 @@
     <string name="speed_beep">Ήχος όταν ξεπερνάς το όριο</string>
     <string name="speed_beep_help">Ένας ήχος όταν η πινακίδα γίνει κόκκινη και άλλος κάθε 5 δευτερόλεπτα αν πας ακόμη %1$s πιο γρήγορα.</string>
     <string name="speed_beep_test">Δοκιμή ήχου</string>
+    <string name="speed_beep_test_help">Κάντε τη δοκιμή με το ραδιόφωνο να παίζει.</string>
     <string name="speed_beep_testing">Δοκιμή…</string>
     <string name="speed_beep_failed">Δεν βρήκαμε τρόπο που να ακούγεται. Δεν άλλαξε τίποτα· στείλτε μας μια αναφορά.</string>
     <string name="speed_beep_path">Ο ήχος παίζει μέσω</string>

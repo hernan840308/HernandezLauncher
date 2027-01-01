@@ -57,7 +57,8 @@ internal class VoiceCues {
     private val farDone = HashSet<Int>()
     private val nearDone = HashSet<Int>()
     private var arrivedSaid = false
-    private var alertSaid: RoadAlert? = null
+    /** Los avisos del camino ya dichos en esta ruta: con un tope antes de la caseta, la caseta se decía otra vez al pasarlo. */
+    private val alertsDone = HashSet<RoadAlert>()
 
     fun next(route: Route, s: GuidanceState, speedMps: Float?, alert: RoadAlert?): VoiceCue? {
         if (route !== this.route) {
@@ -65,7 +66,7 @@ internal class VoiceCues {
             maneuver = -1
             farDone.clear()
             nearDone.clear()
-            alertSaid = null
+            alertsDone.clear()
         }
         if (s.offRoute) return null
         if (s.arrived) {
@@ -99,10 +100,7 @@ internal class VoiceCues {
             farDone += maneuver
             if (s.toNextM > near + FAR_GAP_M) return VoiceCue.Turn(maneuver, s.toNextM)
         }
-        if (alert != null && alert != alertSaid) {
-            alertSaid = alert
-            return VoiceCue.Alert(alert)
-        }
+        if (alert != null && alertsDone.add(alert)) return VoiceCue.Alert(alert)
         return null
     }
 
@@ -213,9 +211,7 @@ internal fun FreeCameraVoice(d: Dependencies) {
             val now = SystemClock.elapsedRealtime()
             if (now - last < CAMERA_LOOK_MS) return@collect
             last = now
-            val speed = if (p.hasSpeed()) p.speed else null
-            val age = (SystemClock.elapsedRealtimeNanos() - p.elapsedRealtimeNanos) / 1_000_000
-            val heading = reliableHeading(d.trip.bearing, speed, age) ?: return@collect
+            val heading = d.trip.headingNow() ?: return@collect
             val lat = p.latitude
             val lon = p.longitude
             val q = at
@@ -308,7 +304,7 @@ internal fun voiceEngines(context: Context): List<String> = runCatching {
 /** Para el reporte técnico: si la guía por voz está prendida, con qué motores cuenta y qué pasó con la última frase. */
 internal fun voiceInfo(context: Context, on: Boolean): String =
     "Voz: guía=${if (on) "sí" else "no"}, motores=${voiceEngines(context).ifEmpty { listOf("ninguno") }.joinToString()}, " +
-        "última frase=${LastLine.state.label}"
+        "última frase=${LastLine.state.label}" + NwdVoiceReturn.describe()?.let { "\n$it" }.orEmpty()
 
 /** Qué pasó con la última frase dicha (guía o «Probar la voz»), para el reporte: solo en memoria. */
 internal sealed class LastLine(val label: String) {
@@ -373,6 +369,10 @@ private class Voice(private val appContext: Context, private val locale: Locale)
     private var startedAt = SystemClock.elapsedRealtime()
     private var tts: TextToSpeech = start()
 
+    init {
+        NwdVoiceReturn.prepare(appContext)
+    }
+
     /** Prende un motor; si no arranca (sin motor instalado o activo) queda [failed] y [say] lo vuelve a intentar. */
     private fun start(): TextToSpeech {
         val mine = ++generation
@@ -421,6 +421,7 @@ private class Voice(private val appContext: Context, private val locale: Locale)
             }
             return
         }
+        NwdVoiceReturn.before()
         focus.grab()
         // Si la voz se cae a media frase no avisa que terminó: la música regresa sola de todos modos.
         main.removeCallbacks(giveBack)
@@ -438,6 +439,7 @@ private class Voice(private val appContext: Context, private val locale: Locale)
     private fun release() {
         main.removeCallbacks(giveBack)
         focus.release()
+        NwdVoiceReturn.after()
     }
 
     fun close() {

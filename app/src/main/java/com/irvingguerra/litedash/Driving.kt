@@ -1,5 +1,6 @@
 package com.irvingguerra.litedash
 
+import android.location.LocationManager
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -61,6 +62,9 @@ internal class DriveSession(val to: SearchHit, route: Route) {
     /** Cuánto esperar al siguiente recálculo ([RECALC_GAPS_MS]): crece si salen la misma ruta o ninguna. */
     var recalcStep = 0
 
+    /** Cuándo se anotó por última vez para seguirla si se va la corriente (`SystemClock.elapsedRealtime`; 0 = no está anotada). */
+    var notedAt = 0L
+
     /** La hora de la última lectura atendida (dos ventanas pueden recibir la misma). */
     var lastFix = 0L
 
@@ -119,13 +123,20 @@ internal fun GuideEngine(d: Dependencies, session: DriveSession) {
                 return@collectLatest
             }
             session.overview = false
+            session.notedAt = 0L
+            UnfinishedRoute.forget(context)
             delay(session.closeInMs(SystemClock.elapsedRealtime()))
             if (Driving.session === session) Driving.session = null
         }
     }
     // Al terminar la guía, los almacenes de la vista Auto ya no sirven.
     DisposableEffect(session) {
-        onDispose { if (Driving.session !== session) forgetCarViewStores() }
+        onDispose {
+            if (Driving.session !== session) {
+                forgetCarViewStores()
+                UnfinishedRoute.forget(context)
+            }
+        }
     }
     // Con cada lectura del GPS: dónde vas en la ruta y, si te saliste, una ruta nueva desde donde estás (en la pantalla).
     // Se sigue la lectura sin esperar a que el inicio se vuelva a dibujar: con «Apagar pantalla» la guía sigue avanzando.
@@ -142,14 +153,19 @@ internal fun GuideEngine(d: Dependencies, session: DriveSession) {
             val heading = reliableHeading(d.trip.bearing, speed, fixAgeMs)
             val accuracy = if (p.hasAccuracy()) p.accuracy else null
             val timeMs = p.elapsedRealtimeNanos / 1_000_000
-            val s = session.guidance.update(p.latitude, p.longitude, accuracy, speedMps = speed, headingDeg = heading, timeMs = timeMs)
-            session.state = s
             // Las esperas con el reloj que no brinca (en pantallas sin pila la hora se corrige al sincronizar).
             val now = SystemClock.elapsedRealtime()
+            val decides = decidesRoute(p.provider == LocationManager.GPS_PROVIDER, d.trip.lastGpsAt, now)
+            val s = session.guidance.update(p.latitude, p.longitude, accuracy, speedMps = speed, headingDeg = heading, timeMs = timeMs, decides = decides)
+            session.state = s
+            if (!s.arrived && (session.notedAt == 0L || now - session.notedAt >= ROUTE_NOTE_MS)) {
+                session.notedAt = now
+                UnfinishedRoute.save(context, session.to, maxOf(System.currentTimeMillis(), p.time))
+            }
             if (!s.offRoute) session.recalcStep = 0
             // Una ruta en línea se rehace en el servidor de voluntarios: no más de uno cada [OnlineRoute.RECALC_GAP_MS].
             val gap = maxOf(RECALC_GAPS_MS[session.recalcStep], if (session.route.online) OnlineRoute.RECALC_GAP_MS else 0L)
-            if (s.offRoute && !s.arrived && !session.recalculating && now - session.lastRecalc > gap) {
+            if (s.offRoute && decides && !s.arrived && !session.recalculating && now - session.lastRecalc > gap) {
                 session.recalculating = true
                 session.lastRecalc = now
                 scope.launch {
@@ -214,6 +230,17 @@ internal fun pageGuideHome(background: PageBackground, tiles: List<Tile>, grid: 
         backdropHole = background == PageBackground.MAP && grid != null && tiles.freeArea(grid) != null,
     )
 
+/**
+ * ¿Esta lectura puede sacarte de la ruta (y pedir otra desde ahí)? Las del GPS ([gps]), siempre. Una de la red, solo si el
+ * GPS nunca ha dado punto o lleva callado más de [TUNNEL_MS] (hay pantallas que solo tienen ubicación de red): en un túnel
+ * la red te pone a cientos de metros y se recalculaba desde una calle donde no estabas. [gpsAt]: cuándo llegó el último
+ * del GPS (0 = nunca).
+ */
+internal fun decidesRoute(gps: Boolean, gpsAt: Long, now: Long): Boolean = gps || !recentFix(gpsAt, now, TUNNEL_MS)
+
+/** Lo más que se espera al GPS antes de creerle a la red: un túnel largo de ciudad, con tráfico. */
+private const val TUNNEL_MS = 3 * 60_000L
+
 /** Cuánto sigue la guía después de «Llegaste». */
 internal const val ARRIVED_CLOSE_MS = 30_000L
 
@@ -231,6 +258,19 @@ private val RECALC_GAPS_MS = longArrayOf(5_000L, 15_000L, 30_000L)
 internal fun reliableHeading(heading: Float?, speedMps: Float?, fixAgeMs: Long): Float? =
     heading?.takeIf { speedMps != null && speedMps >= HEADING_MIN_MPS && fixAgeMs in 0..HEADING_MAX_AGE_MS }
 
+/** Un avance medido entre dos puntos: a qué velocidad fue y cuándo terminó ([at], reloj de arranque). */
+internal data class Advance(val mps: Float, val at: Long)
+
+/**
+ * El rumbo [heading] para saber por qué calle vas (límite y radares sin ruta): como [reliableHeading], pero con la edad del
+ * punto por nuestro reloj ([gpsAgeMs]: algunas pantallas le ponen mal la hora) y, si el GPS no manda velocidad ([speedMps]
+ * null), con el último [advance] si fue hace no más de [ADVANCE_MAX_AGE_MS]. La guía no lo usa: ahí un rumbo dudoso puede
+ * sacarte de la ruta.
+ */
+internal fun headingNow(heading: Float?, speedMps: Float?, gpsAgeMs: Long, advance: Advance?, now: Long): Float? =
+    reliableHeading(heading, speedMps ?: advance?.takeIf { now - it.at <= ADVANCE_MAX_AGE_MS }?.mps, gpsAgeMs)
+
+private const val ADVANCE_MAX_AGE_MS = 10_000L
 private const val HEADING_MIN_MPS = 3f
 private const val HEADING_MAX_AGE_MS = 5_000L
 

@@ -9,6 +9,7 @@
     </plurals>
     <string name="map_location_off">Android location is off: turn it on so the map can find you.</string>
     <string name="map_precise_missing">Precise location is missing: with approximate location the map may not find you.</string>
+    <string name="map_no_signal">No GPS signal: check the antenna or move to open sky.</string>
     <string name="map_customize">Customize map</string>
     <string name="map_customize_help">The look and the offline maps are the same for all your maps: change them in Settings → Navigation.</string>
     <string name="map_orientation">Orientation</string>
@@ -68,6 +69,14 @@
     <string name="map_tab_style">Map look</string>
     <string name="map_look_help">Changes all your Map widgets and the full-screen map (including the ones you changed separately).</string>
     <string name="map_pack_help">Your whole state without internet, in a single download. Updated a few times a year.</string>
+    <string name="map_place">Save maps to</string>
+    <string name="map_place_internal">Internal storage</string>
+    <string name="map_place_card">External storage</string>
+    <string name="map_place_free">%1$s · %2$s free</string>
+    <string name="map_place_moving">Moving your maps… %1$d%%</string>
+    <string name="map_place_no_room">Your maps don\'t fit on that storage.</string>
+    <string name="map_place_failed">Couldn\'t move them. Your maps are still where they were.</string>
+    <string name="map_place_missing">The storage with your maps isn\'t connected. Connect it, or tap internal to download them there.</string>
     <string name="map_pack_no_index">Connect to the internet to see the available maps.</string>
     <string name="map_list_loading">Downloading the map list…</string>
     <string name="map_list_failed">Couldn\'t download the map list. Check your internet.</string>
@@ -167,7 +176,7 @@
     <string name="route_to_off">That place is far from a street.</string>
     <string name="route_no_path">We couldn\'t find a way there by road.</string>
     <string name="route_too_big">This trip is too long for this screen\'s memory. Try a closer destination.</string>
-    <string name="route_two_states">That place is in another state. Without internet, routes between states come later; meanwhile, open it in your maps app.</string>
+    <string name="route_two_states">That place is in another state and there are no offline highways to get there. Connect to the internet or open it in your maps app.</string>
     <string name="route_online_failed">Couldn\'t plan the route online. Try again or open it in your maps app.</string>
     <string name="route_online_failed_named">Couldn\'t plan the route online. Try again or download the %1$s map.</string>
     <string name="route_other_state_off">That place is in %1$s. The route also needs that map: download it or open the place in your maps app.</string>
@@ -175,9 +184,11 @@
     <string name="route_no_state_off">The route needs the map of your state or country. Download it once (zones are only for viewing the map).</string>
     <string name="route_no_state_named_off">You need the %1$s map for the route. Download it once (zones are only for viewing the map).</string>
     <string name="route_no_map_off">The route needs a downloaded map, and there isn\'t one for your area yet. See the available ones and request yours, or open the place in your maps app.</string>
-    <string name="route_two_states_off">That place is in another state. Routes between states come later; meanwhile, open it in your maps app.</string>
+    <string name="route_two_states_off">That place is in another state and there are no offline highways to get there: open it in your maps app.</string>
     <string name="guide_go">Go</string>
     <string name="guide_end">End</string>
+    <string name="route_resume">Continue your route?</string>
+    <string name="route_resume_go">Continue</string>
     <string name="guide_overview">See route</string>
     <string name="guide_follow">Follow me</string>
     <string name="guide_then">Then</string>
@@ -236,6 +247,7 @@
     <string name="speed_beep">Beep when you go over</string>
     <string name="speed_beep_help">One beep when the sign turns red, and another every 5 seconds if you go %1$s faster still.</string>
     <string name="speed_beep_test">Test the beep</string>
+    <string name="speed_beep_test_help">Run the test with the radio playing.</string>
     <string name="speed_beep_testing">Testing…</string>
     <string name="speed_beep_failed">We couldn\'t find a way you can hear. Nothing was changed; send us a report from About.</string>
     <string name="speed_beep_path">Beep plays through</string>

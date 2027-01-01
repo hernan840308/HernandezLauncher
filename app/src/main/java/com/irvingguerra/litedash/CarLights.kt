@@ -177,8 +177,8 @@ fun rememberLightsNight(prefs: Preferences): Boolean? {
     val learned = remember(prefs.lightsKey) { LightsKey.fromStored(prefs.lightsKey) }
     // Sin luces aprendidas, las de fábrica de la pantalla (NWD), si las trae: cero pasos para la persona.
     val factory = remember(learned) { if (learned == null) factoryLights(context) else null }
-    // TopWay avisa de los faros por su propio enlace, no por un ajuste: solo sin nada aprendido.
-    if (learned == null && factory == null) return rememberTopWayLights()
+    // TopWay avisa de los faros por su propio enlace y FYT por `car_mode`: solo sin nada aprendido.
+    if (learned == null && factory == null) return rememberTopWayLights() ?: rememberFytLights()
     val key = learned ?: factory?.first ?: return null
     val on = (if (learned != null) prefs.lightsOnValue else factory?.second) ?: return null
     var night by remember(key, on) { mutableStateOf(lightsAreOn(on, key.read(context))) }
@@ -192,7 +192,7 @@ fun rememberLightsNight(prefs: Preferences): Boolean? {
         // NWD: el MCU también avisa los faros (a veces escribe el ajuste sin avisar al observador).
         val ill = if (key == NWD_LIGHTS) object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
-                (i.extras?.get(NWD_ILL_EXTRA) as? Number)?.let { night = it.toInt() != 0 }
+                (runCatching { i.extras?.get(NWD_ILL_EXTRA) }.getOrNull() as? Number)?.let { night = it.toInt() != 0 }
             }
         } else null
         ill?.let { ContextCompat.registerReceiver(context, it, IntentFilter(NWD_ILL), ContextCompat.RECEIVER_EXPORTED) }
@@ -395,5 +395,6 @@ internal fun lightsReport(context: Context, learned: String?, theme: ThemeMode, 
     // El ajuste aprendido va aquí y no en pantalla (es una clave interna de la pantalla).
     return "Sensor de luz: ${sensor?.name ?: "no"}\nLuces: ${found.joinToString().ifEmpty { "—" }}\n" +
         "Luces aprendidas: ${learned ?: "no"}; de fábrica (NWD): ${NWD_LIGHTS.read(context) ?: "no"}${TopWayLights.describe()}\nAprender: ${lastLearn ?: "sin intentar"}\n" +
+        FytLights.describe(context)?.let { "$it\n" }.orEmpty() +
         "Tema: ${theme.stored}, noche por: ${night.stored}\nAjustes leídos: $rows"
 }

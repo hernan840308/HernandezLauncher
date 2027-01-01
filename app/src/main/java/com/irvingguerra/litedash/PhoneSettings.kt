@@ -29,7 +29,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -90,6 +89,7 @@ internal fun PhoneSettings(d: Dependencies) {
             else -> StatusTitle(Mark.INFO, stringResource(R.string.phone_waiting))
         }
     }
+    AccountPro(d.pro)
     // El historial de viajes es para verlo en el celular: solo tiene caso con uno vinculado.
     if (link.paired) SettingsCard {
         SwitchRow(stringResource(R.string.trip_history), d.prefs.tripHistory, { d.prefs.tripHistory = it }, stringResource(R.string.trip_history_help))
@@ -98,6 +98,18 @@ internal fun PhoneSettings(d: Dependencies) {
 
 /** Cómo va algo: verde = bien, ámbar = falta o se está buscando, gris = sin dato. */
 private enum class Mark { OK, WARN, INFO }
+
+/** El Pro de la cuenta del celular: activo o vencido sin que el celular trajera otro pase; sin él, nada. */
+@Composable
+private fun AccountPro(pro: ProAccess) {
+    if (pro.byAccount || (pro.accountExpired && !pro.byCode)) SettingsCard {
+        CheckRow(
+            if (pro.byAccount) Mark.OK else Mark.WARN,
+            stringResource(R.string.pro_account_title),
+            stringResource(if (pro.byAccount) R.string.pro_account_active else R.string.pro_account_expired),
+        )
+    }
+}
 
 @Composable
 private fun Mark.color(): Color = when (this) {
@@ -202,7 +214,7 @@ private fun Steps(pairing: Pairing, modifier: Modifier) {
     Column(modifier) {
         StatusTitle(Mark.WARN, stringResource(R.string.phone_waiting))
         // Los dígitos separados: se comparan de un vistazo con los del celular.
-        Label(pluralStringResource(R.plurals.phone_link_code, OFFER_MINUTES, code.toList().joinToString(" "), OFFER_MINUTES), Typography.body, c.textMuted, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
+        Label(stringResource(R.string.phone_link_digits, code.toList().joinToString(" ")), Typography.body, c.textMuted, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
         val steps = listOf(R.string.phone_step_install, R.string.phone_step_tap, R.string.phone_step_scan)
         steps.forEachIndexed { i, step ->
             if (i > 0) Divider()
@@ -359,6 +371,3 @@ private fun CheckRow(mark: Mark, title: String, detail: String, action: (@Compos
         action?.invoke()
     }
 }
-
-/** Lo que vive el código del QR, en minutos (lo decide el enlace). */
-private val OFFER_MINUTES = (PhoneLink.OFFER_MS / 60_000).toInt()

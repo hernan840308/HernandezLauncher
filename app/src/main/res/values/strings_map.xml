@@ -10,6 +10,7 @@
     </plurals>
     <string name="map_location_off">La ubicación de Android está apagada: préndela para que el mapa te encuentre.</string>
     <string name="map_precise_missing">Falta la ubicación precisa: con la aproximada el mapa puede no encontrarte.</string>
+    <string name="map_no_signal">Sin señal de GPS: revisa la antena o sal a cielo abierto.</string>
     <string name="map_customize">Personalizar mapa</string>
     <string name="map_customize_help">El aspecto y los mapas sin conexión son los mismos para todos tus mapas: se cambian en Ajustes → Navegación.</string>
     <string name="map_orientation">Orientación</string>
@@ -69,6 +70,14 @@
     <string name="map_tab_style">Aspecto del mapa</string>
     <string name="map_look_help">Cambia todos tus widgets Mapa y el mapa en grande (también los que cambiaste aparte).</string>
     <string name="map_pack_help">Todo tu estado sin internet, de una sola descarga. Se actualiza unas veces al año.</string>
+    <string name="map_place">Guardar los mapas en</string>
+    <string name="map_place_internal">Memoria interna</string>
+    <string name="map_place_card">Memoria externa</string>
+    <string name="map_place_free">%1$s · libres %2$s</string>
+    <string name="map_place_moving">Moviendo tus mapas… %1$d %%</string>
+    <string name="map_place_no_room">Tus mapas no caben en esa memoria.</string>
+    <string name="map_place_failed">No se pudieron mover. Tus mapas siguen donde estaban.</string>
+    <string name="map_place_missing">La memoria con tus mapas no está puesta. Ponla, o toca la interna para bajarlos ahí.</string>
     <string name="map_pack_no_index">Conéctate a internet para ver los mapas disponibles.</string>
     <string name="map_list_loading">Bajando la lista de mapas…</string>
     <string name="map_list_failed">No se pudo bajar la lista de mapas. Revisa tu internet.</string>
@@ -169,7 +178,7 @@
     <string name="route_to_off">Ese lugar está lejos de una calle.</string>
     <string name="route_no_path">No encontramos un camino por calles hasta ahí.</string>
     <string name="route_too_big">Este viaje es muy largo para la memoria de esta pantalla. Prueba con un destino más cerca.</string>
-    <string name="route_two_states">Ese lugar está en otro estado. Sin internet, las rutas entre estados llegan después; mientras, ábrelo en tu app de mapas.</string>
+    <string name="route_two_states">Ese lugar está en otro estado y no hay carreteras sin conexión para llegar. Conéctate a internet o ábrelo en tu app de mapas.</string>
     <string name="route_online_failed">No se pudo trazar la ruta en línea. Inténtalo de nuevo o ábrelo en tu app de mapas.</string>
     <string name="route_online_failed_named">No se pudo trazar la ruta en línea. Inténtalo de nuevo o baja el mapa de %1$s.</string>
     <string name="route_other_state_off">Ese lugar está en %1$s. La ruta necesita también ese mapa: bájalo o ábrelo en tu app de mapas.</string>
@@ -177,9 +186,11 @@
     <string name="route_no_state_off">La ruta necesita el mapa de tu estado o país. Bájalo una vez (las zonas solo sirven para ver el mapa).</string>
     <string name="route_no_state_named_off">Necesitas el mapa de %1$s para la ruta. Bájalo una vez (las zonas solo sirven para ver el mapa).</string>
     <string name="route_no_map_off">La ruta necesita un mapa descargado y todavía no hay uno de tu zona. Mira los disponibles y pide el tuyo, o abre el lugar en tu app de mapas.</string>
-    <string name="route_two_states_off">Ese lugar está en otro estado. Las rutas entre estados llegan después; mientras, ábrelo en tu app de mapas.</string>
+    <string name="route_two_states_off">Ese lugar está en otro estado y no hay carreteras sin conexión para llegar: ábrelo en tu app de mapas.</string>
     <string name="guide_go">Ir</string>
     <string name="guide_end">Terminar</string>
+    <string name="route_resume">¿Seguir con tu ruta?</string>
+    <string name="route_resume_go">Seguir</string>
     <string name="guide_overview">Ver ruta</string>
     <string name="guide_follow">Seguirme</string>
     <string name="guide_then">Luego</string>
@@ -238,6 +249,7 @@
     <string name="speed_beep">Pitar al pasarte</string>
     <string name="speed_beep_help">Un pitido cuando el letrero se pone rojo y otro cada 5 segundos si vas todavía %1$s más rápido.</string>
     <string name="speed_beep_test">Probar el pitido</string>
+    <string name="speed_beep_test_help">Haz la prueba con la radio sonando.</string>
     <string name="speed_beep_testing">Probando…</string>
     <string name="speed_beep_failed">No encontramos una forma que se oiga. Se quedó como estaba; mándanos un reporte desde Acerca de.</string>
     <string name="speed_beep_path">El pitido sale por</string>

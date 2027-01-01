@@ -27,12 +27,12 @@ class LongRouter(private val from: Router, private val roads: Router, private va
         val skipB = HashSet<Int>()
         var a = from.anchor(fromLat, fromLon, true, null, skipA) ?: throw RouteException(RouteError.FROM_OFF_ROAD)
         var b = to.anchor(toLat, toLon, false, null, skipB) ?: throw RouteException(RouteError.TO_OFF_ROAD)
-        var outs = gates(from, a, true)
+        var outs = gates(from, a, true, headingDeg)
         var tries = 0
         // Sin llegar a ninguna carretera porque el punto cayó en un rincón sin salida: se pega fuera, como en [Router.route].
         while (outs.gates.isEmpty() && tries++ < RESNAP_TRIES) {
             a = from.anchor(fromLat, fromLon, true, a, skipA) ?: break
-            outs = gates(from, a, true)
+            outs = gates(from, a, true, headingDeg)
         }
         var ins = gates(to, b, false)
         tries = 0
@@ -124,9 +124,10 @@ class LongRouter(private val from: Router, private val roads: Router, private va
     /**
      * Los cruces compartidos con las carreteras cerca del punto [s] y lo que se tarda: de [s] a cada uno ([forward]) o de
      * cada uno a [s]. Se deja de buscar [REACH_S] después del primero (las carreteras también pasan por dentro de la
-     * región: quien sale lejos ya va por ellas) o al tocar [REACH_MAX] cruces.
+     * región: quien sale lejos ya va por ellas) o al tocar [REACH_MAX] cruces. Con [headingDeg], salir contra tu rumbo
+     * cuesta la vuelta en U, como en [Router.route].
      */
-    private fun gates(router: Router, s: Snap, forward: Boolean): Reach {
+    private fun gates(router: Router, s: Snap, forward: Boolean, headingDeg: Float? = null): Reach {
         val graph = router.graph
         val spread = Spread(router)
         val back = router.twin(s)
@@ -135,12 +136,14 @@ class LongRouter(private val from: Router, private val roads: Router, private va
         // Por el tramo del punto: hacia adelante se sale por su cruce de llegada; hacia atrás se llega desde el de salida.
         val ahead = ((len - s.alongM) / speed).toFloat()
         val behind = (s.alongM / speed).toFloat()
-        if (graph.canLeave(s.half)) if (forward) spread.seed(s.to, ahead) else spread.seed(s.from, behind)
-        if (back >= 0 && graph.canLeave(back)) if (forward) spread.seed(s.from, behind) else spread.seed(s.to, ahead)
+        val turn = headingDeg?.let { router.startPenalties(s, it.toDouble()) }
+        if (graph.canLeave(s.half)) if (forward) spread.seed(s.to, ahead + (turn?.first ?: 0f)) else spread.seed(s.from, behind)
+        if (back >= 0 && graph.canLeave(back)) if (forward) spread.seed(s.from, behind + (turn?.second ?: 0f)) else spread.seed(s.to, ahead)
         val found = ArrayList<Gate>()
         var until = Float.MAX_VALUE
         var seen = 0
-        spread.run(forward) { v, seconds, via ->
+        // Con el castigo, llegar al cruce de adelante y regresar por tu mismo tramo saldría más barato: es la misma vuelta en U.
+        spread.run(forward, if (turn != null) s.edge else -1) { v, seconds, via ->
             if (seconds > until) return@run false
             val shared = roads.graph.vertexAt(graph.latE6(v), graph.lonE6(v))
             // Dentro de una glorieta no se cose: el aviso «toma la salida N» necesita la glorieta entera en un tramo.
@@ -209,7 +212,7 @@ class LongRouter(private val from: Router, private val roads: Router, private va
         for (g in starts.values) spread.seed(g.onRoads, g.seconds)
         var best = Float.MAX_VALUE
         var end = -1
-        spread.run(true) { v, seconds, _ ->
+        spread.run(true, -1) { v, seconds, _ ->
             if (seconds >= best) return@run false
             ends[v]?.let {
                 if (seconds + it.seconds < best) {
@@ -289,26 +292,18 @@ class LongRouter(private val from: Router, private val roads: Router, private va
 
         /** Las rutas de [legs] una detrás de otra como una sola, con la vuelta de cada costura donde había a dónde más ir ([choices], una por costura). */
         fun joined(legs: List<Route>, choices: List<Boolean>): Route {
-            val points = PointList()
-            val atM = ArrayList<Double>()
-            val atS = ArrayList<Double>()
+            val line = JoinedLine(legs)
+            val all = line.points
+            val atM = line.atM
             val maneuvers = ArrayList<Maneuver>()
             val alerts = ArrayList<RoadAlert>()
             var limits = SpeedLimits.NONE
             var lanes = RouteLanes.NONE
             var meters = 0.0
-            var seconds = 0.0
             // Las costuras: punto donde cae, metros, y los nombres de la calle de antes y la de después.
             val seams = ArrayList<Pair<Int, Pair<String, String>>>()
             for ((k, leg) in legs.withIndex()) {
-                // El primer punto de cada tramo siguiente es el último del anterior.
-                val skip = if (k == 0) 0 else 1
-                val shift = points.size - skip
-                for (i in skip until leg.pointCount) {
-                    points.add(leg.points[2 * i], leg.points[2 * i + 1])
-                    atM += meters + leg.atM[i]
-                    atS += seconds + leg.atS[i]
-                }
+                val shift = line.shifts[k]
                 if (k > 0) {
                     val before = maneuvers.lastOrNull()?.road.orEmpty()
                     seams += shift to (before to leg.maneuvers.firstOrNull()?.road.orEmpty())
@@ -326,14 +321,12 @@ class LongRouter(private val from: Router, private val roads: Router, private va
                 limits = if (k == 0) leg.limits else limits.then(leg.limits, meters)
                 lanes = if (k == 0) leg.lanes else lanes.then(leg.lanes, meters)
                 meters += leg.distanceM
-                seconds += leg.seconds
             }
-            val all = IntArray(points.size * 2) { if (it % 2 == 0) points.lat(it / 2) else points.lon(it / 2) }
             // Una costura pegada a la salida o a la llegada (un tramo de cero metros) no es una vuelta.
             for ((k, seam) in seams.withIndex()) if (choices[k] && atM[seam.first] > SEAM_M && atM[seam.first] < meters - SEAM_M) seam.let { (at, names) -> seamTurn(all, at, names.first, names.second, atM[at]) }?.let { maneuvers += it }
             maneuvers.sortBy { it.atM }
             val main = legs.maxByOrNull { it.distanceM }?.mainRoad.orEmpty()
-            return Route(all, meters, seconds, main, maneuvers, atM.toDoubleArray(), atS.toDoubleArray(), limits = limits, alerts = alerts, lanes = lanes)
+            return Route(all, meters, line.seconds, main, maneuvers, atM, line.atS, limits = limits, alerts = alerts, lanes = lanes)
         }
 
         /** La vuelta en la costura del punto [at] (de la calle [before] a la calle [after]), o null si se sigue derecho. */
@@ -350,6 +343,46 @@ class LongRouter(private val from: Router, private val roads: Router, private va
             } ?: return null
             return Maneuver(type, turn, after, at, atM)
         }
+    }
+}
+
+/**
+ * Los puntos de los tramos [legs] uno detrás de otro, con los metros y los segundos desde la salida. En arreglos de su
+ * tamaño justo: en una ruta larga son decenas de miles de puntos y la pantalla puede tener 1 GB (11-A6).
+ */
+internal class JoinedLine(legs: List<Route>) {
+    val points: IntArray
+    val atM: DoubleArray
+    val atS: DoubleArray
+    val seconds: Double
+
+    /** De cada tramo, cuánto se corren sus puntos en la ruta entera. */
+    val shifts = IntArray(legs.size)
+
+    init {
+        // El primer punto de cada tramo siguiente es el último del anterior: va una vez.
+        var size = 0
+        for ((k, leg) in legs.withIndex()) size += if (k == 0) leg.pointCount else (leg.pointCount - 1).coerceAtLeast(0)
+        points = IntArray(2 * size)
+        atM = DoubleArray(size)
+        atS = DoubleArray(size)
+        var at = 0
+        var metersBefore = 0.0
+        var secondsBefore = 0.0
+        for ((k, leg) in legs.withIndex()) {
+            val skip = if (k == 0) 0 else 1
+            shifts[k] = at - skip
+            for (i in skip until leg.pointCount) {
+                points[2 * at] = leg.points[2 * i]
+                points[2 * at + 1] = leg.points[2 * i + 1]
+                atM[at] = metersBefore + leg.atM[i]
+                atS[at] = secondsBefore + leg.atS[i]
+                at++
+            }
+            metersBefore += leg.distanceM
+            secondsBefore += leg.seconds
+        }
+        seconds = secondsBefore
     }
 }
 
@@ -387,9 +420,9 @@ private class Spread(private val router: Router) {
 
     /**
      * Da cada cruce una vez, en orden de tiempo, con su media arista de camino (hacia atrás: la que sale de él hacia los
-     * sembrados); [each] contesta false para parar.
+     * sembrados); [each] contesta false para parar. Desde un sembrado no se sale por el tramo [skip] (-1 = por todos).
      */
-    inline fun run(forward: Boolean, each: (v: Int, seconds: Float, via: Int) -> Boolean) {
+    inline fun run(forward: Boolean, skip: Int, each: (v: Int, seconds: Float, via: Int) -> Boolean) {
         while (heap.size > 0) {
             val key = heap.topKey()
             val v = heap.pop()
@@ -397,9 +430,11 @@ private class Spread(private val router: Router) {
             val seconds = labels.cost[slot]
             // Una entrada vieja: el cruce ya salió con algo mejor.
             if (key > seconds) continue
-            if (!each(v, seconds, labels.via[slot])) return
+            val via = labels.via[slot]
+            if (!each(v, seconds, via)) return
             for (h in graph.firstHalf(v) until graph.firstHalf(v + 1)) {
                 val e = graph.halfEdge(h)
+                if (via < 0 && e == skip) continue
                 val t = graph.halfTarget(h)
                 // Hacia atrás se viene de [t] a [v] por el mismo tramo: cuenta su media arista (la que sale de [t]).
                 val drive = if (forward) h else twin(t, e, v)

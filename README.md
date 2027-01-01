@@ -32,8 +32,8 @@
 > [`docs/AI-TALLER.md`](docs/AI-TALLER.md) y [`docs/CAR_MODELS.md`](docs/CAR_MODELS.md).
 
 <p align="center">
-  <b>El launcher para pantallas Android de auto y moto: 3.0 MB con navegación sin conexión, escáner OBD2, presión de llantas, radio FM, música USB y Diseños de un toque.</b><br>
-  <i>The car launcher for Android head units: 3.0 MB with offline navigation, an OBD2 scanner, TPMS, FM radio, USB music and one-tap Designs.</i><br><br>
+  <b>El launcher para pantallas Android de auto y moto: 3.1 MB con navegación sin conexión, escáner OBD2, presión de llantas, radio FM, música USB y Diseños de un toque.</b><br>
+  <i>The car launcher for Android head units: 3.1 MB with offline navigation, an OBD2 scanner, TPMS, FM radio, USB music and one-tap Designs.</i><br><br>
   <b>Android 6.0+ · Gratis · Sin anuncios · GPL-3.0</b><br><br>
   <a href="https://litedash.dev/">Sitio</a> ·
   <a href="https://github.com/hernan840308/HernandezLauncher/releases/latest">Descargar SHT Car</a> ·
@@ -62,7 +62,7 @@
 ## Qué es
 
 LiteDash es la pantalla de inicio (launcher) para las pantallas Android de autos y motos
-(*head units*, las "chinas" de 7" a 11"), tablets y teléfonos. **En 3.0 MB trae navegación sin
+(*head units*, las "chinas" de 7" a 11"), tablets y teléfonos. **En 3.1 MB trae navegación sin
 conexión, escáner OBD2, presión de llantas, la radio FM de tu pantalla, reproductor USB,
 velocímetros y tu auto en 3D.** Todo es opcional y viene apagado, para que vuele hasta en una pantalla de 1 GB de RAM: lo
 apagado no gasta memoria, batería ni permisos. Tú acomodas tu inicio: deja presionado para mover,
@@ -164,7 +164,7 @@ SHT Car no es una reimplementación: es el código de LiteDash 1.15.28 con cambi
 ## What it is (English)
 
 LiteDash is a home screen (launcher) for Android car and motorcycle head units, tablets and phones.
-**In 3.0 MB it packs offline turn-by-turn navigation (82 countries), an OBD2 scanner, TPMS tire pressure, your
+**In 3.1 MB it packs offline turn-by-turn navigation (82 countries), an OBD2 scanner, TPMS tire pressure, your
 unit's factory FM radio, its own USB music player, speedometers and your car in 3D.** One-tap Designs restyle the
 whole home screen (layout, colors, a day and a night photo), and you can save your own. Liquid-glass, frosted or
 plain cards, a different wallpaper per page, and your car on the map. Everything is optional and off by
